@@ -129,10 +129,10 @@ for(const [k,l] of Object.entries(LANDS))if(l.at)add('ld',l.name.replace(' ','<b
 for(const [k,r] of Object.entries(REGIONS))add('rg',r.name.replace(/ (?=\S+$)/,'<br>'),r.at,{id:k,kind:'names',pri:1,min:landOf(k)==='tylsymland'?FAR:0});
 const RANK={capital:[FAR,2],city:[.5,3],fortress:[.68,4],port:[.68,4],wonder:[.8,5],nest:[.95,6],ruin:[.8,5],village:[.95,6]};
 for(const p of PLACES)add('pl '+p.t,svg(p.t)+`<b>${p.n}</b>`,p.at,{id:p.id,kind:'places',k:p.k,min:RANK[p.t][0],pri:RANK[p.t][1]});
-for(const t of [0,1,2])DRAGONS[t].forEach(at=>add('pl dr nl',beast('dragon'),at,{id:'magic',label:'Сиқыршы айдаһар',kind:'dragons',k:[t,t<2?t:7],pri:8,off:t===2?34:0}));
-CREATURES.forEach((c,i)=>c.at.forEach((at,j)=>add('pl cr '+c.i+(j?' nl':''),beast(c.i)+(j?'':`<b>${c.n}</b>`),at,{id:'jan-'+i,label:c.n,kind:'dragons',pri:j?9:5.5,min:j?.55:FAR})));
+for(const t of [0,1,2])DRAGONS[t].forEach((at,j)=>add('pl dr'+(j?' nl':''),beast('dragon')+(j?'':`<b>${t<2?'Сиқырлы айдаһар':'Ұлан'}</b>`),at,{id:'magic',label:'Сиқырлы айдаһар',kind:'dragons',k:[t,t<2?t:7],pri:5,min:FAR,off:t===2?34:0}));
+CREATURES.forEach((c,i)=>c.at.forEach((at,j)=>add('pl cr '+c.i+(j?' nl':''),beast(c.i)+(j?'':`<b>${c.n}</b>`),at,{id:'jan-'+i,label:c.n,kind:'dragons',pri:j?7:5.5,min:j&&c.i!=='wild'?.55:FAR})));
 const chars=Object.entries(PATHS).map(([k,p],i)=>{const it=add('ch',p.name,p.p[0].slice(1),{id:'path-'+k,kind:k,pri:.5,dy:-34-i*33});it.e.style.background=p.c;return it});
-const size=()=>items.forEach(i=>{const e=i.e,was=e.className;e.classList.remove('off');const b=e.querySelector('b')||e;i.w=b.offsetWidth;i.h=b.offsetHeight;e.className=was});
+const size=()=>items.forEach(i=>{const e=i.e,was=e.className;e.classList.remove('off');const b=e.querySelector('b')||e;i.lab=b!==e||!e.classList.contains('pl');i.w=b.offsetWidth;i.h=b.offsetHeight;e.className=was});
 
 /* ---- көрініс ---- */
 const fit=()=>Math.min(innerWidth/W,innerHeight/H),MAX=4;
@@ -151,7 +151,7 @@ const paint=()=>{
   const dot=[x-12,y-12,x+12,y+12],box=[x-i.w/2-3,y+13,x+i.w/2+3,y+15+i.h],on=b=>used.some(u=>b[0]<u[2]&&b[2]>u[0]&&b[1]<u[3]&&b[3]>u[1]);
   if(i.pri>=5&&!sel&&on(dot)){i.e.classList.add('off');continue}
   i.e.style.transform=`translate(${x}px,${y}px)`;
-  if(i.pri<8){const h=!sel&&on(box);i.e.classList.toggle('nl',h);if(!h)used.push(box)}
+  if(i.lab){const h=!sel&&on(box);i.e.classList.toggle('nl',h);if(!h)used.push(box)}
   used.push(dot)}
 };
 const zoom=(k,cx=innerWidth/2,cy=innerHeight/2)=>{const z=Math.min(MAX,Math.max(fit()*.6,S.z*k)),dx=cx-innerWidth/2,dy=cy-innerHeight/2;S.x+=dx/S.z-dx/z;S.y+=dy/S.z-dy/z;S.z=z;draw()};
@@ -182,7 +182,7 @@ const body=id=>{
  if(LANDS[id]){const l=LANDS[id];return`<button class="back" data-go="all">‹ Бүкіл әлем</button><h2>${l.name}</h2><p class="sub">${l.trait}</p><p>${l.text}</p>${lands(id)}`}
  if(REGIONS[id]){const r=REGIONS[id],l=landOf(id);return`<button class="back" data-go="${l}">‹ ${LANDS[l].name}</button><h2>${r.name}</h2><p class="sub">${r.trait}</p><p>${r.text}</p><dl>${DL.filter(d=>r[d[0]]).map(d=>`<div><dt>${d[1]}</dt><dd>${r[d[0]]}</dd></div>`).join('')}</dl><div class="list">${PLACES.filter(p=>p.r===id&&seen(p)).map(p=>row(p.id,p.n,TYPE[p.t])).join('')}</div>`}
  if(byId[id]){const p=byId[id];return`<button class="back" data-go="${p.r}">‹ ${REGIONS[p.r].name}</button><h2>${p.n}</h2><p class="sub">${TYPE[p.t]}</p><p>${p.x}</p>`}
- if(id==='magic')return S.t<2?`<h2>Сиқыршы айдаһар</h2><p class="sub">Сөйлейді, есте сақтайды, сиқыр береді</p><p>${S.t?'Аңшылардан кейін санаулысы ғана қалды. Теңіздің арғы жағында балалар олар туралы ән салады, үлкендер күледі.':'Бұл дәуірде олар бүкіл Тылсым құрлығын мекендейді. Халықтар оларды теңіз үстіндегі алыс от деп қана біледі.'}</p>`:'<h2>Ұлан</h2><p class="sub">Соңғы ана айдаһар</p><p>Ереннің бала күнгі досы. Енді ұша алмайды, екі жұмыртқасын аман алып шығуды сұрайды.</p>';
+ if(id==='magic')return S.t<2?`<h2>Сиқырлы айдаһар</h2><p class="sub">Бүкіл әлемде ${S.t?'екеу ғана қалды':'бесеу ғана'}</p><p>Сөйлейді, есте сақтайды, сиқыр береді. Қалған айдаһарлардың бәрі жабайы: ұшады, аңдиды, бірақ сөйлемейді.</p>`:'<h2>Ұлан</h2><p class="sub">Соңғы сиқырлы айдаһар</p><p>Ереннің бала күнгі досы. Енді ұша алмайды, екі жұмыртқасын аман алып шығуды сұрайды. Басқа айдаһардың бәрі жабайы.</p>';
  if(id.startsWith('jan-')){const c=CREATURES[id.slice(4)];return`<h2>${c.n}</h2><p class="sub">${c.s}</p><p>${c.x}</p>`}
  if(id.startsWith('path-')){const p=PATHS[id.slice(5)];return`<h2>${p.name}</h2><p class="sub">${TIMES[S.t].name}</p><p>Ізі картада сызықпен көрсетілген. Уақытты жылжытсаң, жолы ұзарады.</p>`}
  return`<h2>Он екі құрлық</h2><p class="sub">Әр табиғат бөлек, арасы теңіз</p>${Object.keys(LANDS).map(k=>`<h4>${LANDS[k].name}</h4>${lands(k)}`).join('')}`};
