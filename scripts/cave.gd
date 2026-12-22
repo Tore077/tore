@@ -16,24 +16,22 @@ func _init(game) -> void:
 	seed(5)
 	var noise := FastNoiseLite.new()
 	noise.seed = 3
-	noise.frequency = 0.16
-	var rock := Kit.mat(Color("4a4258"))
-	var warm := Kit.mat(Color("5d4c56"))
-	var bone := Kit.mat(Color("d9c9ab"), 0.06, 0.6)
+	noise.frequency = 0.11
+	var rock := Kit.rock(Color("6d6078"), Color("1f1b2c"), 0.0, 0.16, 1.4)
+	var warm := Kit.rock(Color("6e5a5c"), Color("241c26"), 0.0, 0.3, 0.7)
+	var bone := Kit.rock(Color("e0cfae"), Color("6e5a48"), 0.0, 0.8, 0.12, 0.03)
 	# Күмбез: сфераның төбелері шумен ығысқан, шығар жолға қарай созылған
 	var arr := Kit.ball(16, 72, 36).get_mesh_arrays()
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	for i in vs.size():
 		var v := vs[i]
-		v *= 1.0 + noise.get_noise_3dv(v) * 0.24
+		v *= 1.0 + noise.get_noise_3dv(v) * 0.42
 		v.y = maxf(v.y * 0.72, -0.4)
 		if v.z < -9.0 and absf(v.x) < 3.2 and v.y < 4.4:
 			v.z -= 9.0
 		vs[i] = v
 	arr[Mesh.ARRAY_VERTEX] = vs
-	var dome := ArrayMesh.new()
-	dome.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	Kit.part(self, dome, rock)
+	Kit.part(self, Kit.smooth(arr), rock)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for x in range(-18, 18, 2):
@@ -51,11 +49,11 @@ func _init(game) -> void:
 			continue
 		var r := randf_range(12.0, 14.5)
 		var h := randf_range(1.2, 4.2)
-		Kit.part(self, Kit.cone(0.05, randf_range(0.4, 0.95), h, 6), rock if i % 2 else warm, Vector3(cos(a) * r, h / 2 - 0.2, sin(a) * r), Vector3(randf() * 10, randf() * 90, 0))
+		Kit.part(self, Kit.cone(0.04, randf_range(0.4, 0.95), h, 14), rock if i % 2 else warm, Vector3(cos(a) * r, h / 2 - 0.2, sin(a) * r), Vector3(randf() * 10, randf() * 90, 0))
 		var b := randf() * TAU
 		var br := randf_range(3, 11)
 		var bh := randf_range(1.2, 3.6)
-		Kit.part(self, Kit.cone(randf_range(0.3, 0.7), 0.03, bh, 6), rock, Vector3(cos(b) * br, 11.2 - br * 0.32 - bh / 2, sin(b) * br))
+		Kit.part(self, Kit.cone(randf_range(0.3, 0.7), 0.02, bh, 14), rock, Vector3(cos(b) * br, 11.2 - br * 0.32 - bh / 2, sin(b) * br))
 	for c in [Vector3(-10.5, 0, 4), Vector3(10.8, 0, 5), Vector3(11, 0, -5.5), Vector3(-9.6, 0, -7)]:
 		for i in 5:
 			Kit.part(self, Kit.cone(0, 0.2, randf_range(0.7, 1.9), 5), Kit.mat(Color("4fd6d0"), 1.1, 1.0), c + Vector3(randf_range(-0.6, 0.6), 0.45, randf_range(-0.6, 0.6)), Vector3(randf_range(-26, 26), 0, randf_range(-26, 26)))
@@ -70,12 +68,12 @@ func _init(game) -> void:
 			for k in cut:
 				var an := k / 8.0 * PI * 0.5
 				pts.append(Vector3(cos(an) * w * s, sin(an) * (w + 0.7), z + sin(an) * 0.4))
-			Kit.part(self, Kit.tube(pts, 0.2, 0.13, 8), bone)
+			Kit.part(self, Kit.tube(pts, 0.2, 0.13, 12), bone)
 		Kit.part(self, Kit.ball(0.36, 8, 6), bone, Vector3(0, w + 0.75, z + 0.4), Vector3.ZERO, Vector3(1, 0.8, 1.5))
 		Kit.part(self, Kit.cone(0, 0.16, 0.9, 5), bone, Vector3(0, w + 1.35, z + 0.4))
 	var skull := Kit.pivot(self, Vector3(4.6, 0.95, -7.6), Vector3(4, 28, 8))
-	Kit.part(skull, Kit.ball(1.25, 12, 8), bone, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.85, 1.1))
-	Kit.part(skull, Kit.tube([Vector3(0, -0.1, 0.6), Vector3(0, -0.2, 1.9), Vector3(0, -0.4, 3.0)], 0.85, 0.4, 9), bone)
+	Kit.part(skull, Kit.lump(1.25, 0.12, 3, 26), bone, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.85, 1.1))
+	Kit.part(skull, Kit.tube([Vector3(0, -0.1, 0.6), Vector3(0, -0.2, 1.9), Vector3(0, -0.4, 3.0)], 0.85, 0.4, 16), bone)
 	for s in [-1, 1]:
 		Kit.part(skull, Kit.ball(0.36, 9, 6), Kit.mat(Color("120d16")), Vector3(0.68 * s, 0.3, 0.85))
 		Kit.part(skull, Kit.tube([Vector3(0.7 * s, 0.7, -0.5), Vector3(1.3 * s, 1.5, -1.3), Vector3(1.2 * s, 2.3, -2.5)], 0.3, 0.03, 7), bone)
@@ -85,7 +83,7 @@ func _init(game) -> void:
 	Kit.part(self, Kit.cone(1.4, 1.75, 0.16, 16), Kit.mat(Color("2b2630")), NEST + Vector3(0, 0.08, 0))
 	for i in 15:
 		var a := TAU * i / 15.0
-		Kit.part(self, Kit.ball(0.32, 7, 5), warm, NEST + Vector3(cos(a) * 1.65, 0.12, sin(a) * 1.65), Vector3(randf() * 90, randf() * 90, 0), Vector3(1, 0.8, 1.2))
+		Kit.part(self, Kit.lump(0.34, 0.5, i, 12), warm, NEST + Vector3(cos(a) * 1.65, 0.12, sin(a) * 1.65), Vector3(randf() * 90, randf() * 90, 0), Vector3(1, 0.8, 1.2))
 	egg = Kit.pivot(self, NEST + Vector3(0, 0.15, 0))
 	for i in 6:
 		var a := TAU * i / 6.0
@@ -96,8 +94,8 @@ func _init(game) -> void:
 		var n := Kit.pivot(self, p)
 		for i in 3:
 			var a := TAU * i / 3.0
-			Kit.part(n, Kit.cone(0.05, 0.07, 1.1, 6), Kit.mat(Color("6a4a3a")), Vector3(cos(a) * 0.3, 0.5, sin(a) * 0.3), Vector3(sin(a) * 14, 0, -cos(a) * 14))
-		Kit.part(n, Kit.cone(0.55, 0.3, 0.36, 10), Kit.mat(Color("8d6a48"), 0.05), Vector3(0, 1.12, 0))
+			Kit.part(n, Kit.cone(0.05, 0.07, 1.1, 6), Kit.rock(Color("5a4030"), Color("1c1412"), 0.0, 1.4, 0.2), Vector3(cos(a) * 0.3, 0.5, sin(a) * 0.3), Vector3(sin(a) * 14, 0, -cos(a) * 14))
+		Kit.part(n, Kit.cone(0.55, 0.3, 0.36, 20), Kit.rock(Color("b07a45"), Color("4a2e1c"), 0.0, 1.2, 0.1, 0.03, 0.45), Vector3(0, 1.12, 0))
 		Kit.part(n, Kit.cone(0.47, 0.47, 0.03, 10), Kit.mat(Color("1d1518")), Vector3(0, 1.3, 0))
 		torches.append({node = n, lit = false})
 	var im := StandardMaterial3D.new()
@@ -106,7 +104,7 @@ func _init(game) -> void:
 	im.emission_enabled = true
 	im.emission = Color(0.16, 0.36, 0.62)
 	im.roughness = 0.1
-	var crag := Kit.ball(1, 13, 9)
+	var crag := Kit.lump(1, 0.35, 4, 24)
 	ice = Kit.part(self, crag, im, Vector3(0, 1.6, -14.2), Vector3(20, 15, 0), Vector3(4.0, 3.6, 1.3))
 	Kit.part(self, Kit.box(9, 7, 0.1), Kit.mat(Color("8fb6ea"), 0.9, 0.0), Vector3(0, 3, -22.5))
 	Kit.lamp(self, Color("8ab8ff"), 2.4, 12, Vector3(0, 4.2, -11.0))

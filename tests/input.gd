@@ -39,7 +39,7 @@ func _ready() -> void:
 	m.save = {at = "valley", name = "Шоқ", met = true}  # дискідегі сақтаудың орнына
 	m.ui.picked.emit(0)
 	var t0 := Time.get_ticks_msec()
-	while not m.control and Time.get_ticks_msec() - t0 < 25000:
+	while not m.control and Time.get_ticks_msec() - t0 < 40000:
 		await get_tree().process_frame
 	print("жүктелу, мс: ", Time.get_ticks_msec() - t0)
 	await sec(1.5)

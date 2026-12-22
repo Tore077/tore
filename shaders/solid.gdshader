@@ -6,6 +6,7 @@ uniform float facet = 1.0;
 uniform float snow = 0.0;
 uniform float rim = 0.35;
 uniform float flash = 0.0;
+uniform float metal = 0.0;
 uniform vec3 rim_tint : source_color = vec3(0.55, 0.68, 1.0);
 
 void fragment() {
@@ -16,7 +17,8 @@ void fragment() {
 	vec3 c = tint.rgb * COLOR.rgb;
 	c = mix(c, vec3(0.72, 0.8, 0.95), smoothstep(0.35, 0.7, w.y) * snow);
 	ALBEDO = mix(c, vec3(1.0), flash);
-	ROUGHNESS = 0.85;
+	ROUGHNESS = mix(0.85, 0.38, metal);
+	METALLIC = metal * 0.75;
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = c * glow + rim_tint * r * rim * 0.4 + vec3(flash * 0.7);
 }

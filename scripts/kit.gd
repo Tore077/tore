@@ -161,3 +161,69 @@ static func face(n: Node3D, dir: Vector3, dt: float, speed := 10.0) -> void:
 
 static func flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0, v.z)
+
+static var grains := {}
+
+static func grain(relief := false, freq := 0.02, octaves := 5) -> NoiseTexture2D:
+	var key := [relief, freq, octaves]
+	if not grains.has(key):
+		var n := FastNoiseLite.new()
+		n.frequency = freq
+		n.fractal_octaves = octaves
+		var t := NoiseTexture2D.new()
+		t.width = 512
+		t.height = 512
+		t.seamless = true
+		t.generate_mipmaps = true
+		t.noise = n
+		t.as_normal_map = relief
+		t.bump_strength = 6.0
+		grains[key] = t
+	return grains[key]
+
+## Бедерлі материал: тас, сүйек, мұз, үлбір.
+static func rock(tint: Color, deep: Color, snow := 0.0, size := 0.22, bump := 0.5, glow := 0.0, rough := 0.85) -> ShaderMaterial:
+	var key := ["rock", tint, deep, snow, size, bump, glow, rough]
+	if not cache.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/rock.gdshader")
+		for it in [["tint", tint], ["deep", deep], ["snow", snow], ["size", size], ["bump", 0.35 if bump < 0.3 else minf(0.45 + bump * 0.2, 0.9)], ["relief", grain(true)], ["glow", glow], ["rough", rough], ["grain", grain()]]:
+			m.set_shader_parameter(it[0], it[1])
+		cache[key] = m
+	return cache[key]
+
+## Шумен майысқан шар: жартас, алыптың денесі, үлбір.
+static func lump(r: float, rough: float, sd := 1, seg := 22) -> ArrayMesh:
+	var arr := ball(1.0, seg, seg / 2).get_mesh_arrays()
+	var n := FastNoiseLite.new()
+	n.seed = sd
+	n.frequency = 0.9
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for i in vs.size():
+		vs[i] = vs[i] * r * (1.0 + n.get_noise_3dv(vs[i]) * rough)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	return smooth(arr)
+
+static func smooth(arr: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arr)
+	st.generate_normals()
+	return st.commit()
+
+## Белден салбыраған мата: шапанның етегі, көйлек.
+static func drape(parent: Node3D, n: int, top: float, low: float, tall: float, m: Material, hem: Material, open := 0.0) -> Array:
+	var out := []
+	for i in n:
+		var a := open / 2.0 + (TAU - open) * (i + 0.5) / n
+		var p := pivot(parent, Vector3(sin(a) * top, 0, cos(a) * top))
+		p.rotation.y = a
+		var w := (TAU - open) / n * 0.7
+		var t := w * top
+		var b := w * low
+		var out_z := low - top
+		var h1 := tall * 0.9
+		part(p, tris([Vector3(-t, 0, 0), Vector3(t, 0, 0), Vector3(-b * 0.75, -tall * 0.5, out_z * 0.62), Vector3(t, 0, 0), Vector3(b * 0.75, -tall * 0.5, out_z * 0.62), Vector3(-b * 0.75, -tall * 0.5, out_z * 0.62),
+			Vector3(-b * 0.75, -tall * 0.5, out_z * 0.62), Vector3(b * 0.75, -tall * 0.5, out_z * 0.62), Vector3(-b, -h1, out_z * 0.95), Vector3(b * 0.75, -tall * 0.5, out_z * 0.62), Vector3(b, -h1, out_z * 0.95), Vector3(-b, -h1, out_z * 0.95)]), m)
+		part(p, tris([Vector3(-b, -h1, out_z * 0.95), Vector3(b, -h1, out_z * 0.95), Vector3(-b * 1.03, -tall, out_z), Vector3(b, -h1, out_z * 0.95), Vector3(b * 1.03, -tall, out_z), Vector3(-b * 1.03, -tall, out_z)]), hem)
+		out.append(p)
+	return out

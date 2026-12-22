@@ -3,43 +3,55 @@ class_name Folk
 
 class Gnome extends Node3D:
 	var g
-	var body: Node3D
-	var arms := []
+	var rig: Rig
+	func _init(game, tone := Color("b23f2c")) -> void:
+		g = game
+		rig = Rig.new("monarch", 0.52, {"Gold": [Color("d8a045"), 0.2, 0.9], "Metal": [Color("8a5a34")], "Metal_Dark": [Color("5d3b24")], "Blue": [Color("2f5a72")], "DarkBlue": [Color("24465c")], "Black": [Color("2a1d18")], "Grey": [Color("6b4a2e")], "White": [Color("f2e8d8"), 0.1], "Skin": [Color("d79a76"), 0.04]})
+		add_child(rig)
+		rig.pose.scales[rig.bone("Head")] = Vector3.ONE * 1.75
+		var head := rig.hold("Head")
+		var hat := Kit.mat(tone, 0.06, 0.3)
+		Kit.part(head, Kit.tube([Vector3(0, 0.05, 0), Vector3(0, 0.16, -0.01), Vector3(0.01, 0.27, -0.03), Vector3(0.05, 0.36, -0.08), Vector3(0.11, 0.38, -0.13)], 0.108, 0.012, 14), hat)
+		Kit.part(head, Kit.cone(0.112, 0.118, 0.035, 16), Kit.mat(Color("4a3020"), 0.0, 0.3), Vector3(0, 0.055, 0))
+		Kit.part(head, Kit.lump(0.028, 0.2, 3, 12), Kit.mat(Color("e08a68"), 0.06, 0.2), Vector3(0, 0.0, 0.1))
+		Kit.part(head, Kit.tube([Vector3(0, -0.05, 0.07), Vector3(0, -0.14, 0.12), Vector3(0, -0.27, 0.12)], 0.075, 0.008, 10), Kit.mat(Color("f2e8d8"), 0.08, 0.5))
+		var pack := rig.hold("Chest")
+		Kit.part(pack, Kit.lump(0.16, 0.2, 6, 14), Kit.rock(Color("7a5636"), Color("33221a"), 0.2, 2.0, 0.08), Vector3(0, 0.02, -0.16), Vector3.ZERO, Vector3(1, 1.15, 0.75))
+		Kit.part(pack, Kit.cone(0.012, 0.012, 0.44, 6), Kit.mat(Color("4a3020")), Vector3(0.1, 0.16, -0.2), Vector3(0, 0, -24))
+		Kit.part(pack, Kit.box(0.15, 0.07, 0.07), Kit.mat(Color("9aa3b5"), 0.05), Vector3(0.18, 0.34, -0.2), Vector3(0, 0, -24))
+	func _process(dt: float) -> void:
+		Kit.face(self, g.hero.global_position - global_position, dt, 5)
+		rig.play("Wave" if g.speaking == self else "Idle_Neutral", 0.9, 0.3)
+
+## Элфтердің рунасы: қалқып тұрған жарық белгі.
+class Rune extends Node3D:
+	var g
+	var lit := true
+	var mat: ShaderMaterial
+	var lamp: OmniLight3D
 	func _init(game) -> void:
 		g = game
-		var blue := Kit.mat(Color("3f5f8a"), 0.05, 0.6)
-		var hat := Kit.mat(Color("c8553a"), 0.1, 0.7)
-		var skin := Kit.mat(Color("e0a884"), 0.05, 0.3)
-		var beard := Kit.mat(Color("efe3d0"), 0.12, 0.9)
-		var dark := Kit.mat(Color("33251f"))
-		body = Kit.pivot(self)
+		mat = Kit.mat(Color("6ff0d8"), 2.2, 0.0).duplicate()
 		for s in [-1, 1]:
-			Kit.part(body, Kit.ball(0.13, 9, 6), dark, Vector3(0.14 * s, 0.09, 0.05), Vector3.ZERO, Vector3(0.9, 0.75, 1.5))
-			var a := Kit.pivot(body, Vector3(0.3 * s, 0.68, 0))
-			Kit.part(a, Kit.cone(0.08, 0.1, 0.36, 8), blue, Vector3(0, -0.17, 0))
-			Kit.part(a, Kit.ball(0.08, 8, 5), skin, Vector3(0, -0.38, 0))
-			arms.append(a)
-			Kit.part(body, Kit.ball(0.028, 8, 5), dark, Vector3(0.085 * s, 1.03, 0.235))
-			Kit.part(body, Kit.ball(0.07, 8, 5), beard, Vector3(0.09 * s, 1.09, 0.225), Vector3(0, 0, -14 * s), Vector3(1.1, 0.35, 0.5))
-			Kit.part(body, Kit.ball(0.06, 8, 5), skin, Vector3(0.25 * s, 1.0, 0.02))
-		Kit.part(body, Kit.cone(0.22, 0.33, 0.6, 11), blue, Vector3(0, 0.46, 0))
-		Kit.part(body, Kit.cone(0.315, 0.325, 0.09, 11), dark, Vector3(0, 0.42, 0))
-		Kit.part(body, Kit.box(0.12, 0.1, 0.04), Kit.mat(Color("ffcf6a"), 0.5), Vector3(0, 0.42, 0.32))
-		Kit.part(body, Kit.ball(0.24, 14, 8), skin, Vector3(0, 0.98, 0.02))
-		Kit.part(body, Kit.ball(0.07, 8, 6), Kit.mat(Color("e58a6a"), 0.05, 0.2), Vector3(0, 0.96, 0.27))
-		Kit.part(body, Kit.tube([Vector3(0, 0.9, 0.16), Vector3(0, 0.7, 0.3), Vector3(0, 0.42, 0.34)], 0.2, 0.03, 9), beard)
-		Kit.part(body, Kit.cone(0.26, 0.29, 0.1, 12), dark, Vector3(0, 1.14, 0))
-		Kit.part(body, Kit.tube([Vector3(0, 1.16, 0), Vector3(0, 1.45, -0.03), Vector3(0.06, 1.68, -0.12), Vector3(0.16, 1.74, -0.24)], 0.25, 0.03, 10), hat)
-		Kit.part(body, Kit.box(0.44, 0.46, 0.26), Kit.mat(Color("6b4a2e")), Vector3(0, 0.66, -0.34))
-		Kit.part(body, Kit.cone(0.02, 0.02, 0.6, 5), dark, Vector3(0.2, 0.95, -0.36), Vector3(0, 0, -20))
-		Kit.part(body, Kit.box(0.24, 0.12, 0.12), Kit.mat(Color("9aa3b5"), 0.1), Vector3(0.31, 1.24, -0.36), Vector3(0, 0, -20))
+			Kit.part(self, Kit.tube(range(15).map(func(i: int):
+				var a := i * 0.42
+				var r := 0.34 - i * 0.019
+				return Vector3(s * (0.06 + r * sin(a) * 0.9), 0.1 - r * cos(a), 0)), 0.026, 0.02, 6), mat)
+		Kit.part(self, Kit.tube([Vector3(0, -0.52, 0), Vector3(0, 0.0, 0), Vector3(0, 0.5, 0)], 0.012, 0.03, 6), mat)
+		lamp = Kit.lamp(self, Color("6ff0d8"), 1.6, 5)
 	func _process(dt: float) -> void:
-		var talk: bool = g.speaking == self
-		Kit.face(self, g.hero.global_position - global_position, dt, 5)
-		body.scale.y = 1.0 + sin(g.time * (9.0 if talk else 2.0)) * (0.03 if talk else 0.012)
-		for i in 2:
-			arms[i].rotation.x = -0.9 - sin(g.time * 7.0 + i * 2.0) * 0.6 if talk else -0.15
-			arms[i].rotation.z = (0.4 if i else -0.4)
+		mat.set_shader_parameter("glow", lerpf(mat.get_shader_parameter("glow"), 2.4 + sin(g.time * 2.0) * 0.5 if lit else 0.05, dt * 4.0))
+		lamp.light_energy = lerpf(lamp.light_energy, 1.8 if lit else 0.0, dt * 4.0)
+		rotation.y = sin(g.time * 0.8) * 0.5
+
+class Rag extends Node3D:
+	var g
+	var seedy := randf() * 9.0
+	func _init(game, c: Color, l: float) -> void:
+		g = game
+		Kit.part(self, Kit.tris([Vector3(-0.045, 0, 0), Vector3(0.045, 0, 0), Vector3(-0.05, -l * 0.5, 0.06), Vector3(0.045, 0, 0), Vector3(0.05, -l * 0.5, 0.06), Vector3(-0.05, -l * 0.5, 0.06), Vector3(-0.05, -l * 0.5, 0.06), Vector3(0.05, -l * 0.5, 0.06), Vector3(0.01, -l, 0)]), Kit.mat(c, 0.05, 0.2))
+	func _process(_dt: float) -> void:
+		rotation = Vector3(sin(g.time * 1.8 + seedy) * 0.25, seedy, 0.5 + sin(g.time * 2.3 + seedy) * 0.3)
 
 class Griffin extends Node3D:
 	var g
@@ -87,46 +99,55 @@ class Giant extends Node3D:
 	var chest: Node3D
 	var head: Node3D
 	var eyes: ShaderMaterial
-	var awake := false
+	var hand: Node3D
+	var ice: Node3D
 	func _init(game) -> void:
 		g = game
-		var rock := Kit.mat(Color("4b5470"), 0.0, 1.0, 0.95)
-		var deep := Kit.mat(Color("363d57"), 0.0, 1.0, 0.8)
-		var pale := Kit.mat(Color("8d9cc0"), 0.05, 1.0)
-		var pine := Kit.mat(Color("22404a"), 0.0, 1.0, 0.8)
+		var rock := Kit.rock(Color("626b88"), Color("232838"), 1.0, 0.09, 1.8)
+		var pale := Kit.rock(Color("a9b4d0"), Color("4a5470"), 0.8, 0.14, 1.0)
 		eyes = Kit.mat(Color("7fe0ff"), 0.0, 0.0).duplicate()
 		chest = Kit.pivot(self, Vector3(0, 11, 0))
-		Kit.part(chest, Kit.ball(9.5, 13, 8), rock, Vector3(0, 0, 0), Vector3(10, 20, 0), Vector3(1.25, 1.2, 0.95))
-		Kit.part(self, Kit.ball(8, 11, 6), deep, Vector3(0, 4, 2), Vector3.ZERO, Vector3(1.6, 0.9, 1.2))
-		head = Kit.pivot(chest, Vector3(0, 13.5, 4.5), Vector3(24, 0, 0))
-		Kit.part(head, Kit.ball(5, 9, 6), rock, Vector3(0, 0.6, -0.6), Vector3(0, 12, 0), Vector3(1.1, 1, 1))
-		Kit.part(head, Kit.box(7.4, 5.5, 6), rock, Vector3(0, -2.6, 1.0), Vector3(8, 0, 0))
-		Kit.part(head, Kit.box(8, 1.6, 2.6), deep, Vector3(0, 1.4, 3.6), Vector3(12, 0, 0))
-		Kit.part(head, Kit.cone(0.6, 1.3, 3, 5), rock, Vector3(0, -0.7, 5), Vector3(16, 0, 0))
-		for i in 7:
-			Kit.part(head, Kit.cone(0.2, 1.3, 5.0 + (i % 3) * 1.6, 5), pale, Vector3((i - 3) * 1.15, -4.6, 3.2 - absf(i - 3) * 0.5), Vector3(180, 0, 0))
+		Kit.part(chest, Kit.lump(9.5, 0.45, 3, 36), rock, Vector3.ZERO, Vector3(8, 0, 0), Vector3(1.2, 1.15, 0.9))
+		Kit.part(self, Kit.lump(9, 0.4, 5, 32), rock, Vector3(0, 3, 1), Vector3.ZERO, Vector3(1.5, 0.8, 1.15))
+		head = Kit.pivot(chest, Vector3(0, 13.4, 4.4), Vector3(22, 0, 0))
+		Kit.part(head, Kit.lump(4.8, 0.35, 11, 32), rock, Vector3(0, 0.4, -0.4), Vector3.ZERO, Vector3(1.0, 1.15, 1))
+		Kit.part(head, Kit.lump(3.6, 0.4, 12, 24), rock, Vector3(0, -3.2, 1.6), Vector3.ZERO, Vector3(1.05, 0.8, 0.95))
+		Kit.part(head, Kit.tube([Vector3(-4.0, 1.3, 2.6), Vector3(-1.9, 2.0, 4.2), Vector3(0, 1.5, 4.7), Vector3(1.9, 2.0, 4.2), Vector3(4.0, 1.3, 2.6)], 0.95, 0.95, 9), rock)
+		Kit.part(head, Kit.tube([Vector3(0, 1.4, 4.4), Vector3(0, -0.2, 5.4), Vector3(0, -1.2, 5.3)], 0.6, 1.0, 9), rock)
+		for i in 15:
+			var u := (i - 7) / 7.0
+			var l := 7.5 - absf(u) * 3.0 + (i % 3) * 0.8
+			Kit.part(head, Kit.tube([Vector3(u * 3.6, -2.8 + absf(u) * 1.4, 3.9 - absf(u) * 2.2), Vector3(u * 3.4, -2.8 - l * 0.5, 4.8 - absf(u) * 2.0), Vector3(u * 2.6, -2.8 - l, 4.0 - absf(u) * 1.6)], 0.8, 0.08, 7), pale)
 		for s in [-1, 1]:
-			Kit.part(head, Kit.ball(0.75, 10, 6), eyes, Vector3(1.9 * s, 0.25, 4.45), Vector3.ZERO, Vector3(1.4, 0.55, 0.6))
-			Kit.part(chest, Kit.ball(6.6, 8, 5), rock, Vector3(12.5 * s, 8, 0), Vector3(10, 30 * s, 15 * s), Vector3(1.15, 0.95, 1.1))
-			for i in 3:
-				Kit.part(chest, Kit.cone(0.2, 1.7, 5.5 - i, 5), deep, Vector3((10.5 + i * 2.6) * s, 14.5 - i * 1.6, -1), Vector3(0, 0, -16 * s * (i + 1)))
-			Kit.part(head, Kit.tube([Vector3(4 * s, 2.5, 0), Vector3(7.5 * s, 4, 0), Vector3(8.6 * s, 7.6, 1.5)], 1.2, 0.15, 6), deep)
-			Kit.part(chest, Kit.tube([Vector3(13 * s, 4, 1), Vector3(16 * s, -4, 5), Vector3(11 * s, -9, 13)], 3.6, 2.6, 8), rock)
-			Kit.part(self, Kit.tube([Vector3(7 * s, 4, 4), Vector3(12 * s, 11, 13), Vector3(11 * s, 1, 18)], 5, 3.4, 8), deep)
-			Kit.part(self, Kit.ball(3.6, 9, 6), rock, Vector3(11 * s, 1.5, 17))
-		for i in 11:
-			var a := i * 1.9
-			Kit.part(chest, Kit.cone(0, 0.9, 3.6, 6), pine, Vector3(cos(a) * 9, 9.6 - absf(cos(a)) * 1.5, sin(a) * 4 - 3))
+			Kit.part(head, Kit.ball(0.72, 12, 8), eyes, Vector3(1.85 * s, 0.45, 4.05), Vector3.ZERO, Vector3(1.35, 0.55, 0.6))
+			Kit.part(head, Kit.tube([Vector3(3.6 * s, 2.6, 0), Vector3(7.0 * s, 3.8, 0), Vector3(8.8 * s, 7.0, 1.0), Vector3(8.0 * s, 10.2, 2.6)], 1.25, 0.12, 10), pale)
+			Kit.part(chest, Kit.lump(6.4, 0.5, 20 + s, 28), rock, Vector3(12.0 * s, 7.6, 0), Vector3.ZERO, Vector3(1.15, 0.95, 1.1))
+		# Оң қолы тізеде, сол қолы ойыншыға қарай созылған
+		Kit.part(self, Kit.tube([Vector3(-14, 17, 1), Vector3(-17, 9, 6), Vector3(-11, 5.5, 13)], 3.7, 2.5, 12), rock)
+		Kit.part(self, Kit.tube([Vector3(14, 17, 1), Vector3(17, 8, 8), Vector3(9, 2.0, 18)], 3.7, 2.2, 12), rock)
+		for s in [-1, 1]:
+			Kit.part(self, Kit.tube([Vector3(6 * s, 3, 3), Vector3(11 * s, 9.5, 11), Vector3(10 * s, -1, 16)], 4.6, 3.0, 12), rock)
+		hand = Kit.pivot(self, Vector3(8, 1.4, 19))
+		Kit.part(hand, Kit.lump(2.2, 0.3, 31, 24), rock, Vector3.ZERO, Vector3.ZERO, Vector3(1.25, 0.55, 1.1))
+		for i in 4:
+			Kit.part(hand, Kit.tube([Vector3((i - 1.5) * 1.1, 0.1, 1.6), Vector3((i - 1.5) * 1.25, 0.6, 3.2), Vector3((i - 1.5) * 1.2, -0.3, 4.4)], 0.62, 0.36, 9), rock)
+		ice = Kit.pivot(hand)
+		var im := Kit.rock(Color("bfe6ff"), Color("5a9fd0"), 0.0, 0.4, 0.3, 0.12, 0.15)
+		for i in 12:
+			var a := i * 2.4
+			Kit.part(ice, Kit.cone(0, 0.42, 1.6 + (i % 4) * 0.6, 6), im, Vector3(cos(a) * 1.9, 0.5, 1.4 + sin(a) * 2.2), Vector3(sin(a) * 26, 0, -cos(a) * 26))
 	func wake() -> void:
-		awake = true
 		create_tween().tween_method(func(v): eyes.set_shader_parameter("glow", v), 0.0, 5.0, 1.6)
-		create_tween().tween_property(head, "rotation:y", 0.35, 4.0).set_trans(Tween.TRANS_SINE)
+		create_tween().tween_property(head, "rotation:y", 0.28, 4.0).set_trans(Tween.TRANS_SINE)
+	func thaw() -> void:
+		Kit.burst(g.world, hand.global_position + Vector3(0, 1, 0), Color("bfe6ff"), 80, 8.0, 0.09)
+		create_tween().tween_property(ice, "scale", Vector3(1.1, 0.01, 1.1), 1.0)
 	func _process(_dt: float) -> void:
 		var b := sin(g.time * 0.55) * 0.012
 		chest.scale = Vector3(1 + b, 1 + b * 1.5, 1 + b)
 
-static func tentacle(parent: Node3D, at: Vector3, tall: float, lean: float) -> void:
-	var skin := Kit.mat(Color("6a3f78"), 0.12, 0.7, 0.55)
+static func tentacle(parent: Node3D, at: Vector3, tall: float, lean: float) -> Node3D:
+	var skin := Kit.rock(Color("7d4a86"), Color("2e1b42"), 0.35, 0.45, 0.35, 0.05, 0.4)
 	var cup := Kit.mat(Color("e59ab0"), 0.25, 0.4)
 	var n := Kit.pivot(parent, at, Vector3(0, lean * 60, 0))
 	var pts := []
@@ -134,11 +155,12 @@ static func tentacle(parent: Node3D, at: Vector3, tall: float, lean: float) -> v
 		var u := i / 14.0
 		var curl := pow(u, 2.2) * 5.2
 		pts.append(Vector3(sin(curl) * tall * 0.24 * (0.4 + u), tall * (u - 0.34 * pow(u, 3.0)) - (1.0 - cos(curl)) * tall * 0.07, sin(u * 3.0) * 0.6))
-	Kit.part(n, Kit.tube(pts, tall * 0.13, tall * 0.012, 10), skin)
+	Kit.part(n, Kit.tube(pts, tall * 0.13, tall * 0.012, 16), skin)
 	for i in range(2, 13):
 		for s in [-1, 1]:
 			var r := tall * lerpf(0.13, 0.012, i / 14.0)
 			Kit.part(n, Kit.ball(r * 0.32, 8, 5), cup, pts[i] + Vector3(r * 0.5 * s, 0, r * 0.85), Vector3.ZERO, Vector3(1, 1, 0.5))
 	for i in 8:
 		var a := TAU * i / 8.0
-		Kit.part(n, Kit.cone(0, tall * 0.06, tall * (0.16 + 0.07 * (i % 3)), 5), Kit.mat(Color("9fd4f2"), 0.3, 1.0), Vector3(cos(a), 0.02, sin(a)) * tall * 0.17, Vector3(sin(a) * 24, 0, -cos(a) * 24))
+		Kit.part(n, Kit.cone(0, tall * 0.06, tall * (0.16 + 0.07 * (i % 3)), 5), Kit.rock(Color("bfe6ff"), Color("5a9fd0"), 0.0, 0.5, 0.3, 0.1, 0.15), Vector3(cos(a), 0.02, sin(a)) * tall * 0.17, Vector3(sin(a) * 24, 0, -cos(a) * 24))
+	return n

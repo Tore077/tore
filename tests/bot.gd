@@ -17,6 +17,10 @@ var started := Time.get_ticks_msec()
 var lose := false
 var deaths_at := []
 var ended := false
+var dodge_t := 0.0
+var dodge_a := 0.0
+var chatted := {}
+var visited := {}
 
 func _init(game, k: String) -> void:
 	g = game
@@ -32,7 +36,10 @@ func _init(game, k: String) -> void:
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=").split(",")
 		if a.begins_with("--from="):
-			g.save = {at = a.trim_prefix("--from="), name = "Шоқ", truth = kind == "free", wolf = kind == "free", gift = 0}
+			g.save = {at = a.trim_prefix("--from="), name = "Шоқ", truth = kind == "free", gift = 0, met = true}
+			if g.save.at in ["arena", "choice"]:
+				g.save.wolf = kind == "free"
+				g.save.done = ["camp", "lake", "wolf", "giant"]
 
 func mark(n: String) -> void:
 	print("BOT ", n, " t=%.1f hp=%d" % [g.time, g.hero.hp])
@@ -58,8 +65,9 @@ func _shot(n: String) -> void:
 func tick(dt: float) -> void:
 	beat += dt
 	if int(g.time / 15.0) != int((g.time - dt) / 15.0):
+		print("ms/frame=%.2f " % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))
 		print("BOT .. t=%.0f hp=%d pos=%s fight=%s foes=%s goal=%s talk=%s" % [g.time, g.hero.hp, g.hero.global_position.round(), g.fighting, g.living().map(func(f): return [f.state, snappedf(f.hp, 0.1), f.global_position.round()]), g.ui.goal_l.text, g.ui.talking])
-	if g.time > 420:
+	if g.time > 700:
 		print("BOT TIMEOUT")
 		g.get_tree().quit(1)
 	move = Vector3.ZERO
@@ -86,18 +94,23 @@ func tick(dt: float) -> void:
 		_fight(dt, foes)
 		return
 	var to = g.target
-	if to == null and g.save.get("at") == "wolf":
-		to = g.world.at(g.hero.global_position.z - 4)
+	if to == null and g.roaming:
+		to = _errand()
 	if to != null:
 		var d := Kit.flat(to - g.hero.global_position)
-		if absf(d.z) > 2.5 and g.world.kind == "valley":
-			d = Kit.flat(g.world.at(g.hero.global_position.z + signf(d.z) * minf(3.0, absf(d.z))) - g.hero.global_position)
+		if dodge_t > 0:
+			dodge_t -= dt
+			d = d.rotated(Vector3.UP, dodge_a)
 		g.yaw = atan2(-d.x, -d.z)
 		move = d.normalized()
-		if g.ui.hint_l.text != "":
+		if g.ui.hint_l.text != "" and (not chatted.has(g.ui.hint_l.text) or not ("сөйлесу" in g.ui.hint_l.text or "демалу" in g.ui.hint_l.text)):
+			chatted[g.ui.hint_l.text] = true
 			g.used = true
 			move = Vector3.ZERO
-	still = still + dt if g.hero.global_position.distance_to(last) < 0.01 else 0.0
+	if still > 0.25 and dodge_t <= 0:
+		dodge_t = randf_range(0.5, 1.4)
+		dodge_a = randf_range(0.7, 2.0) * (1 if randf() < 0.5 else -1)
+	still = still + dt if g.hero.global_position.distance_to(last) < 0.02 else 0.0
 	last = g.hero.global_position
 	if still > 12:
 		print("BOT STUCK at ", last, " goal=", g.ui.goal_l.text, " target=", g.target)
@@ -145,3 +158,18 @@ func _fight(dt: float, foes: Array) -> void:
 	aim = hold < 0.75
 	if hold > 0.95:
 		hold = 0
+
+## Ашық әлемде келесі баратын жер.
+func _errand():
+	for id in ["auyl", "lake", "giant", "camp", "wolf", "smith", "grove"]:
+		var p: Vector3 = Valley.PLACES[id]
+		if id in ["auyl", "smith", "grove"]:
+			if not visited.has(id) and Kit.flat(g.hero.global_position - p).length() < 9.0:
+				visited[id] = true
+				g.mark(id)
+			if visited.has(id):
+				continue
+		elif g.done(id):
+			continue
+		return p
+	return Valley.GATE + Vector3(0, 0, -7)
