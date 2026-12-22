@@ -4,6 +4,7 @@ class_name Hero extends Node3D
 var g
 var vel := Vector3.ZERO
 var hp := 5
+var max_hp := 5
 var safe := 0.0      # жарақат алмайтын уақыт
 var roll := 0.0
 var roll_dir := Vector3.ZERO
@@ -86,7 +87,7 @@ func tick(dt: float, move: Vector3, run: bool, aiming: bool, aim_dir: Vector3) -
 	vel = vel.lerp(want, 1.0 - exp(-14.0 * dt))
 	var step := vel * dt
 	for part: Vector3 in [Vector3(step.x, 0, 0), Vector3(0, 0, step.z)]:
-		if g.world.free(global_position + part):
+		if g.world.clear_at(global_position + part):
 			global_position += part
 	global_position.y = lerpf(global_position.y, g.world.height(global_position), 1.0 - exp(-18.0 * dt))
 	draw = minf(draw + dt / 0.65, 1.0) if aiming and rest <= 0 and roll <= 0 else 0.0

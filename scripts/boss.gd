@@ -1,7 +1,7 @@
 class_name Boss extends Node3D
 ## Жезтырнақ. Әр шабуылдың алдында белгі береді: дәл сол кезде от немесе жалтару керек.
 
-const MAX_HP := 120.0
+const MAX_HP := 270.0
 var g
 var hp := MAX_HP
 var state := "sleep"
@@ -37,17 +37,32 @@ func _init(game) -> void:
 		Kit.part(body, Kit.cone(0.09 - i * 0.015, 0.09 - i * 0.015, 0.03, 10), brass, Vector3(0, 2.0 - i * 0.17, 0.23), Vector3(90, 0, 0))
 	Kit.part(body, Kit.cone(0.08, 0.1, 0.25, 8), skin, Vector3(0, 2.2, 0))
 	Kit.part(body, Kit.ball(0.2, 14, 9), skin, Vector3(0, 2.45, 0.03), Vector3.ZERO, Vector3(0.88, 1.25, 0.95))
+	Kit.part(body, Kit.cone(0.012, 0.035, 0.15, 5), skin, Vector3(0, 2.44, 0.215), Vector3(14, 0, 0))
+	Kit.part(body, Kit.ball(0.05, 10, 5), Kit.mat(Color("7c1f2c"), 0.25, 0.3), Vector3(0, 2.32, 0.185), Vector3.ZERO, Vector3(1.1, 0.34, 0.6))
 	for s in [-1, 1]:
-		Kit.part(body, Kit.ball(0.034, 8, 5), Kit.mat(Color("ffcf70"), 5.0, 0.0), Vector3(0.075 * s, 2.48, 0.2), Vector3(0, 0, 18 * s), Vector3(1.4, 0.6, 0.6))
-	Kit.part(body, Kit.box(0.1, 0.014, 0.02), black, Vector3(0, 2.32, 0.2))
+		Kit.part(body, Kit.ball(0.066, 10, 6), Kit.mat(Color("2a1626"), 0.0, 0.2), Vector3(0.078 * s, 2.475, 0.165), Vector3(0, 0, 14 * s), Vector3(1.15, 0.85, 0.7))
+		Kit.part(body, Kit.ball(0.032, 8, 5), Kit.mat(Color("ffb648"), 5.0, 0.0), Vector3(0.078 * s, 2.475, 0.205), Vector3(0, 0, 18 * s), Vector3(1.35, 0.6, 0.6))
+		Kit.part(body, Kit.tube([Vector3(0.02 * s, 2.52, 0.215), Vector3(0.08 * s, 2.565, 0.205), Vector3(0.145 * s, 2.59, 0.15)], 0.013, 0.004, 5), black)
+		# Самай шашы мен жез салпыншақтар
+		for i in 4:
+			Kit.part(body, Kit.tube([Vector3(0.1 * s + i * 0.03 * s, 2.64, 0.1 - i * 0.06), Vector3(0.21 * s + i * 0.02 * s, 2.45, 0.1 - i * 0.07), Vector3(0.24 * s + i * 0.05 * s, 2.0, 0.1 - i * 0.09), Vector3(0.3 * s + i * 0.06 * s, 1.35 - i * 0.12, 0.02 - i * 0.12)], 0.075, 0.012, 6), black)
+		for i in 5:
+			Kit.part(body, Kit.ball(0.026 + 0.004 * i, 7, 4), brass, Vector3(0.225 * s, 2.6 - i * 0.085, 0.14))
 	# Бас киім: жез тәж
 	Kit.part(body, Kit.cone(0.22, 0.24, 0.1, 10), brass, Vector3(0, 2.66, 0))
 	Kit.part(body, Kit.cone(0.04, 0.21, 0.62, 10), dress, Vector3(0, 3.0, 0))
 	Kit.part(body, Kit.ball(0.06, 8, 5), brass, Vector3(0, 3.33, 0))
 	hair = Kit.pivot(body, Vector3(0, 2.6, -0.08))
-	for i in 9:
-		var x := (i - 4) * 0.065
+	for i in 11:
+		var x := (i - 5) * 0.06
 		Kit.part(hair, Kit.tube([Vector3(x, 0, 0), Vector3(x * 1.7, -0.6, -0.16), Vector3(x * 2.3, -1.3 - (i % 3) * 0.15, -0.2 - (i % 2) * 0.12)], 0.08, 0.015, 5), black)
+	for i in 7:
+		var a := (i - 3) * 0.33
+		Kit.part(body, Kit.cone(0.02, 0.008, 0.09, 5), brass, Vector3(sin(a) * 0.235, 2.585, cos(a) * 0.235))
+		Kit.part(body, Kit.ball(0.026, 7, 4), Kit.mat(Color("5fe0d0"), 1.3, 0.3), Vector3(sin(a) * 0.245, 2.67, cos(a) * 0.245))
+	for i in 5:
+		var a := (i - 2) * 0.42
+		Kit.part(body, Kit.tube([Vector3(sin(a) * 0.21, 2.7, cos(a) * 0.21), Vector3(sin(a) * 0.24, 2.9, cos(a) * 0.22), Vector3(sin(a) * 0.3, 3.12 - absf(i - 2) * 0.09, cos(a) * 0.2)], 0.034, 0.006, 5), brass)
 	for s in [-1, 1]:
 		Kit.part(body, Kit.tube([Vector3(0.19 * s, 2.55, 0.05), Vector3(0.23 * s, 2.0, 0.2), Vector3(0.2 * s, 1.5, 0.3)], 0.05, 0.035, 6), black)
 		Kit.part(body, Kit.ball(0.06, 8, 5), brass, Vector3(0.2 * s, 1.46, 0.3))
@@ -61,7 +76,7 @@ func _init(game) -> void:
 	for m in mats:
 		if m.get_shader_parameter("tint") == Color("e08a48"):
 			claw_mat = m
-	Kit.lamp(self, Color("ffb070"), 1.6, 6, Vector3(0, 2.2, 1))
+	Kit.lamp(self, Color("ff9a5c"), 0.7, 6, Vector3(0.9, 1.2, 1.2))
 	mark = Kit.part(self, Kit.box(1.5, 0.03, 1.0), _warn())
 	mark.top_level = true
 	mark.visible = false
@@ -108,7 +123,7 @@ func damage(n: float) -> void:
 	hp -= n * (1.7 if state == "stun" else 1.0)
 	for m in mats:
 		m.set_shader_parameter("flash", 0.8)
-	create_tween().tween_method(func(v): for m in mats: m.set_shader_parameter("flash", v), 0.8, 0.0, 0.2)
+	create_tween().tween_method(_flash, 0.8, 0.0, 0.2)
 	g.sfx("hit", 0.9 + randf() * 0.2)
 	g.ui.boss(hp / MAX_HP)
 	if hp <= 0:
@@ -116,6 +131,19 @@ func damage(n: float) -> void:
 		clear()
 		go("down")
 		g.sfx("scream", 0.75)
+
+func _flash(v: float) -> void:
+	for m in mats:
+		m.set_shader_parameter("flash", v)
+
+func alive() -> bool:
+	return visible and not state in ["sleep", "down"]
+
+func center() -> Vector3:
+	return global_position + Vector3(0, 1.6, 0)
+
+func size() -> Vector2:
+	return Vector2(0.8, 3.0)
 
 func stun(sec: float) -> void:
 	go("stun")
@@ -187,7 +215,7 @@ func _process(dt: float) -> void:
 				go("stalk")
 	if move != Vector3.ZERO:
 		var p := global_position + move * dt
-		if g.world.free(p) and g.world.in_arena(p):
+		if g.world.clear_at(p) and g.world.in_arena(p):
 			global_position = p
 	global_position.y = g.world.height(global_position)
 	_shots(dt, h)

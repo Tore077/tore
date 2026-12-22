@@ -137,7 +137,10 @@ func fire(at: Vector3) -> void:
 	aim = at
 	breath = 0.75 if not grown else 1.6
 	g.sfx("fire", 1.25 if not grown else 0.7)
-	Kit.lamp(self, Color("ff8a3c"), 6, 9, Vector3(0, 1, 2)).create_tween().tween_property(get_child(-1), "light_energy", 0.0, 0.9).finished.connect(get_child(-1).queue_free)
+	var l := Kit.lamp(self, Color("ff8a3c"), 6, 9, Vector3(0, 1, 2))
+	var tw := l.create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 0.9)
+	tw.tween_callback(l.queue_free)
 
 ## Жезтырнақтың сиқыры өткенде: денесі өседі, қарашығы жыланның көзіндей тарылады.
 func grow() -> void:

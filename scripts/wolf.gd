@@ -12,8 +12,8 @@ var steps := 0.0
 
 func _init(game) -> void:
 	g = game
-	var fur := Kit.mat(Color("8fb4e6"), 0.35, 0.9)
-	var pale := Kit.mat(Color("dcecff"), 0.45, 0.9)
+	var fur := Kit.mat(Color("6f92c8"), 0.1, 0.9)
+	var pale := Kit.mat(Color("c4d8f4"), 0.12, 0.9)
 	body = Kit.pivot(self, Vector3(0, 1.0, 0))
 	Kit.part(body, Kit.ball(0.36, 12, 8), fur, Vector3(0, 0.03, 0.38), Vector3.ZERO, Vector3(0.95, 1.1, 1.2))
 	Kit.part(body, Kit.ball(0.3, 12, 8), fur, Vector3(0, 0, -0.35), Vector3.ZERO, Vector3(0.9, 1, 1.5))
@@ -32,7 +32,7 @@ func _init(game) -> void:
 			legs.append(l)
 	tail = Kit.pivot(body, Vector3(0, 0.1, -0.75))
 	Kit.part(tail, Kit.tube([Vector3.ZERO, Vector3(0, -0.18, -0.3), Vector3(0, -0.32, -0.7)], 0.17, 0.03, 8), pale)
-	Kit.lamp(self, Color("8fc0ff"), 2.0, 7, Vector3(0, 1.6, 0))
+	Kit.lamp(self, Color("8fc0ff"), 1.0, 7, Vector3(0, 1.6, 0))
 	Kit.sparks(self, Color(0.6, 0.8, 1.0, 0.8), 24, 1.6, 0.035, {speed = 0.6, radius = 0.8, pos = Vector3(0, 1, 0)})
 
 func _process(dt: float) -> void:
