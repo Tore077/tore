@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="kk"><head><meta charset="utf-8"><title>Соңғы айдаһар әлемі</title>
-<meta name="claude:search" content="Interactive fantasy world map in Kazakh for the game Соңғы айдаһар. Pan and zoom a painted world where every climate is its own continent: snow, forest, mountains, plains, steppe, fjords, swamp, desert and volcanoes, plus a hidden one of griffins, winged horses, wyverns, dragons and giant birds. Tap lands, cities and creatures to read about them, search, switch layers, and drag a story timeline that moves the characters, raises a storm wall and thins out the dragons. Looks like a painted atlas on a teal sea. Also: lore map, world atlas, карта мира.">
+<meta name="claude:search" content="Interactive fantasy world map in Kazakh for the game Соңғы айдаһар. Pan and zoom a painted world where every climate is its own continent: snow, forest, mountains, plains, steppe, fjords, swamp, desert and volcanoes, plus a hidden one of griffins, winged horses, wyverns, dragons and giant birds. Tap lands, cities and creatures to read about them, search, switch layers, and drag a story timeline that moves the characters, adds companions, raises and drops a storm wall and thins out the dragons. Looks like a painted atlas on a teal sea. Also: lore map, world atlas, карта мира.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:dark;--sea:#12475a;--deep:#0a2c39;--panel:#0d3645;--line:#2b6071;--ink:#eef6f3;--dim:#a9c8cc;--mint:#7df0bd}
+:root{color-scheme:dark;--sea:#183742;--deep:#0b222b;--panel:#112c36;--line:#34525c;--ink:#ece9e0;--dim:#a8b8b8;--mint:#d9c48c}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--sea);color:var(--ink);font:17px/1.45 "Alegreya Sans",Calibri,sans-serif;overflow:hidden}
@@ -20,27 +20,27 @@ button{cursor:pointer;border:0;background:none}
 #world #storm{left:2100px;width:1200px;opacity:0;transition:opacity .8s}
 .hid #world #storm{opacity:1}
 path{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
-.bd{stroke:#fff;stroke-width:1.6;stroke-dasharray:2 6;opacity:.75}
+.bd{stroke:#f3eee0;stroke-width:1.2;stroke-dasharray:1 6;opacity:.4}
 .bd.on{stroke-width:3.5;stroke-dasharray:none;opacity:1;fill:#ffffff24}
-.sl{stroke:#fff;stroke-width:2.4;stroke-dasharray:1 8;opacity:.8}
+.sl{stroke:#f3eee0;stroke-width:1.8;stroke-dasharray:1 8;opacity:.6}
 .rd{stroke:#4c3420;stroke-width:2.6;stroke-dasharray:7 6;opacity:.85}
 .ph0{stroke:#0a2c39;stroke-width:7;opacity:.55}.ph{stroke-width:3.4}
 #over{position:absolute;inset:0;pointer-events:none}
 #over>*{position:absolute;left:0;top:0;padding:0;pointer-events:auto;white-space:nowrap;will-change:transform}
-.rg{font:800 19px/1 Alegreya,Georgia,serif;letter-spacing:.05em;color:#fff;-webkit-text-stroke:5px #0a2c39c9;paint-order:stroke fill;text-align:center}
+.rg{font:500 19px/1.02 Alegreya,Georgia,serif;letter-spacing:.09em;color:#f3eee0;-webkit-text-stroke:3px #0b1f27b0;paint-order:stroke fill;text-align:center}
 .pl{width:34px;height:34px;margin:-17px 0 0 -17px;display:grid;place-items:center}
-.pl svg{width:26px;height:26px;overflow:visible}
-.pl svg path{vector-effect:none;fill:#fff;stroke:#0a2c39;stroke-width:3.4;paint-order:stroke fill}
-.pl.capital svg{width:33px;height:33px}
+.pl svg{width:19px;height:19px;overflow:visible}
+.pl svg path{vector-effect:none;fill:#f3eee0;stroke:#0b1f27;stroke-width:3.2;paint-order:stroke fill}
+.pl.capital svg{width:25px;height:25px}
 .pl.wonder svg path,.pl.nest svg path{fill:var(--mint)}
 .pl.ruin svg path{fill:#d5cfc4}
-.pl b{position:absolute;top:31px;left:50%;transform:translateX(-50%);font:700 15.5px/1 "Alegreya Sans",Calibri,sans-serif;-webkit-text-stroke:4.5px #0a2c39e0;paint-order:stroke fill;color:#fff}
+.pl b{position:absolute;top:28px;left:50%;transform:translateX(-50%);font:500 15.5px/1 "Alegreya Sans",Calibri,sans-serif;-webkit-text-stroke:3px #0b1f27c8;paint-order:stroke fill;color:#f3eee0}
 .pl.capital b{font-size:17.5px}
 .pl.nl b{visibility:hidden}
 .pl.on svg{transform:scale(1.35)}.pl.on b{visibility:visible;color:var(--mint)}
-.dr svg path{fill:#ffe9a8}.cr svg{width:30px;height:30px}.cr svg path{stroke-width:58}.dr svg{width:31px;height:31px}.dr svg path{stroke-width:58}
-.griffin svg path{fill:#ffd9a0}.pyraq svg path{fill:#ffd3ea}.wyvern svg path{fill:#ffab8f}.bird svg path{fill:#a8f0cf}.wild svg path{fill:#c3cdf2}.kraken svg path,.snake svg path,.turtle svg path{fill:#bfe6f2}
-.ld{font:800 34px/1.05 Alegreya,Georgia,serif;color:#fff;-webkit-text-stroke:7px #0a2c39d0;paint-order:stroke fill;text-align:center}
+.dr svg path{fill:#f2cf6b}.cr svg{width:22px;height:22px}.cr svg path{stroke-width:58}.dr svg{width:26px;height:26px}.dr svg path{stroke-width:58}
+.cr svg path{fill:#cfcfc4}.wild svg path{fill:#a9bccb}.wyvern svg path{fill:#d6a48e}
+.ld{font:500 30px/1.05 Alegreya,Georgia,serif;letter-spacing:.1em;color:#f3eee0;-webkit-text-stroke:4px #0b1f27c0;paint-order:stroke fill;text-align:center}
 .ch{width:auto;height:30px;padding:0 11px!important;margin:-15px 0 0;border-radius:15px;font-weight:700;font-size:15px;line-height:30px;color:#0a2c39;box-shadow:0 2px 0 #0a2c39}
 .off{display:none!important}
 .ui{position:fixed;background:var(--panel);border-radius:14px;box-shadow:0 8px 30px #04182199}
@@ -53,7 +53,7 @@ path{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-lin
 .row{display:flex;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:9px 8px;text-align:left;border-radius:8px}
 .row:hover{background:#ffffff14}
 .row span{color:var(--dim);font-size:15px;margin-left:auto;text-align:right}
-#two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}#two button{min-height:44px;border-radius:9px;background:#1c5265;font-weight:700}#two button:hover{background:#27677d}
+#two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}#two button{min-height:44px;border-radius:9px;background:#234853;font-weight:700}#two button:hover{background:#2e5a67}
 #card h4{font:800 20px/1.2 Alegreya,Georgia,serif;margin:16px 8px 2px}
 #card small,#lay small{display:block;font-size:14px;line-height:1.35;color:var(--dim)}
 #lay small{max-width:250px;padding:6px 0 8px;white-space:normal}#lay a{color:inherit}
@@ -92,7 +92,7 @@ path{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-lin
 <section id="top" class="ui"><h1>Соңғы айдаһар әлемі</h1><input id="q" type="search" placeholder="Құрлық, қала, жаратылыс" aria-label="Картадан іздеу" autocomplete="off"><div id="res"></div><div id="two"></div></section>
 <aside id="card" class="ui off" aria-live="polite"></aside>
 <nav id="side" class="ui" aria-label="Карта басқаруы"><button id="lb" aria-label="Қабаттар" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 4 3 9l9 5 9-5zM4 14l8 4.5 8-4.5"/></svg></button><button id="zi" aria-label="Үлкейту">+</button><button id="zo" aria-label="Кішірейту">−</button><div id="lay" class="off"></div></nav>
-<section id="time" class="ui" aria-label="Уақыт"><button id="pv" aria-label="Алдыңғы дәуір">‹</button><div><h3 id="tn"></h3><p id="tx"></p></div><button id="nx" aria-label="Келесі дәуір">›</button><input id="t" type="range" min="0" max="7" step="1" value="0" aria-label="Уақыт жүгірткісі"></section>
+<section id="time" class="ui" aria-label="Уақыт"><button id="pv" aria-label="Алдыңғы дәуір">‹</button><div><h3 id="tn"></h3><p id="tx"></p></div><button id="nx" aria-label="Келесі дәуір">›</button><input id="t" type="range" min="0" max="10" step="1" value="0" aria-label="Уақыт жүгірткісі"></section>
 <script src="shapes.js"></script><script src="world.js"></script><script src="icons.js"></script>
 <script>
 {
@@ -129,7 +129,7 @@ for(const [k,l] of Object.entries(LANDS))if(l.at)add('ld',l.name.replace(' ','<b
 for(const [k,r] of Object.entries(REGIONS))add('rg',r.name.replace(/ (?=\S+$)/,'<br>'),r.at,{id:k,kind:'names',pri:1,min:landOf(k)==='tylsymland'?FAR:0});
 const RANK={capital:[FAR,2],city:[.5,3],fortress:[.68,4],port:[.68,4],wonder:[.8,5],nest:[.95,6],ruin:[.8,5],village:[.95,6]};
 for(const p of PLACES)add('pl '+p.t,svg(p.t)+`<b>${p.n}</b>`,p.at,{id:p.id,kind:'places',k:p.k,min:RANK[p.t][0],pri:RANK[p.t][1]});
-for(const t of [0,1,2])DRAGONS[t].forEach((at,j)=>add('pl dr'+(j?' nl':''),beast('dragon')+(j?'':`<b>${t<2?'Сиқырлы айдаһар':'Ұлан'}</b>`),at,{id:'magic',label:'Сиқырлы айдаһар',kind:'dragons',k:[t,t<2?t:7],pri:5,min:FAR,off:t===2?34:0}));
+for(const [a,z,ats] of DRAGONS)ats.forEach((at,j)=>add('pl dr'+(j?' nl':''),beast('dragon')+(j?'':`<b>${a<2?'Сиқырлы айдаһар':a<9?'Ұлан':'Ұланның балалары'}</b>`),at,{id:'magic',label:'Сиқырлы айдаһар',kind:'dragons',k:[a,z],pri:5,min:FAR,off:a===2?34:0}));
 CREATURES.forEach((c,i)=>c.at.forEach((at,j)=>add('pl cr '+c.i+(j?' nl':''),beast(c.i)+(j?'':`<b>${c.n}</b>`),at,{id:'jan-'+i,label:c.n,kind:'dragons',pri:j?7:5.5,min:j&&c.i!=='wild'?.55:FAR})));
 const chars=Object.entries(PATHS).map(([k,p],i)=>{const it=add('ch',p.name,p.p[0].slice(1),{id:'path-'+k,kind:k,pri:.5,dy:-34-i*33});it.e.style.background=p.c;return it});
 const size=()=>items.forEach(i=>{const e=i.e,was=e.className;e.classList.remove('off');const b=e.querySelector('b')||e;i.lab=b!==e||!e.classList.contains('pl');i.w=b.offsetWidth;i.h=b.offsetHeight;e.className=was});
@@ -178,13 +178,14 @@ const row=(id,n,s)=>`<button class="row" data-go="${id}">${n}<span>${s}</span></
 const seen=p=>!p.k||(S.t>=p.k[0]&&S.t<=p.k[1]);
 const DL=[['people','Халқы'],['ruler','Билеушісі'],['egg','Айдаһар жұмыртқасы не үшін керек'],['live','Тұрғындары'],['play','Ойында']];
 const lands=k=>`<div class="list">${LANDS[k].regions.map(r=>`<button class="row" data-go="${r}" style="display:block"><b>${REGIONS[r].name}</b><small>${REGIONS[r].trait}</small></button>`).join('')}</div>`;
+const mates=()=>FRIENDS.filter(f=>S.t>=f.from&&S.t<=f.to);
 const body=id=>{
  if(LANDS[id]){const l=LANDS[id];return`<button class="back" data-go="all">‹ Бүкіл әлем</button><h2>${l.name}</h2><p class="sub">${l.trait}</p><p>${l.text}</p>${lands(id)}`}
  if(REGIONS[id]){const r=REGIONS[id],l=landOf(id);return`<button class="back" data-go="${l}">‹ ${LANDS[l].name}</button><h2>${r.name}</h2><p class="sub">${r.trait}</p><p>${r.text}</p><dl>${DL.filter(d=>r[d[0]]).map(d=>`<div><dt>${d[1]}</dt><dd>${r[d[0]]}</dd></div>`).join('')}</dl><div class="list">${PLACES.filter(p=>p.r===id&&seen(p)).map(p=>row(p.id,p.n,TYPE[p.t])).join('')}</div>`}
  if(byId[id]){const p=byId[id];return`<button class="back" data-go="${p.r}">‹ ${REGIONS[p.r].name}</button><h2>${p.n}</h2><p class="sub">${TYPE[p.t]}</p><p>${p.x}</p>`}
- if(id==='magic')return S.t<2?`<h2>Сиқырлы айдаһар</h2><p class="sub">Бүкіл әлемде ${S.t?'екеу ғана қалды':'бесеу ғана'}</p><p>Сөйлейді, есте сақтайды, сиқыр береді. Қалған айдаһарлардың бәрі жабайы: ұшады, аңдиды, бірақ сөйлемейді.</p>`:'<h2>Ұлан</h2><p class="sub">Соңғы сиқырлы айдаһар</p><p>Ереннің бала күнгі досы. Енді ұша алмайды, екі жұмыртқасын аман алып шығуды сұрайды. Басқа айдаһардың бәрі жабайы.</p>';
+ if(id==='magic')if(S.t>8)return'<h2>Ұланның балалары</h2><p class="sub">Бүкіл әлемдегі екі сиқырлы айдаһар</p><p>Бір кезде иыққа отыратын балапандар енді соғысты тоқтата алады. Жабайы айдаһарлар солардың сөзін тыңдайды.</p>';else return S.t<2?`<h2>Сиқырлы айдаһар</h2><p class="sub">Бүкіл әлемде ${S.t?'екеу ғана қалды':'бесеу ғана'}</p><p>Сөйлейді, есте сақтайды, сиқыр береді. Қалған айдаһарлардың бәрі жабайы: ұшады, аңдиды, бірақ сөйлемейді.</p>`:'<h2>Ұлан</h2><p class="sub">Соңғы сиқырлы айдаһар</p><p>Ереннің бала күнгі досы. Енді ұша алмайды, екі жұмыртқасын аман алып шығуды сұрайды. Басқа айдаһардың бәрі жабайы.</p>';
  if(id.startsWith('jan-')){const c=CREATURES[id.slice(4)];return`<h2>${c.n}</h2><p class="sub">${c.s}</p><p>${c.x}</p>`}
- if(id.startsWith('path-')){const p=PATHS[id.slice(5)];return`<h2>${p.name}</h2><p class="sub">${TIMES[S.t].name}</p><p>Ізі картада сызықпен көрсетілген. Уақытты жылжытсаң, жолы ұзарады.</p>`}
+ if(id.startsWith('path-')){const p=PATHS[id.slice(5)],f=id==='path-eren'?mates():[];return`<h2>${p.name}</h2><p class="sub">${id!=='path-eren'?TIMES[S.t].name:f.length?'Серіктерімен бірге':'Әзірге жалғыз'}</p>${f.map(m=>`<h4 style="margin-inline:0">${m.n}</h4><small>${m.s}</small><p>${m.x}</p>`).join('')}<p>Картада соңғы үш кезеңдегі ізі көрсетілген${f.length?'':', жолға шыққан соң серіктері қосылады'}.</p>`}
  return`<h2>Он екі құрлық</h2><p class="sub">Әр табиғат бөлек, арасы теңіз</p>${Object.keys(LANDS).map(k=>`<h4>${LANDS[k].name}</h4>${lands(k)}`).join('')}`};
 const show=()=>{card.innerHTML='<button id="x" aria-label="Жабу">×</button>'+body(S.sel||'all');card.classList.remove('off')};
 const mark=()=>document.querySelectorAll('.bd').forEach(b=>b.classList.toggle('on',b.dataset.r===S.sel));
@@ -209,12 +210,12 @@ $('q').addEventListener('keydown',e=>{const g=$('res').querySelector('[data-go]'
 $('lay').innerHTML=LAY.map(l=>`<label><input type="checkbox" id="l-${l[0]}">${l[3]?`<i style="background:${l[3]}"></i>`:''}${l[1]}</label>`).join('')+'<small>Жаратылыс таңбалары: <a href="https://game-icons.net">game-icons.net</a>, Lorc, Delapouite және басқалар, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></small>';
 $('two').innerHTML=Object.entries(LANDS).map(([k,l])=>`<button id="b-${k}">${l.short}</button>`).join('');for(const k in LANDS)$('b-'+k).onclick=()=>{const v=view(k);if(phone())close();else open(k);go(v.x,v.y,v.z,true)};
 const layers=()=>{for(const l of LAY)$('l-'+l[0]).checked=S.on[l[0]];$('gB').classList.toggle('off',!S.on.borders);$('gR').classList.toggle('off',!S.on.roads);
- $('gP').innerHTML=Object.entries(PATHS).filter(([k])=>S.on[k]).map(([k,p])=>{const d=smooth(p.p.filter(q=>q[0]<=S.t).map(q=>q.slice(1)));return`<path class="ph0" d="${d}"/><path class="ph" stroke="${p.c}" d="${d}"/>`}).join('');
- chars.forEach(c=>{const q=PATHS[c.kind].p.filter(q=>q[0]<=S.t).at(-1);c.k=q?null:[99,99];if(q)c.at=q.slice(1)});draw()};
+ $('gP').innerHTML=Object.entries(PATHS).filter(([k])=>S.on[k]).map(([k,p])=>{const d=smooth(p.p.filter(q=>q[0]<=S.t&&q[0]>S.t-3).map(q=>q.slice(1)));return`<path class="ph0" d="${d}"/><path class="ph" stroke="${p.c}" d="${d}"/>`}).join('');
+ chars.forEach(c=>{const q=PATHS[c.kind].p.filter(q=>q[0]<=S.t).at(-1);c.k=q?null:[99,99];if(q)c.at=q.slice(1);if(c.kind==='eren'){const n=mates().filter(m=>m.n!=='Екі балапан').length;c.e.textContent=n?`Ерен және ${['','бір серігі','екі серігі','үш серігі'][n]}`:'Ерен';c.e.classList.remove('off');c.w=c.e.offsetWidth}});draw()};
 $('lay').addEventListener('change',e=>{S.on[e.target.id.slice(2)]=e.target.checked;layers()});
 $('lb').onclick=()=>{const o=$('lay').classList.toggle('off');$('lb').setAttribute('aria-expanded',!o)};
 $('zi').onclick=()=>zoom(1.4);$('zo').onclick=()=>zoom(1/1.4);
-function setT(t){S.t=Math.max(0,Math.min(7,t));$('t').value=S.t;$('tn').textContent=TIMES[S.t].name;$('tx').textContent=TIMES[S.t].text;$('t').setAttribute('aria-valuetext',TIMES[S.t].name);$('pv').disabled=!S.t;$('nx').disabled=S.t===7;map.classList.toggle('hid',S.t>0);
+function setT(t){S.t=Math.max(0,Math.min(TIMES.length-1,t));$('t').value=S.t;$('tn').textContent=TIMES[S.t].name;$('tx').textContent=TIMES[S.t].text;$('t').setAttribute('aria-valuetext',TIMES[S.t].name);$('pv').disabled=!S.t;$('nx').disabled=S.t===TIMES.length-1;map.classList.toggle('hid',S.t>0&&S.t<8);
  if(S.sel&&byId[S.sel]&&!seen(byId[S.sel]))close();else if(!card.classList.contains('off')){const y=card.scrollTop;show();card.scrollTop=y}layers()}
 $('t').addEventListener('input',e=>setT(+e.target.value));$('pv').onclick=()=>setT(S.t-1);$('nx').onclick=()=>setT(S.t+1);
 addEventListener('resize',draw);addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==S.sel&&known(h))open(h,true)});

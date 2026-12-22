@@ -56,8 +56,9 @@ def main():
         for a, b, r in LAND[k]: q = np.maximum(q, r - np.hypot(wx - a, wy - b))
         up = q > L; L2 = np.where(up, L, np.maximum(L2, q)); L = np.where(up, q, L); reg[up] = RID.index(k)
     for a, b, r in BAYS: L = np.minimum(L, (np.hypot(x + n1 * 60 + n2 * 26 - a, y + n2 * 34 - b) - r) * .9)
-    L = np.minimum(L, (L - L2 - 46) * .6) - ss(60, 8, y) * 90          # екі құрлық тиіссе, арасынан бұғаз ашылады
+    L = np.minimum(L, (L - L2 - 70) * .6) - ss(60, 8, y) * 90          # екі құрлық тиіссе, арасынан бұғаз ашылады
     fj = np.exp(-(np.hypot(x - 390, y - 1240) / 200) ** 2) + np.exp(-(np.hypot(x - 900, y - 90) / 260) ** 2) * .6 + (reg == 7) * .55; L = L - fj * np.clip(field(.022, 4, 51, True) - .38, 0, 1) * 250
+    L = L + field(.0085, 5, 211) * 74 + field(.028, 4, 221) * 26
     main_ = L > 3; big = cv2.connectedComponentsWithStats(main_.astype("u1"), connectivity=4); keep = np.zeros(big[0], bool); keep[1:] = big[2][1:, 4] > 6000; main_ = keep[big[1]]; I = np.full((PH, PW), -9., "f4")
     ir = np.zeros((PH, PW), 'u1')
     for k, a, b, r in ISLES: q = 1 - np.hypot(x + n1 * 20 + n2 * 24 - a, y + n2 * 24 - b) / r; ir[q > I] = RID.index(k); I = np.maximum(I, q)
@@ -75,8 +76,9 @@ def main():
     for a, b, r in VOLC: d = np.hypot(x - a, y - b) * (1 + n2 * .3); E = np.maximum(E, np.clip(1 - d / (r * 2.3), 0, 1) ** 1.5 * .95 - np.clip(1 - d / (r * .34), 0, 1) * .5)
     E = E * 1.; gx = cv2.Sobel(cv2.GaussianBlur(E, (0, 0), 1.1), cv2.CV_32F, 1, 0, scale=.125) * 62; gy = cv2.Sobel(cv2.GaussianBlur(E, (0, 0), 1.1), cv2.CV_32F, 0, 1, scale=.125) * 62; nz = 1 / np.sqrt(gx * gx + gy * gy + 1); shade = np.clip((gx * .62 + gy * .62 + .62) * nz, 0, 1.5) / .62
     # түстер: әр өлкенің өз реңкі
-    PAL = dict(muztan=("dfe9ee", "b9cfda"), terentau=("8d8a78", "6b6c62"), alyp=("8f9a63", "a39a72"), sybyr=("4f7342", "3b5f3b"), taj=("9fae62", "86994f"), dala=("c9b26a", "b79a58"), shamshyraq=("86a562", "6f8f58"), tuman=("6e8060", "586b58"), shol=("e3c78d", "d2ab72"), kuldi=("544a48", "3b3434"), tylsym=("5fae6c", "3f9a7a"), aral=("9fb56a", "7f9f5e"), griffin=("a8a184", "87866f"), pyraq=("b9a8d6", "dba9c4"), wyvern=("bd6a42", "96492f"), ajdar=("66708a", "474e66"), qus=("2c7a63", "1d5a52"))
+    PAL = dict(muztan=("dfe5e8", "b2c0c8"), terentau=("7b786a", "5b5c54"), alyp=("7a8157", "8a8263"), sybyr=("3e5938", "2e4732"), taj=("7f8c58", "697848"), dala=("a69360", "8e7c4c"), shamshyraq=("6b8055", "566c49"), tuman=("545f4c", "444f3f"), shol=("c0a778", "a68a5e"), kuldi=("453e3d", "302b2b"), tylsym=("4c8262", "356856"), aral=("80905c", "647a4f"), griffin=("8c8771", "6e6c5b"), pyraq=("8d8798", "9b878c"), wyvern=("8f573e", "6e3e2e"), ajdar=("545c6e", "3d4454"), qus=("2b5647", "1f423a"))
     n4 = field(.012, 5, 91); n5 = field(.09, 3, 101); base = np.zeros((PH, PW, 3), "f4"); C = np.stack([rgb(PAL[k][0]) for k in RID]); D = np.stack([rgb(PAL[k][1]) for k in RID]); t = ss(-.25, .3, n4 + n5 * .25)[..., None]; base = mix(C[reg], D[reg], t); base = cv2.GaussianBlur(base, (0, 0), 9)          # өлкелер бір-біріне жұмсақ ауысады
+    base = base * (1 + n1 * .30 + n4 * .16)[..., None]; base = mix(base, base * np.array([1.10, .97, .80], 'f4'), (ss(16, 110, di) * np.clip(.55 + n3 * 1.6, 0, 1) * (reg != 0))[..., None])          # жаға ылғалды, ішкі жер құрғақ
     rock = ss(.17, .36, E)[..., None]; base = mix(base, mix(rgb("8c8273"), rgb("6d655c"), ss(-.2, .3, n5)[..., None]), rock * .85 * (1 - .8 * wy[..., None])); snow = ss(.52, .70, E + n5 * .05 + (reg == 0) * .3 - (reg == 9) * 1. - wy * 1.)[..., None]; base = mix(base, rgb("f3f6f8"), snow)
     m = reg == 8; dune = np.sin((x * .9 + y * .5) * .55 + n2 * 9 + n4 * 14); base[m] *= (1 + .07 * dune[m])[:, None]; gl = m & (n5 > .33); base[gl] = mix(base[gl], rgb("9fd6d0"), .55)
     m = reg == 9; crack = ss(.80, .93, field(.03, 4, 111, True)) * ss(-.16, .2, n4 + .1); base = mix(base, rgb("ff7a2c"), (crack * m)[..., None] * .95)
@@ -84,9 +86,9 @@ def main():
     beach = (1 - ss(1.2, 4.5, di))[..., None] * (reg != 0)[..., None] * (reg != 9)[..., None]; base = mix(base, rgb("dccb9a"), beach * .7); img = base * (np.clip(shade, .35, 1.4)[..., None] * .82 + .2)
     for a, b, r in VOLC: d = np.hypot(x - a, y - b); img = mix(img, rgb("ff8a30"), (1 - ss(r * .16, r * .42, d))[..., None])
     # теңіз
-    dp = ss(0, 150, do + n1 * 26)[..., None]; sea = mix(mix(rgb("63a9a8"), rgb("2f7f8a"), ss(0, 26, do + n2 * 6)[..., None]), rgb("12475a"), dp); sea *= (1 + .035 * np.sin(y * 1.7 + n2 * 16 + n1 * 22) * ss(8, 60, do) + n5 * .05)[..., None]
-    for r in (4.5, 10, 17): sea = mix(sea, rgb("cfe8e0"), (np.exp(-((do - r + n2 * 1.8) / .55) ** 2) * (.5 - r * .02))[..., None])
-    cold = (ss(260, 60, y) * ss(.0, .25, n1 + n2 * .6))[..., None]; sea = mix(sea, rgb("dfeef2"), cold * .55); sea = mix(rgb("12475a"), sea, ss(4, 130, np.minimum(np.minimum(x, W - x), np.minimum(y, H - y)))[..., None]); img = np.where(land[..., None], img, sea); img *= np.where(land, 1, 1 - .28 * np.exp(-(do / 3.2) ** 2))[..., None]
+    dp = ss(0, 96, do + n1 * 30)[..., None]; sea = mix(mix(rgb("4d7f80"), rgb("2b5c68"), ss(0, 15, do + n2 * 6)[..., None]), rgb("143a49"), dp); sea *= (1 + .035 * np.sin(y * 1.7 + n2 * 16 + n1 * 22) * ss(8, 60, do) + n5 * .05)[..., None]
+    for r in (4.5, 10, 17): sea = mix(sea, rgb("cfe8e0"), (np.exp(-((do - r + n2 * 1.8) / .55) ** 2) * (.17 - r * .007))[..., None])
+    cold = (ss(260, 60, y) * ss(.02, .22, field(.0067, 5, 241) + n2 * .45))[..., None]; sea = mix(sea, rgb("dfeef2"), cold * .55); sea = mix(rgb("143a49"), sea, ss(4, 130, np.minimum(np.minimum(x, W - x), np.minimum(y, H - y)))[..., None]); img = np.where(land[..., None], img, sea); img *= np.where(land, 1, 1 - .28 * np.exp(-(do / 3.2) ** 2))[..., None]
     img = np.clip(img, 0, 255).astype("u1").copy()
     # ағаштар мен белгілер: қолмен салынғандай
     def dots(n, test, draw):
@@ -100,15 +102,15 @@ def main():
         def f(a, b): r = int(rng.uniform(4, 6)); cv2.fillPoly(img, [np.array([(a - r, b + r), (a + r, b + r), (a, b - 2 * r)])], c, cv2.LINE_AA); cv2.fillPoly(img, [np.array([(a - r, b + r), (a, b + r), (a, b - 2 * r)])], h, cv2.LINE_AA)
         return f
     g = lambda k, lo, em=.3: (lambda a, b: RID[reg[b, a]] == k and n4[b, a] > lo and E[b, a] < em)
-    dots(185962, g("sybyr", -.3), tree((46, 86, 48), (86, 132, 66), 1.15)); dots(117450, g("shamshyraq", .1), tree((78, 118, 62), (122, 158, 84), .8)); dots(117450, g("taj", .16), tree((92, 122, 58), (138, 160, 82), .8)); dots(117450, g("terentau", -.02, .42), fir((48, 72, 58), (72, 100, 74))); dots(117450, g("alyp", .06), fir((62, 88, 58), (92, 118, 76))); dots(97875, g("muztan", .08), fir((84, 112, 122), (150, 176, 186))); dots(78300, g("tuman", .0), tree((62, 78, 58), (92, 108, 76), .7)); dots(162000, g("tylsym", .02, .2), tree((46, 140, 104), (146, 236, 180), .8)); dots(202500, g("qus", -.4, .4), tree((24, 92, 78), (64, 158, 124), 1.75)); dots(121500, g("pyraq", -.1), tree((214, 132, 178), (250, 214, 232), .5)); dots(94500, g("griffin", .05, .25), fir((78, 92, 62), (110, 124, 82))); dots(81000, g("ajdar", .1, .25), fir((52, 60, 88), (92, 102, 138)))
+    dots(185962, g("sybyr", -.3), tree((46, 86, 48), (86, 132, 66), 1.15)); dots(117450, g("shamshyraq", .1), tree((78, 118, 62), (122, 158, 84), .8)); dots(117450, g("taj", .16), tree((92, 122, 58), (138, 160, 82), .8)); dots(117450, g("terentau", -.02, .42), fir((48, 72, 58), (72, 100, 74))); dots(117450, g("alyp", .06), fir((62, 88, 58), (92, 118, 76))); dots(97875, g("muztan", .08), fir((84, 112, 122), (150, 176, 186))); dots(78300, g("tuman", .0), tree((62, 78, 58), (92, 108, 76), .7)); dots(162000, g("tylsym", .02, .2), tree((46, 96, 76), (106, 160, 130), .8)); dots(202500, g("qus", -.4, .4), tree((22, 66, 55), (52, 104, 82), 1.75)); dots(121500, g("pyraq", -.1), tree((140, 110, 128), (186, 160, 172), .5)); dots(94500, g("griffin", .05, .25), fir((78, 92, 62), (110, 124, 82))); dots(81000, g("ajdar", .1, .25), fir((52, 60, 88), (92, 102, 138)))
     # өзендер
     shapes = dict(rivers=[], borders=[])
     def okland(a, b): i, j = int(np.clip(b * K, 0, PH - 1)), int(np.clip(a * K, 0, PW - 1)); return land[i, j]
     for i, (n, pts) in enumerate(RIVERS.items()):
         q = curve(pts, 160, 9, i * 2); q = np.array([c for c in q if okland(*c)]); shapes["rivers"].append(dict(n=n, p=np.round(q[::4], 1).tolist())); w = np.linspace(2.2, 7.5, len(q))
         for a, b, ww in zip(q[:-1], q[1:], w): cv2.line(img, tuple((a * K * 16).astype(int).tolist()), tuple((b * K * 16).astype(int).tolist()), (52, 118, 134), max(1, int(ww)), cv2.LINE_AA, 4)
-    cv2.ellipse(img, (int(2713 * K), int(762 * K)), (36, 22), 20, 0, 360, (70, 200, 195), -1, cv2.LINE_AA); cv2.ellipse(img, (int(1185 * K), int(905 * K)), (26, 15), -20, 0, 360, (52, 118, 134), -1, cv2.LINE_AA)
-    img = cv2.GaussianBlur(img, (0, 0), .5); gr = rng.normal(0, 2.2, (PH, PW, 1)); img = np.clip(img + gr, 0, 255).astype("u1"); cv2.imwrite(str(OUT / "map.webp"), img[..., ::-1], [cv2.IMWRITE_WEBP_QUALITY, 80])
+    cv2.ellipse(img, (int(2713 * K), int(762 * K)), (36, 22), 20, 0, 360, (62, 142, 146), -1, cv2.LINE_AA); cv2.ellipse(img, (int(1185 * K), int(905 * K)), (26, 15), -20, 0, 360, (52, 118, 134), -1, cv2.LINE_AA)
+    img = cv2.GaussianBlur(img, (0, 0), .5); gr = rng.normal(0, 2.2, (PH, PW, 1)); img = img + gr; gy_ = img @ np.array([.3, .59, .11]); img = np.clip((gy_[..., None] + (img - gy_[..., None]) * .82) * np.array([1.0, .997, .99]), 0, 255).astype("u1"); cv2.imwrite(str(OUT / "map.webp"), img[..., ::-1], [cv2.IMWRITE_WEBP_QUALITY, 80])
     # дауыл қабырғасы: Тылсым құрлығын айнала тұрған бұлт
     e = np.zeros_like(land); e[:, int(2250 * K):] = main_[:, int(2250 * K):]; ds = cv2.distanceTransform((~e).astype("u1"), cv2.DIST_L2, 5) / K + n1 * 46 + n2 * 22; a = ss(34, 74, ds) * (1 - ss(120, 188, ds)) * np.clip(.74 + n4 * 1.1 + n2 * .7, 0, 1); lit = np.clip(.62 + (cv2.Sobel(cv2.GaussianBlur(n2 + n4 * .8 + n5 * .3, (0, 0), 2), cv2.CV_32F, 1, 1, ksize=3)) * 1.2 + (n2 + n5 * .6) * .5, .25, 1)[..., None]
     x0 = int(2100 * K); st = np.dstack([mix(rgb("3a4c5c"), rgb("dfe8ee"), lit), a * 238 * ss(0, 26, W - x) * ss(0, 20, y) * ss(0, 20, H - y)])[:, x0:]; st = cv2.resize(np.clip(st, 0, 255).astype("u1"), None, fx=.6, fy=.6, interpolation=cv2.INTER_AREA); cv2.imwrite(str(OUT / "storm.webp"), st[..., [2, 1, 0, 3]], [cv2.IMWRITE_WEBP_QUALITY, 72])
