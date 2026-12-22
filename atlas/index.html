@@ -211,7 +211,7 @@ $('lay').innerHTML=LAY.map(l=>`<label><input type="checkbox" id="l-${l[0]}">${l[
 $('two').innerHTML=Object.entries(LANDS).map(([k,l])=>`<button id="b-${k}">${l.short}</button>`).join('');for(const k in LANDS)$('b-'+k).onclick=()=>{const v=view(k);if(phone())close();else open(k);go(v.x,v.y,v.z,true)};
 const layers=()=>{for(const l of LAY)$('l-'+l[0]).checked=S.on[l[0]];$('gB').classList.toggle('off',!S.on.borders);$('gR').classList.toggle('off',!S.on.roads);
  $('gP').innerHTML=Object.entries(PATHS).filter(([k])=>S.on[k]).map(([k,p])=>{const d=smooth(p.p.filter(q=>q[0]<=S.t&&q[0]>S.t-3).map(q=>q.slice(1)));return`<path class="ph0" d="${d}"/><path class="ph" stroke="${p.c}" d="${d}"/>`}).join('');
- chars.forEach(c=>{const q=PATHS[c.kind].p.filter(q=>q[0]<=S.t).at(-1);c.k=q?null:[99,99];if(q)c.at=q.slice(1);if(c.kind==='eren'){const n=mates().filter(m=>m.n!=='Екі балапан').length;c.e.textContent=n?`Ерен және ${['','бір серігі','екі серігі','үш серігі'][n]}`:'Ерен';c.e.classList.remove('off');c.w=c.e.offsetWidth}});draw()};
+ chars.forEach(c=>{const q=PATHS[c.kind].p.filter(q=>q[0]<=S.t).at(-1);c.k=q?null:[99,99];if(q)c.at=q.slice(1);if(c.kind==='eren'){const n=mates().filter(m=>m.n!=='Екі балапан').length;c.e.textContent=n?`Ерен және ${['','бір серігі','екі серігі','үш серігі','төрт серігі'][n]}`:'Ерен';c.e.classList.remove('off');c.w=c.e.offsetWidth}});draw()};
 $('lay').addEventListener('change',e=>{S.on[e.target.id.slice(2)]=e.target.checked;layers()});
 $('lb').onclick=()=>{const o=$('lay').classList.toggle('off');$('lb').setAttribute('aria-expanded',!o)};
 $('zi').onclick=()=>zoom(1.4);$('zo').onclick=()=>zoom(1/1.4);
