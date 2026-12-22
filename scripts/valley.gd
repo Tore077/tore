@@ -43,6 +43,7 @@ var seal: Node3D
 var runes := []
 var chart: ImageTexture
 var arms := []       # кракеннің қармалауыштары
+var zones := {}      # орын аты -> соған тиесілі түйіндер (Unreal-ға шығару үшін)
 
 func _edge(x: float, z: float) -> float:
 	return Vector2(x / 108.0, (z + 8.0) / 142.0).length()
@@ -142,11 +143,11 @@ func _init(game) -> void:
 	_ground()
 	_mountains()
 	_forest()
-	_mouth()
-	_lake()
-	_camp()
-	_stones()
-	_gate(on(GATE))
+	_zone("mouth", _mouth)
+	_zone("lake", _lake)
+	_zone("camp", _camp)
+	_zone("stones", _stones)
+	_zone("gate", _gate.bind(on(GATE)))
 	giant = Folk.Giant.new(g)
 	giant.position = Vector3(GIANT.x, 5, GIANT.z)
 	giant.rotation_degrees.y = 82
@@ -155,18 +156,23 @@ func _init(game) -> void:
 	add_child(Folk.Griffin.new(g, Vector3(0, 40, -10)))
 	for f in FIRES:
 		_fire(on(f + Vector3(3.2, 0, 0)))
-	_auyl()
-	_grove()
-	_smithy()
+	_zone("auyl", _auyl)
+	_zone("grove", _grove)
+	_zone("smith", _smithy)
 	_nests()
-	_ring()
-	_ribbon(on(CROSS + Vector3(-5, 0, -3)))
+	_zone("arena", _ring)
+	_zone("ribbon", _ribbon.bind(on(CROSS + Vector3(-5, 0, -3))))
 	for i in 12:
 		var a := TAU * (i + 0.5) / 12.0 + PI / 2
 		if absf(wrapf(a - PI / 2, -PI, PI)) > 0.35:
-			_balbal(ARENA + Vector3(cos(a) * (AR + 0.6), 0, sin(a) * (AR + 0.6)), a)
+			_zone("arena", _balbal.bind(ARENA + Vector3(cos(a) * (AR + 0.6), 0, sin(a) * (AR + 0.6)), a))
 	snow = Kit.sparks(self, Color(0.85, 0.92, 1.0, 0.8), 900, 6.0, 0.022, {area = Vector3(18, 7, 18), dir = Vector3(1, -1, 0.2), speed = 2.4, spread = 20.0, add = false, gravity = Vector3(0.3, -0.35, 0)})
 	snow.preprocess = 5.0
+
+func _zone(id: String, make: Callable) -> void:
+	var from := get_child_count()
+	make.call()
+	zones[id] = zones.get(id, []) + get_children().slice(from)
 
 func _process(_dt: float) -> void:
 	snow.global_position = g.cam.global_position + Vector3(-3, 4, 0)
@@ -569,8 +575,12 @@ func _auyl() -> void:
 
 ## Элфтердің тоғайы: ақ жарық ағаштар.
 func _nests() -> void:
-	var twig := Kit.rock(Color("6a4d38"), Color("33241b"), 0.3, 1.4, 0.3)
 	for k in ["ice", "stone", "wood"]:
+		_zone("nest_" + k, _nest.bind(k))
+
+func _nest(k: String) -> void:
+	var twig := Kit.rock(Color("6a4d38"), Color("33241b"), 0.3, 1.4, 0.3)
+	if true:
 		var c := on(NESTS[k])
 		for i in 26:
 			var a := i * 2.4
