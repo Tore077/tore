@@ -63,8 +63,9 @@ func _process(dt: float) -> void:
 		goal = spot
 	elif follow:
 		var h: Hero = g.hero
-		var off := h.global_basis.x * (-1.25 if not grown else -3.0)
-		goal = h.global_position + off - h.global_basis.z * (0.6 if not grown else 2.0)
+		# Экранның сол жағында, Ереннен сәл алда: камераны да, жауды да жаппайды
+		var eye := Basis(Vector3.UP, g.yaw)
+		goal = h.global_position - eye.x * (2.3 if g.fighting else 1.5) - eye.z * 1.3
 	var d := Kit.flat(goal - global_position)
 	var sp := 0.0
 	if d.length() > 0.35:
@@ -92,9 +93,9 @@ func _animate(dt: float) -> void:
 	elif fly:
 		rig.play("Dragon_Flying", 1.6 if not grown else 1.0, 0.25)
 	elif rig.now != "stand":
-		# Тұрған қалпы: шабуыл анимациясының қанат жиған кадры
-		rig.play("Dragon_Attack", 0.0, 0.3)
-		rig.anim.seek(0.42, true)
+		# Тұрған қалпы: соққы анимациясының қанат жиған кадры
+		rig.play("Dragon_Hit", 0.0, 0.3)
+		rig.anim.seek(0.4, true)
 		rig.now = "stand"
 	lift = lerpf(lift, (0.45 if not grown else 1.2) if fly else 0.0, 1.0 - exp(-6.0 * dt))
 	rig.position.y = lift + (sin(t * 5.0) * 0.05 if fly else 0.0)

@@ -1,7 +1,7 @@
 class_name Compass extends CanvasLayer
 ## Жоғарыдағы бағдар мен M пернесімен ашылатын карта.
 
-const NAMES := {"camp": "Гоблин лагері", "lake": "Кракен көлі", "wolf": "Көкбөрі тасы", "giant": "Ұйықтаған алып", "gate": "Элф қақпасы", "auyl": "Ауыл", "grove": "Элф тоғайы", "smith": "Гном ұстаханасы"}
+const NAMES := {"camp": "Гоблин лагері", "lake": "Кракен көлі", "wolf": "Көкбөрі тасы", "giant": "Ұйықтаған алып", "gate": "Элф қақпасы", "auyl": "Ауыл", "grove": "Элф тоғайы", "smith": "Гном ұстаханасы", "ice": "Мұз айдаһарының ұясы", "stone": "Тас айдаһарының ұясы", "wood": "Орман айдаһарының ұясы"}
 var g
 var bar := Control.new()
 var map := Control.new()
@@ -47,6 +47,7 @@ func _color(id: String) -> Color:
 	if g.done(id): return Color("8f8a88")
 	if id in ["camp", "lake", "wolf"]: return Color("6ff0d8")
 	if id == "gate": return Color("ff8a3c")
+	if id in ["ice", "stone", "wood"]: return Color("d8503a")
 	return Color("d9a24e")
 
 func _gem(c: Control, p: Vector2, r: float, col: Color) -> void:
@@ -104,4 +105,4 @@ func _draw_map() -> void:
 	var me: Vector2 = r.position + Valley.on_chart(g.hero.global_position) * r.size
 	var dir := Vector2(sin(g.yaw), cos(g.yaw)) * -1.0
 	map.draw_colored_polygon(PackedVector2Array([me + dir * 15, me + dir.orthogonal() * 8 - dir * 8, me - dir * 3, me - dir.orthogonal() * 8 - dir * 8]), Color("c8221a"))
-	_word(map, text, Vector2(sz.x / 2, sz.y - 14), "M: жабу     Жасыл: руна     Сұр: аяқталған     Қызыл нүкте: от", 18, Color("b9aeb0"))
+	_word(map, text, Vector2(sz.x / 2, sz.y - 14), "M: жабу     Жасыл: руна     Қызыл: айдаһар ұясы     Сұр: аяқталған     Нүкте: от", 18, Color("b9aeb0"))

@@ -98,6 +98,8 @@ func tick(dt: float) -> void:
 		to = _errand()
 	if to != null:
 		var d := Kit.flat(to - g.hero.global_position)
+		if g.world.kind == "valley" and d.length() > 4.0:
+			d = Kit.flat(_way(to) - g.hero.global_position)
 		if dodge_t > 0:
 			dodge_t -= dt
 			d = d.rotated(Vector3.UP, dodge_a)
@@ -122,7 +124,7 @@ func _pick() -> void:
 	if g.in_menu:
 		g.ui.choose(0)
 	elif list.size() == 3:
-		g.ui.choose(1)
+		g.ui.choose((1 if kind == "kill" else 0) if g.save.get("at") == "open" else 1)
 	else:
 		g.ui.choose(1 if bad != ("Өлтіру" in list[0]) else 0)
 
@@ -141,6 +143,10 @@ func _fight(dt: float, foes: Array) -> void:
 	if e.winding() and g.dragon.cool <= 0:
 		g.breathe()
 	var danger: bool = e.winding() and e.t > 0.42 and to.length() < 9
+	if e is Drake:
+		danger = danger or e.move == "dive"
+		for s in e.shots:
+			danger = danger or s.node.global_position.distance_to(h.global_position) < 2.6
 	if e is Boss:
 		danger = danger or e.state == "lunge"
 		for s in e.shards:
@@ -161,7 +167,7 @@ func _fight(dt: float, foes: Array) -> void:
 
 ## Ашық әлемде келесі баратын жер.
 func _errand():
-	for id in ["auyl", "lake", "giant", "camp", "wolf", "smith", "grove"]:
+	for id in ["auyl", "lake", "ice", "wolf", "stone", "giant", "camp", "wood", "smith", "grove"]:
 		var p: Vector3 = Valley.PLACES[id]
 		if id in ["auyl", "smith", "grove"]:
 			if not visited.has(id) and Kit.flat(g.hero.global_position - p).length() < 9.0:
@@ -173,3 +179,37 @@ func _errand():
 			continue
 		return p
 	return Valley.GATE + Vector3(0, 0, -7)
+
+## Жол іздеу: бот төбелер мен ағаштарды айналып өтеді. Орынға жету мүмкін бе, соны да тексереді.
+var grid: AStarGrid2D
+var way := PackedVector2Array()
+var way_to := Vector3.INF
+var way_open := false
+func _way(to: Vector3) -> Vector3:
+	var me := Vector2(g.hero.global_position.x, g.hero.global_position.z)
+	if grid == null or way_open != g.world.gate_open or way_world != g.world:
+		grid = AStarGrid2D.new()
+		grid.region = Rect2i(-52, -75, 104, 142)
+		grid.cell_size = Vector2(2, 2)
+		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		grid.update()
+		for x in range(-52, 52):
+			for z in range(-75, 67):
+				if not g.world.clear_at(Vector3(x * 2, 0, z * 2)):
+					grid.set_point_solid(Vector2i(x, z))
+		way_open = g.world.gate_open
+		way_world = g.world
+		way_to = Vector3.INF
+	if way_to != to or still > 1.0:
+		way_to = to
+		still = 0
+		var a := Vector2i((me / 2.0).round())
+		var b := Vector2i((Vector2(to.x, to.z) / 2.0).round())
+		grid.set_point_solid(a, false)
+		way = grid.get_point_path(a, b, true)
+		if way.is_empty() or way[-1].distance_to(Vector2(to.x, to.z)) > 9.0:
+			print("BOT NOWAY to ", to, " from ", me.round())
+	while way.size() > 1 and way[0].distance_to(me) < 1.6:
+		way.remove_at(0)
+	return to if way.is_empty() else Vector3(way[0].x, 0, way[0].y)
+var way_world

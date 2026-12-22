@@ -12,7 +12,7 @@ void fragment() {
 	// Камераға тым жақын бұтақ көріністі жаппасын: біртіндеп мөлдірленеді
 	float d = length(VERTEX);
 	float grid = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-	if (grid > smoothstep(2.2, 6.0, d)) { discard; }
+	if (grid > smoothstep(0.9, 1.9, d)) { discard; }
 	ALBEDO = FRONT_FACING ? COLOR.rgb : COLOR.rgb * 0.4;
 	ROUGHNESS = 0.9;
 }

@@ -2,7 +2,7 @@ extends Node3D
 ## Ойынның жүрегі: басқару, камера, шайқас және 1-тараудың барысы.
 
 signal frame
-const FIRE_WAIT := 6.0
+var FIRE_WAIT := 6.0      # әр қабыршақ осы уақытты қысқартады
 const ORDER := ["cave", "valley", "open", "arena", "choice"]
 const SAVE := "user://save.cfg"
 
@@ -27,6 +27,7 @@ var speaking: Node3D
 var cut := false
 var cine = null         # {pos, look, fov}
 var yaw := 0.0
+var boom := 1.0
 var pitch := -0.12
 var shake := 0.0
 var beam: Node3D
@@ -84,7 +85,7 @@ func _ready() -> void:
 	cam.far = 420
 	cam.near = 0.08
 	add_child(cam)
-	key_light = Kit.lamp(cam, Color("ffe6cf"), 0.0, 6.5, Vector3(-1.1, 0.7, 0.2))
+	key_light = Kit.lamp(cam, Color("ffe6cf"), 0.0, 6.5, Vector3(-0.8, 0.45, 0.1))
 	key_light.light_specular = 0.2
 	hero = Hero.new(self)
 	dragon = Dragon.new(self)
@@ -138,17 +139,17 @@ func daylight() -> void:
 	var dusk := maxf(1.0 - absf(h - 6.7) / 1.7, 1.0 - absf(h - 18.4) / 1.7)
 	dusk = clampf(dusk, 0.0, 1.0)
 	var u := clampf((h - 5.6) / 13.6, 0.0, 1.0)
-	var sun := Vector3(cos(u * PI) * 0.95, sin(u * PI) * 0.75 + 0.1, 0.45).normalized()
+	var sun := Vector3(cos(u * PI) * 0.95, sin(u * PI) * 0.5 + 0.1, 0.45).normalized()
 	var night_dir := Vector3(0.45, 0.6, -0.62).normalized()
 	var up := h > 5.6 and h < 19.2
 	var dir := sun if up else night_dir
 	moon.look_at_from_position(dir * 10.0, Vector3.ZERO)
 	var edge := clampf(minf(absf(h - 5.6), absf(h - 19.2)) / 0.7, 0.0, 1.0)
-	moon.light_color = Color("fff1dc").lerp(Color("ff9a5a"), dusk) if up else Color("b9ccf5")
+	moon.light_color = Color("ffdfb8").lerp(Color("ff9a5a"), dusk) if up else Color("b9ccf5")
 	moon.light_energy = (lerpf(1.0, 1.15, day) if up else 0.95) * edge
-	env.ambient_light_color = Color("6d80b4").lerp(Color("a9bbdc"), day).lerp(Color("b08fb0"), dusk * 0.7)
-	env.ambient_light_energy = lerpf(0.34, 0.46, day)
-	env.fog_light_color = Color("1f2c50").lerp(Color("a8bfdc"), day).lerp(Color("c98a72"), dusk * 0.75)
+	env.ambient_light_color = Color("6d80b4").lerp(Color("8fa0c8"), day).lerp(Color("b08fb0"), dusk * 0.7)
+	env.ambient_light_energy = lerpf(0.36, 0.36, day)
+	env.fog_light_color = Color("1f2c50").lerp(Color("8b9fc4"), day).lerp(Color("c98a72"), dusk * 0.75)
 	env.fog_density = lerpf(0.0042, 0.0028, day)
 	sky.set_shader_parameter("day", day)
 	sky.set_shader_parameter("dusk", dusk)
@@ -275,15 +276,28 @@ func arrive(at: Vector3, look: Vector3) -> void:
 func shot(pos: Vector3, look: Vector3, fov := 46.0) -> void:
 	cine = {pos = world.camera(pos), look = look, fov = fov}
 
+## Кейіпкердің беті: сүйектің нақты орны, сондықтан ұшса да, тізерлесе де дәл.
 func focus(n: Node3D) -> Vector3:
-	var y := 1.55
-	if n is Dragon: y = n.height() * 0.78
-	elif n is Boss: y = 1.35 if n.state in ["down", "stun"] else 1.95
-	elif n is Wolf: y = 1.15
-	elif n is Folk.Gnome or n is Goblin: y = 0.95
-	elif n is Life.Soul: y = (1.55 if n.folk != "гном" else 0.95) * n.scale.y
-	elif n is Folk.Giant: return n.head.global_position
-	return n.global_position + Vector3(0, y, 0)
+	if n is Folk.Giant:
+		return n.head.global_position
+	var r: Rig = n.rig
+	var up := 0.09 * n.scale.y
+	if n is Drake: up = 0.1
+	elif n is Dragon: up = 0.12 * n.size * n.big
+	elif n is Wolf: up = 0.0
+	elif n is Goblin: up = 0.1
+	return r.tip("Head") + Vector3(0, up, 0)
+
+## Камера мен бет арасында тас, ағаш, үй немесе төбе бар ма (0 болса, ашық).
+func blocked(from: Vector3, to: Vector3) -> int:
+	var n := 0
+	for i in 6:
+		var p := from.lerp(to, i / 7.0)
+		if p.y < world.height(p) + 0.15:
+			n += 2
+		if not world.clear_at(p):
+			n += 1
+	return n
 
 func shot_of(n: Node3D) -> void:
 	var f := focus(n)
@@ -291,27 +305,32 @@ func shot_of(n: Node3D) -> void:
 	var d := Kit.flat(other.global_position - n.global_position)
 	if d.length() < 0.2:
 		d = n.global_basis.z
-	var reach := 2.5
-	if n is Dragon: reach = 0.8 + 1.35 * n.height()
-	elif n is Boss: reach = 2.9
+	var reach := 2.0
+	if n is Dragon: reach = 0.75 + 1.15 * n.height()
+	elif n is Boss: reach = 3.0
+	elif n is Drake: reach = 3.4 + 1.4 * n.height()
 	elif n is Folk.Giant: reach = 38.0
 	elif n is Life.Soul: reach = 2.1
 	elif n is Wolf: reach = 3.4
 	elif n is Folk.Gnome or n is Goblin: reach = 2.3
 	# Камера мен сөйлеушінің арасында ешкім тұрмайтын бұрышты таңдаймыз
 	var p := f
-	var room := -1.0
+	var room := -99.0
 	for side: float in [-0.5, 0.62, -0.95, 1.05, -1.4, 1.5]:
 		var c: Vector3 = world.camera(f + d.normalized().rotated(Vector3.UP, side) * reach + Vector3(0, 0.12, 0))
-		var gap := 0.95
-		for o: Node3D in [hero, dragon, boss, wolf]:
+		var gap := 1.0
+		var crowd: Array = [hero, dragon, boss, wolf]
+		if life:
+			crowd += life.souls
+		for o: Node3D in crowd:
 			if o != n and o.visible:
 				var near := Geometry3D.get_closest_point_to_segment(o.global_position, Kit.flat(c) + Vector3(0, o.global_position.y, 0), Kit.flat(f) + Vector3(0, o.global_position.y, 0))
 				gap = minf(gap, near.distance_to(o.global_position) - (0.0 if o != dragon else 0.4 * dragon.size))
+		gap -= blocked(c, f) * 0.3 + absf(side) * 0.3
 		if gap > room + 0.05:
 			room = gap
 			p = c
-	shot(p, f - Vector3(0, 0.18, 0), 44)
+	shot(p - Vector3(0, 0.3, 0) if n == boss and boss.state == "down" else p, f - Vector3(0, reach * 0.13, 0), 42)
 
 func _camera(dt: float) -> void:
 	var pos: Vector3
@@ -327,8 +346,12 @@ func _camera(dt: float) -> void:
 		var aim := hero.draw > 0
 		var b := Basis.from_euler(Vector3(pitch, yaw, 0))
 		var piv := hero.global_position + Vector3(0, 1.72, 0)
-		var back := 2.5 if aim else (4.9 if fighting else 4.1)
-		pos = world.camera(piv + b * Vector3(0.62, 0.12, back))
+		var duel: bool = fighting and boss.visible
+		var back := 2.6 if aim else (5.4 if duel else (4.9 if fighting else 4.1))
+		pos = piv + b * Vector3(0.95 if duel else 0.62, 0.12, back)
+		var room: float = world.boom(piv, pos)
+		boom = lerpf(boom, room, 1.0 - exp(-(20.0 if room < boom else 4.0) * dt))
+		pos = world.camera(piv.lerp(pos, boom))
 		look = piv + b * Vector3(0.62, 0.12, -20)
 		fov = 52.0 if aim else 66.0
 	var far := cam.global_position.distance_to(pos) > (7.0 if cine != null else 14.0)
@@ -342,7 +365,7 @@ func _camera(dt: float) -> void:
 	eye.dof_blur_far_transition = 7.0
 	cam.fov = lerpf(cam.fov, fov, 1.0 if far else 1.0 - exp(-8.0 * dt))
 	var night := 1.0 - smoothstep(6.5, 9.0, clock) * (1.0 - smoothstep(16.0, 18.5, clock))
-	key_light.light_energy = lerpf(key_light.light_energy, (0.35 if world.kind != "valley" else 0.35 + night * 0.9) if cine != null and speaking else 0.0, k if cine != null else 1.0)
+	key_light.light_energy = lerpf(key_light.light_energy, (0.35 if world.kind != "valley" else 0.4 + night * 2.0) if cine != null and speaking else 0.0, k if cine != null else 1.0)
 	shake = maxf(shake - dt, 0)
 	cam.h_offset = sin(time * 71.0) * shake * 0.16
 	cam.v_offset = sin(time * 83.0) * shake * 0.16
@@ -530,6 +553,8 @@ func fill(s: String) -> String:
 	return s.replace("{ат}", save.get("name", "Балапан"))
 
 func actor(n: String) -> Node3D:
+	if n == "":
+		return null
 	match n:
 		"Ерен": return hero
 		"Балапан", "{ат}": return dragon
@@ -573,7 +598,8 @@ func release() -> void:
 
 func ask(key) -> int:
 	control = false
-	var r := await ui.pick(Story.T[key] if key is String else key)
+	var list: Array = Story.T[key] if key is String else key
+	var r := await ui.pick(list.map(func(x): return fill(x)))
 	if not cut:
 		release()
 	return r
@@ -699,6 +725,7 @@ func do_cave() -> void:
 	ui.toast("Тышқанмен қара, WASD пернелерімен жүр", 4.0)
 	await reach(Cave.NEST, 3.2, "Күлдің ішіндегі жарыққа жақында")
 	cut = true
+	put(dragon, Cave.NEST + Vector3(0, 0, 0.1), hero.global_position)
 	mark("wake")
 	await say("wake")
 	var r := await ask("wake_pick")
@@ -776,6 +803,7 @@ func rune_count() -> int:
 func strengthen(heal := true) -> void:
 	hero.max_hp = 5 + (1 if save.get("gift") == 1 else 0) + (1 if save.get("warm", false) else 0)
 	power = 1.35 if save.get("gift") == 0 else 1.0
+	FIRE_WAIT = 6.0 - 0.8 * ["ice", "stone", "wood"].filter(func(x): return done(x)).size()
 	if heal:
 		hero.hp = hero.max_hp
 
@@ -813,7 +841,7 @@ func skirmish(at: Array, center: Vector3) -> bool:
 
 func do_valley() -> void:
 	await enter("valley")
-	clock = 5.9
+	clock = 7.0
 	clock_run = false
 	daylight()
 	dragon.follow = true
@@ -885,6 +913,7 @@ func do_open() -> void:
 		ui.toast("M: карта. Қайда барарыңды өзің таңда", 6.0)
 	mark("open")
 	var beaten := {}
+	var spared := {}
 	roaming = true
 	while true:
 		var p := hero.global_position
@@ -913,6 +942,13 @@ func do_open() -> void:
 			await _wolf()
 		elif not done("giant") and Kit.flat(p - Valley.HAND).length() < 11.0:
 			await _giant()
+		for d: Drake in life.drakes:
+			var far := Kit.flat(p - d.nest).length()
+			if far > 22.0:
+				spared.erase(d.kind)
+			elif far < 9.5 and d.resting() and not d.guest and d.kind != "sand" and not done(d.kind) and not spared.has(d.kind):
+				spared[d.kind] = true
+				await _drake(d)
 		for i in Valley.PATROLS.size():
 			if not beaten.has(i) and not done("camp") and Kit.flat(p - Valley.PATROLS[i]).length() < 13.0:
 				if await skirmish([[Vector3(-2, 0, -3), false], [Vector3(2, 0, -4), i == 1]], Valley.PATROLS[i]):
@@ -985,6 +1021,53 @@ func _nearby() -> void:
 			await wait(0.3)
 			ui.fade(0.0, 0.8)
 		release()
+
+## Жабайы айдаһардың ұясы: сөйлесу, соғысу немесе шегіну.
+func _drake(d: Drake) -> void:
+	cut = true
+	d.state = "perch"
+	d.t = 0
+	d.rotation.y = atan2(hero.global_position.x - d.global_position.x, hero.global_position.z - d.global_position.z)
+	sfx("roar", 0.7 if d.kind == "stone" else 1.0)
+	shake = 0.6
+	shot_of(d)
+	mark("drake_" + d.kind)
+	await say(Story.DRAKE[d.kind].meet, false)
+	var r := await ask("drake_pick")
+	if r == 0:
+		put(dragon, d.nest + Kit.flat(hero.global_position - d.nest).normalized() * 3.4, d.global_position)
+		dragon.spot = dragon.global_position
+		dragon.look = d
+		shot(world.on(d.nest) + Kit.flat(hero.global_position - d.nest).normalized().rotated(Vector3.UP, 1.1) * 7.0 + Vector3(0, 1.5, 0), world.on(d.nest) + Vector3(0, 1.3, 0), 50)
+		await wait(0.5)
+		await say(Story.DRAKE[d.kind].talk, false)
+		dragon.spot = null
+		dragon.look = hero
+		_scale(d.kind)
+	elif r == 1:
+		release()
+		ui.goal(d.info.name)
+		foes = [d]
+		d.begin()
+		var won := await battle(func(): return d.hp <= 0)
+		if not won:
+			d.calm_down()
+			respawn()
+			return
+		await wait(1.6)
+		foes.clear()
+		await say("drake_beaten")
+		_scale(d.kind)
+	else:
+		await say("drake_leave", false)
+	release()
+
+func _scale(id: String) -> void:
+	finish(id)
+	strengthen(false)
+	Kit.burst(world, world.on(Valley.NESTS[id]) + Vector3(0, 1, 0), Color(Drake.KINDS[id].shot), 40, 5.0, 0.05)
+	sfx("metal", 1.4)
+	ui.toast("Айдаһар қабыршағы: от тезірек қайта жанады", 3.2)
 
 func _camp() -> void:
 	if not save.get("camp", false):

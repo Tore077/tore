@@ -6,7 +6,7 @@ class Gnome extends Node3D:
 	var rig: Rig
 	func _init(game, tone := Color("b23f2c")) -> void:
 		g = game
-		rig = Rig.new("monarch", 0.52, {"Gold": [Color("d8a045"), 0.2, 0.9], "Metal": [Color("8a5a34")], "Metal_Dark": [Color("5d3b24")], "Blue": [Color("2f5a72")], "DarkBlue": [Color("24465c")], "Black": [Color("2a1d18")], "Grey": [Color("6b4a2e")], "White": [Color("f2e8d8"), 0.1], "Skin": [Color("d79a76"), 0.04]})
+		rig = Rig.new("monarch", 0.52, {"Gold": [], "Metal": [Color("8a5a34")], "Metal_Dark": [Color("5d3b24")], "Blue": [Color("2f5a72")], "DarkBlue": [Color("24465c")], "Black": [Color("2a1d18")], "Grey": [Color("6b4a2e")], "White": [Color("f2e8d8"), 0.1], "Skin": [Color("d79a76"), 0.04]})
 		add_child(rig)
 		rig.pose.scales[rig.bone("Head")] = Vector3.ONE * 1.75
 		var head := rig.hold("Head")

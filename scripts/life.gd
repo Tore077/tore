@@ -203,6 +203,7 @@ var raid := []
 var raid_day := -1
 var day := 0
 var bolts := []
+var drakes := []
 var partner: Node3D
 const A := Valley.AUYL
 const E := Valley.GROVE
@@ -237,6 +238,19 @@ func _init(game, world: Valley) -> void:
 	var hut := S + Vector3(0, 0, -2.4)
 	_gnome("Тоқпақ", "smith", Color("a8452c"), hut, [[0, hut, "home"], [6, S + Vector3(0, 0, 0.95), "forge", S], [13, S + Vector3(-2.5, 0, 2.6), "talk", S], [14.5, S + Vector3(0, 0, 0.95), "forge", S], [23, hut, "home"]])
 	_gnome("", "", Color("3f6a48"), hut, [[0, hut, "home"], [7, S + Vector3(3.4, 0, 1.9), "tend", S + Vector3(3.6, 0, 0)], [13, S + Vector3(-1.2, 0, 3.0), "talk", S + Vector3(-2.5, 0, 2.6)], [15, S + Vector3(3.4, 0, 1.9), "tend", S + Vector3(3.6, 0, 0)], [22, hut, "home"]])
+	# Жабайы айдаһарлар: үш ұя және далада қалықтаған жұп
+	for k in ["ice", "stone", "wood", "sand", "sand", "wood", "ice"]:
+		var second := drakes.any(func(d): return d.kind == k)
+		var x := Drake.new(g, self, k, Valley.NESTS[k])
+		x.position = Valley.NESTS[k] + (Vector3(18, 0, 6) if second else Vector3.ZERO)
+		if second:
+			# Екінші дарасы ұяға отырмайды, айналып ұшып жүреді
+			x.state = "soar"
+			x.high = 18.0
+			x.span = 40.0 if k == "sand" else 24.0
+			x.guest = true
+		add_child(x)
+		drakes.append(x)
 	# Жануарлар
 	var herder: Soul = souls[1]
 	for i in 9:
@@ -265,7 +279,7 @@ func _man(called: String, lines: String, k: float, c: Color, home: Vector3, plan
 	var s := Soul.new()
 	var hair := Color("d8d4cc") if old else Color("2b1d16")
 	if old:
-		s.rig = Rig.new("monarch", 1.0, {"Gold": [Color("5a4636")], "Metal": [c], "Metal_Dark": [c.darkened(0.3)], "Blue": [c], "DarkBlue": [c.darkened(0.2)], "Grey": [c.darkened(0.3)], "White": [Color("ece6da"), 0.05], "Skin": [Color("bd8762")]})
+		s.rig = Rig.new("monarch", 1.0, {"Gold": [], "Metal": [c], "Metal_Dark": [c.darkened(0.3)], "Blue": [c], "DarkBlue": [c.darkened(0.2)], "Grey": [c.darkened(0.3)], "White": [Color("ece6da"), 0.05], "Skin": [Color("bd8762")]})
 	else:
 		s.rig = Rig.new("adventurer", 1.0, {"Adventurer_Body/Skin": [Color("5b4030")], "Green": [c], "LightGreen": [c.lightened(0.15)], "Skin": [Color("c48d68")], "Hair": [hair], "Eyebrows": [hair], "Brown": [Color("3a2f2c")], "Brown2": [Color("2c2422")], "Black": [Color("2b1d17")], "Grey": [Color("4a3324")]}, ["Backpack"])
 	s.scale = Vector3.ONE * k

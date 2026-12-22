@@ -9,7 +9,7 @@ var steps := 0.0
 
 func _init(game) -> void:
 	g = game
-	rig = Rig.new("wolf", 0.56, {"Main": [Color("4d6a94"), 0.1], "Main_Light": [Color("b4cdea"), 0.16], "Eyes_Black": [Color("aee6ff"), 5.0], "Nose": [Color("10141f")]})
+	rig = Rig.new("wolf", 0.56, {"Main": [Color("34486a"), 0.12], "Main_Light": [Color("b4cdea"), 0.16], "Eyes_Black": [Color("aee6ff"), 5.0], "Nose": [Color("10141f")]})
 	for m in rig.mats:
 		m.set_shader_parameter("rim", 1.1)
 	add_child(rig)

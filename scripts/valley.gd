@@ -15,11 +15,12 @@ const AUYL := Vector3(56, 0, 74)
 const GROVE := Vector3(-40, 0, -78)
 const SMITH := Vector3(38, 0, -84)
 const AR := 17.0
+const NESTS := {"ice": Vector3(84, 0, -34), "stone": Vector3(-30, 0, -50), "wood": Vector3(-66, 0, 80), "sand": Vector3(10, 0, 0)}
 const FIRES := [Vector3(8, 0, 46), Vector3(22, 0, -26), Vector3(-6, 0, -74), Vector3(52.8, 0, 74)]
 const PATROLS := [Vector3(34, 0, 44), Vector3(-34, 0, -4), Vector3(28, 0, -6)]
-const PLACES := {"camp": CAMP, "lake": LAKE, "wolf": WOLF, "giant": HAND, "gate": GATE, "auyl": AUYL, "grove": GROVE, "smith": SMITH}
+const PLACES := {"camp": CAMP, "lake": LAKE, "wolf": WOLF, "giant": HAND, "gate": GATE, "auyl": AUYL, "grove": GROVE, "smith": SMITH, "ice": NESTS.ice, "stone": NESTS.stone, "wood": NESTS.wood}
 # [орын, радиус, биіктік]
-const FLAT := [[START, 7.0, 3.0], [AMBUSH, 9.0, 2.0], [CROSS, 7.0, 1.5], [CAMP, 14.0, 4.0], [LAKE, 21.0, 0.0], [WOLF, 11.0, 6.0], [AUYL, 17.0, 3.0], [GROVE, 11.0, 6.0], [SMITH, 8.0, 5.0], [HAND, 10.0, 7.0], [GIANT, 13.0, 7.0], [GATE, 7.0, 4.0], [ARENA, 19.0, 4.0], [Vector3(22, 0, -26), 5.0, 3.0], [Vector3(-6, 0, -74), 5.0, 4.0]]
+const FLAT := [[START, 9.0, 3.0], [AMBUSH, 13.0, 2.0], [CROSS, 7.0, 1.5], [CAMP, 14.0, 4.0], [LAKE, 21.0, 0.0], [WOLF, 11.0, 6.0], [AUYL, 17.0, 3.0], [GROVE, 11.0, 6.0], [SMITH, 8.0, 5.0], [NESTS.ice, 8.0, 10.0], [NESTS.stone, 7.0, 9.0], [NESTS.wood, 8.0, 5.0], [HAND, 10.0, 7.0], [GIANT, 13.0, 7.0], [GATE, 7.0, 4.0], [ARENA, 19.0, 4.0], [Vector3(22, 0, -26), 5.0, 3.0], [Vector3(-6, 0, -74), 5.0, 4.0]]
 const TRAILS := [[START, AMBUSH], [AMBUSH, CROSS], [CROSS, Vector3(-28, 0, 44)], [Vector3(-28, 0, 44), CAMP], [CROSS, Vector3(34, 0, 32)], [Vector3(34, 0, 32), LAKE], [CROSS, Vector3(2, 0, 8)], [Vector3(2, 0, 8), Vector3(22, 0, -26)], [Vector3(22, 0, -26), WOLF], [Vector3(2, 0, 8), Vector3(-34, 0, -14)], [Vector3(-34, 0, -14), HAND], [Vector3(22, 0, -26), Vector3(-6, 0, -74)], [Vector3(-6, 0, -74), GATE], [GATE, ARENA], [AMBUSH, AUYL], [AUYL, Vector3(34, 0, 32)], [Vector3(-6, 0, -74), GROVE], [Vector3(-6, 0, -74), SMITH], [SMITH, WOLF]]
 
 const GX := 124
@@ -32,6 +33,7 @@ var g
 var big := FastNoiseLite.new()
 var small := FastNoiseLite.new()
 var solid := {}
+var crowns := {}     # ағаштардың басы: камера ішіне кірмеуі үшін
 var giant: Folk.Giant
 var gnome: Folk.Gnome
 var cage: Node3D
@@ -108,6 +110,17 @@ func in_arena(p: Vector3) -> bool:
 func camera(p: Vector3) -> Vector3:
 	return Vector3(p.x, maxf(p.y, height(p) + 0.45), p.z)
 
+## Камера сабының ұзындығы: бірінші ағашқа не тасқа дейін.
+func boom(from: Vector3, to: Vector3) -> float:
+	for i in range(3, 11):
+		var u := i / 10.0
+		var p := from.lerp(to, u)
+		var k := Vector2i(floori(p.x / 6.0), floori(p.z / 6.0))
+		for c in crowns.get(k, []) + solid.get(k, []):
+			if Vector2(p.x - c.x, p.z - c.y).length() < c.z:
+				return maxf(u - 0.12, 0.22)
+	return 1.0
+
 func on(p: Vector3) -> Vector3:
 	return Vector3(p.x, height(p), p.z)
 
@@ -145,6 +158,8 @@ func _init(game) -> void:
 	_auyl()
 	_grove()
 	_smithy()
+	_nests()
+	_ring()
 	_ribbon(on(CROSS + Vector3(-5, 0, -3)))
 	for i in 12:
 		var a := TAU * (i + 0.5) / 12.0 + PI / 2
@@ -323,7 +338,7 @@ func _many(mesh: Mesh, m: Material, xs: Array, shade := true, far := 0.0) -> voi
 		add_child(n)
 
 func _spare(x: float, z: float) -> float:
-	var d := _trail(x, z) - 2.2
+	var d := _trail(x, z) - 4.2
 	for f in FLAT:
 		d = minf(d, Vector2(x - f[0].x, z - f[0].z).length() - f[1] - 1.0)
 	return d
@@ -353,6 +368,9 @@ func _forest() -> void:
 			var k := randf_range(0.65, 1.35)
 			pines[i % 3].append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(k, k * randf_range(0.9, 1.2), k)), Vector3(x, y, z)))
 			block(Vector3(x, 0, z), 0.3 * k)
+			for ix in range(floori((x - 2) / 6.0), floori((x + 2) / 6.0) + 1):
+				for iz in range(floori((z - 2) / 6.0), floori((z + 2) / 6.0) + 1):
+					crowns.get_or_add(Vector2i(ix, iz), []).append(Vector3(x, z, 1.75 * k))
 		elif randf() < 0.05:
 			var k := randf_range(0.5, 2.1)
 			rocks[i % 2].append(Transform3D(Basis.from_euler(Vector3(0, randf() * 6, 0)).scaled(Vector3(k * 1.2, k * 0.85, k)), Vector3(x, y + k * 0.1, z)))
@@ -507,7 +525,7 @@ func uncage(quiet := false) -> void:
 
 ## Ауыл: үш киіз үй, қазан, қора.
 func _auyl() -> void:
-	var felt := Kit.rock(Color("cfc3ac"), Color("8f806b"), 0.45, 0.5, 0.12)
+	var felt := Kit.rock(Color("cfc3ac"), Color("b5a88f"), 0.45, 0.9, 0.05)
 	var band := Kit.mat(Color("a3372a"), 0.03, 0.4)
 	var wood := Kit.rock(Color("6b4a32"), Color("241813"), 0.2, 1.4, 0.2)
 	for i in 4:
@@ -550,8 +568,48 @@ func _auyl() -> void:
 		block(c, 0.7)
 
 ## Элфтердің тоғайы: ақ жарық ағаштар.
+func _nests() -> void:
+	var twig := Kit.rock(Color("6a4d38"), Color("33241b"), 0.3, 1.4, 0.3)
+	for k in ["ice", "stone", "wood"]:
+		var c := on(NESTS[k])
+		for i in 26:
+			var a := i * 2.4
+			var r := 2.1 + (i % 4) * 0.22
+			var p := c + Vector3(cos(a) * r, 0.12 + (i % 3) * 0.14, sin(a) * r)
+			Kit.part(self, Kit.tube([p - Vector3(-sin(a), 0.05, cos(a)) * 0.9, p + Vector3(0, 0.1, 0), p + Vector3(-sin(a), 0.16, cos(a)) * 0.9], 0.075, 0.03, 6), twig)
+		for i in 3:
+			Kit.part(self, Kit.ball(0.27, 16, 10), Kit.rock(Color(Drake.KINDS[k].belly), Color(Drake.KINDS[k].main), 0.0, 1.6, 0.1), c + Vector3(cos(i * 2.1) * 0.45, 0.28, sin(i * 2.1) * 0.45 - 1.2), Vector3(12, i * 50, 10), Vector3(1, 1.3, 1))
+		for i in 7:
+			var a := TAU * i / 7.0 + 0.4
+			var p: Vector3 = NESTS[k] + Vector3(cos(a) * 6.0, 0, sin(a) * 6.0)
+			if i % 3 == 0:
+				continue
+			var m: Material = Kit.rock(Color("c4e8fb"), Color("6fb0d8"), 0.2, 0.4, 0.3, 0.1, 0.15) if k == "ice" else Kit.rock(Color("5f6885"), Color("282d3f"), 0.95, 0.3, 0.7)
+			Kit.part(self, Kit.cone(0.05, 0.8, 3.4, 6) if k == "ice" else Kit.lump(1.1, 0.7, i + 40, 16), m, on(p) + Vector3(0, 0.8, 0), Vector3(sin(a) * 16, i * 40, -cos(a) * 16), Vector3.ONE * (0.8 + 0.25 * (i % 3)))
+			block(p, 0.9)
+
+## Соңғы алаңның қоршауы: үшкір жартастар мен ошақтар.
+func _ring() -> void:
+	seed(23)
+	var dark := Kit.rock(Color("4d5674"), Color("1c2032"), 0.85, 0.16, 0.9)
+	for i in 38:
+		var a := TAU * i / 38.0
+		var p := ARENA + Vector3(cos(a), 0, sin(a)) * (AR + 2.6 + randf() * 3.4)
+		if p.z > ARENA.z and absf(p.x) < 7.0:
+			continue
+		var h := randf_range(2.2, 5.2)
+		Kit.part(self, Kit.lump(1.0, 0.75, i + 100, 18), dark, Vector3(p.x, land(p.x, p.z) + h * 0.08, p.z), Vector3(randf_range(-14, 14), randf() * 360, randf_range(-14, 14)), Vector3(randf_range(1.3, 2.3), h, randf_range(1.3, 2.3)))
+	for i in 5:
+		var a := PI * 0.5 + TAU * (i + 0.5) / 5.0
+		var p := on(ARENA + Vector3(cos(a), 0, sin(a)) * (AR - 1.6))
+		Kit.part(self, Kit.lump(0.55, 0.3, i + 7, 14), dark, p + Vector3(0, 0.45, 0), Vector3.ZERO, Vector3(0.8, 1.3, 0.8))
+		Kit.part(self, Kit.cone(0.62, 0.36, 0.34, 18), Kit.rock(Color("a8703f"), Color("5a3822"), 0.0, 1.2, 0.1, 0.03, 0.45), p + Vector3(0, 1.28, 0))
+		Kit.sparks(self, Color(1.0, 0.62, 0.22, 0.9), 50, 0.9, 0.12, {speed = 2.4, radius = 0.26, spread = 12.0, pos = p + Vector3(0, 1.45, 0), to = Color(0.8, 0.08, 0.02)})
+		Kit.lamp(self, Color("ff8f42"), 3.4, 11, p + Vector3(0, 2.4, 0))
+		block(p, 0.75)
+
 func _grove() -> void:
-	var bark := Kit.rock(Color("e4ebf7"), Color("8d9ab8"), 0.0, 0.6, 0.2, 0.1)
+	var bark := Kit.rock(Color("dfe7f4"), Color("bcc8dc"), 0.0, 0.5, 0.2, 0.08)
 	var leaf := Kit.mat(Color("7ff2dc"), 1.5, 0.3)
 	seed(14)
 	for i in 6:
@@ -574,8 +632,17 @@ func _smithy() -> void:
 	var wood := Kit.rock(Color("6b4a32"), Color("241813"), 0.2, 1.4, 0.2)
 	var c := on(SMITH + Vector3(0, 0, -5))
 	Kit.part(self, Kit.lump(4.2, 0.18, 90, 28), stone, c + Vector3(0, 0.2, -1.2), Vector3.ZERO, Vector3(1.15, 0.8, 0.9))
-	Kit.part(self, Kit.cone(0.95, 0.95, 0.25, 24), Kit.mat(Color("8c4a2a"), 0.05, 0.4), c + Vector3(0, 1.0, 2.35), Vector3(90, 0, 0))
-	Kit.part(self, Kit.cone(0.8, 0.8, 0.3, 24), Kit.mat(Color("ffb050"), 0.9, 0.4), c + Vector3(0, 1.0, 2.36), Vector3(90, 0, 0))
+	# Дөңгелек есік: тас арка, ағаш жақтау, жылы терезе
+	for i in 11:
+		var a := PI * i / 10.0
+		Kit.part(self, Kit.lump(0.34, 0.35, i + 60, 12), stone, c + Vector3(cos(a) * 1.35, 0.85 + sin(a) * 1.3, 2.75))
+	Kit.part(self, Kit.cone(1.2, 1.2, 0.7, 28), wood, c + Vector3(0, 0.9, 2.5), Vector3(90, 0, 0))
+	Kit.part(self, Kit.cone(1.02, 1.02, 0.1, 28), Kit.mat(Color("7a3d22"), 0.03, 0.3), c + Vector3(0, 0.9, 2.88), Vector3(90, 0, 0))
+	Kit.part(self, Kit.cone(0.3, 0.3, 0.12, 18), Kit.mat(Color("ffb050"), 1.6, 0.0), c + Vector3(0, 1.25, 2.9), Vector3(90, 0, 0))
+	Kit.lamp(self, Color("ffa050"), 1.4, 4, c + Vector3(0, 1.6, 3.6))
+	for i in 9:
+		Kit.part(self, Kit.cone(0.13, 0.13, 1.3, 10), wood, on(SMITH + Vector3(-4.6 + (i % 3) * 0.28 - (i / 6) * 0.1, 0, -2.0)) + Vector3(0, 0.14 + (i / 3) * 0.25, 0), Vector3(90, 0, 0))
+	block(SMITH + Vector3(-4.3, 0, -2.0), 0.9)
 	Kit.part(self, Kit.cone(0.35, 0.45, 2.2, 10), stone, c + Vector3(1.8, 3.4, -1.2))
 	Kit.sparks(self, Color(0.6, 0.62, 0.7, 0.3), 18, 5.0, 0.34, {speed = 1.0, radius = 0.2, spread = 10.0, pos = c + Vector3(1.8, 4.6, -1.2), add = false})
 	block(c + Vector3(0, 0, -1.2), 4.4)
@@ -587,9 +654,10 @@ func _smithy() -> void:
 	block(f, 1.1)
 	var an := on(SMITH)
 	var iron := Kit.rock(Color("70788c"), Color("2b2f3a"), 0.0, 1.0, 0.1, 0.0, 0.35)
-	Kit.part(self, Kit.cone(0.3, 0.36, 0.5, 12), wood, an + Vector3(0, 0.22, 0))
-	Kit.part(self, Kit.box(0.7, 0.2, 0.3), iron, an + Vector3(0, 0.58, 0))
-	Kit.part(self, Kit.cone(0.02, 0.13, 0.36, 10), iron, an + Vector3(0.5, 0.6, 0), Vector3(0, 0, -90))
+	Kit.part(self, Kit.cone(0.36, 0.44, 0.5, 14), wood, an + Vector3(0, 0.22, 0))
+	Kit.part(self, Kit.box(0.95, 0.2, 0.4), iron, an + Vector3(0, 0.62, 0))
+	Kit.part(self, Kit.box(0.42, 0.22, 0.26), iron, an + Vector3(0, 0.46, 0))
+	Kit.part(self, Kit.cone(0.02, 0.17, 0.5, 12), iron, an + Vector3(0.7, 0.64, 0), Vector3(0, 0, -90))
 	block(an, 0.5)
 
 func _stones() -> void:
@@ -660,6 +728,7 @@ func open_gate(quiet := false) -> void:
 func _balbal(p: Vector3, a: float) -> void:
 	p.y = land(p.x, p.z) - 0.3
 	var n := Kit.pivot(self, p, Vector3(randf_range(-5, 5), 270 - rad_to_deg(a), randf_range(-6, 6)))
+	n.scale = Vector3.ONE * 1.45
 	var stone := Kit.rock(Color("66708f"), Color("2a2f42"), 0.9, 0.5, 0.6)
 	Kit.part(n, Kit.lump(1.0, 0.18, int(a * 10), 20), stone, Vector3(0, 1.2, 0), Vector3.ZERO, Vector3(0.62, 1.5, 0.42))
 	Kit.part(n, Kit.lump(0.46, 0.12, int(a * 20), 18), stone, Vector3(0, 2.75, 0.02), Vector3.ZERO, Vector3(0.95, 1.2, 0.85))

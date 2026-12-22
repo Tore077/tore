@@ -72,6 +72,13 @@ func _init(file: String, k: float, paint: Dictionary, drop := []) -> void:
 			var src := m.mesh.surface_get_material(s) as BaseMaterial3D
 			var id := String(m.name) + "/" + src.resource_name
 			var how = paint.get(id, paint.get(src.resource_name, [src.albedo_color]))
+			if how.is_empty():
+				# Бос тізім: бұл бөлшек көрінбейді (мысалы, тымақ астындағы тәж)
+				var none := StandardMaterial3D.new()
+				none.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				none.albedo_color = Color(0, 0, 0, 0)
+				m.set_surface_override_material(s, none)
+				continue
 			var key := str(how)
 			if not made.has(key):
 				var mt := Kit.mat(how[0], how[1] if how.size() > 1 else 0.0, 0.0).duplicate() as ShaderMaterial

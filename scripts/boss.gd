@@ -26,7 +26,7 @@ func _init(game) -> void:
 	g = game
 	var velvet := Color("1c1f45")
 	body = Kit.pivot(self)
-	rig = Rig.new("hooded_adventurer", 1.16, {"Black": [velvet, 0.03], "LightBrown": [Color("2b2350"), 0.03], "DarkBrown": [Color("8a4f2a"), 0.1, 0.8], "Metal": [Color("c97a3e"), 0.25, 1.0],
+	rig = Rig.new("hooded_adventurer", 1.3, {"Black": [velvet, 0.03], "LightBrown": [Color("2b2350"), 0.03], "DarkBrown": [Color("8a4f2a"), 0.1, 0.8], "Metal": [Color("c97a3e"), 0.25, 1.0],
 		"Gold": [Color("e08a48"), 0.5, 1.0], "Skin": [Color("b7c2d2"), 0.08], "White": [Color("e6ecff"), 0.22], "Brown": [Color("ffb040"), 4.0],
 		"Medieval_Head/DarkBrown": [Color("15173a"), 0.02], "Medieval_Head/Black": [Color("0d0e22")]}, ["Sword"])
 	body.add_child(rig)
@@ -74,7 +74,10 @@ func _init(game) -> void:
 		Kit.part(veils[-1], Kit.tris([Vector3(-w, 0, 0), Vector3(w, 0, 0), Vector3(-w * 1.5, -l * 0.5, -0.12), Vector3(w, 0, 0), Vector3(w * 1.5, -l * 0.5, -0.12), Vector3(-w * 1.5, -l * 0.5, -0.12), Vector3(-w * 1.5, -l * 0.5, -0.12), Vector3(w * 1.5, -l * 0.5, -0.12), Vector3(0, -l, -0.3)]), Kit.mat(Color("343a78"), 0.06, 0.2))
 	arms = [rig.arm("UpperArm.R", "LowerArm.R", "Wrist.R", Vector3.BACK), rig.arm("UpperArm.L", "LowerArm.L", "Wrist.L", Vector3.BACK)]
 	mats = rig.mats + [brass]
-	Kit.lamp(self, Color("ff9a5c"), 0.8, 6, Vector3(0.9, 1.2, 1.2))
+	for m in rig.mats:
+		m.set_shader_parameter("rim", 1.0)
+		m.set_shader_parameter("rim_tint", Color("ff9a7a"))
+	Kit.lamp(self, Color("ff9a5c"), 1.9, 7, Vector3(0.9, 1.5, 1.4))
 	Kit.sparks(self, Color(1.0, 0.62, 0.35, 0.9), 26, 1.8, 0.018, {speed = 0.7, radius = 0.6, pos = Vector3(0, 0.8, 0)})
 	mark = Kit.part(self, Kit.box(1.5, 0.03, 1.0), _warn())
 	mark.top_level = true
@@ -139,10 +142,10 @@ func alive() -> bool:
 	return visible and not state in ["sleep", "down"]
 
 func center() -> Vector3:
-	return global_position + Vector3(0, 1.4, 0)
+	return global_position + Vector3(0, 1.5, 0)
 
 func size() -> Vector2:
-	return Vector2(0.75, 2.6)
+	return Vector2(0.85, 2.9)
 
 func stun(sec: float) -> void:
 	go("stun")
@@ -221,8 +224,8 @@ func _process(dt: float) -> void:
 	# Қалыбы
 	var low := state in ["down", "stun"]
 	var k := 1.0 - exp(-9.0 * dt)
-	body.position.y = lerpf(body.position.y, -0.5 if state == "down" else (0.0 if low else 0.18 + sin(g.time * 2.2) * 0.08), k)
-	body.rotation.x = lerpf(body.rotation.x, 0.3 if low else (0.45 if state == "lunge" else 0.06), k)
+	body.position.y = lerpf(body.position.y, -0.72 if state == "down" else (0.0 if low else 0.18 + sin(g.time * 2.2) * 0.08), k)
+	body.rotation.x = lerpf(body.rotation.x, 0.24 if low else (0.45 if state == "lunge" else 0.06), k)
 	body.rotation.z = sin(g.time * 14.0) * 0.05 if state == "stun" else 0.0
 	rig.play("Idle_Sword" if state != "sleep" else "Idle", 1.0 if not low else 0.5, 0.3)
 	var rush := 1.0 if state == "lunge" else 0.0
@@ -232,9 +235,9 @@ func _process(dt: float) -> void:
 		var l: float = raise[i]
 		var out := 0.3 + 0.3 * sin(minf(l, PI))
 		arms[i].amount = 0.92
-		arms[i].goal = body.to_global(Vector3(s * out, 1.66 - cos(l) * 0.62, 0.12 + sin(l) * 0.55))
+		arms[i].goal = body.to_global(Vector3(s * out, 1.86 - cos(l) * 0.68, 0.12 + sin(l) * 0.6)) if not low else global_transform * Vector3(s * 0.42, 0.16, 0.75)
 		arms[i].pole = body.global_basis * Vector3(s * 0.8, -0.3, -0.6)
-	rig.pose.turns[rig.bone("Head")] = Quaternion.from_euler(Vector3(0.45 if low else -0.05, 0, sin(g.time * 1.1) * 0.08))
+	rig.pose.turns[rig.bone("Head")] = Quaternion.from_euler(Vector3(0.12 if low else -0.05, 0, sin(g.time * 1.1) * 0.08))
 	for i in hair.size():
 		hair[i].rotation.x = 0.12 + rush * 0.9 + sin(g.time * 2.1 + i * 0.8) * 0.1
 		hair[i].rotation.z = sin(g.time * 1.4 + i) * 0.07

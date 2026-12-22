@@ -19,7 +19,7 @@ func _init(game) -> void:
 	noise.frequency = 0.11
 	var rock := Kit.rock(Color("6d6078"), Color("1f1b2c"), 0.0, 0.16, 1.4)
 	var warm := Kit.rock(Color("6e5a5c"), Color("241c26"), 0.0, 0.3, 0.7)
-	var bone := Kit.rock(Color("e0cfae"), Color("6e5a48"), 0.0, 0.8, 0.12, 0.03)
+	var bone := Kit.rock(Color("d9c8a8"), Color("a8977c"), 0.0, 0.5, 0.12, 0.02)
 	# Күмбез: сфераның төбелері шумен ығысқан, шығар жолға қарай созылған
 	var arr := Kit.ball(16, 72, 36).get_mesh_arrays()
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -85,9 +85,13 @@ func _init(game) -> void:
 		var a := TAU * i / 15.0
 		Kit.part(self, Kit.lump(0.34, 0.5, i, 12), warm, NEST + Vector3(cos(a) * 1.65, 0.12, sin(a) * 1.65), Vector3(randf() * 90, randf() * 90, 0), Vector3(1, 0.8, 1.2))
 	egg = Kit.pivot(self, NEST + Vector3(0, 0.15, 0))
-	for i in 6:
-		var a := TAU * i / 6.0
-		Kit.part(egg, Kit.tris([Vector3(cos(a), 0, sin(a)) * 0.5, Vector3(cos(a + 1.05), 0, sin(a + 1.05)) * 0.5, Vector3(cos(a + 0.5) * 0.66, 0.42 + (i % 3) * 0.16, sin(a + 0.5) * 0.66)]), Kit.mat(Color("f2c48a"), 0.5))
+	var shell := Kit.rock(Color("d8a56c"), Color("a8703f"), 0.0, 1.8, 0.08, 0.1, 0.5)
+	for i in 9:
+		var a := TAU * i / 9.0
+		var w := TAU / 18.0
+		var h := 0.16 + 0.07 * ((i * 5) % 3)
+		var p := func(u: float, r: float, y: float) -> Vector3: return Vector3(cos(a + u) * r, y, sin(a + u) * r)
+		Kit.part(egg, Kit.tris([p.call(-w, 0.46, 0), p.call(w, 0.46, 0), p.call(-w, 0.66, h * 0.7), p.call(w, 0.46, 0), p.call(w, 0.66, h * 0.7), p.call(-w, 0.66, h * 0.7), p.call(-w, 0.66, h * 0.7), p.call(w, 0.66, h * 0.7), p.call(0.1, 0.72, h * 1.7)]), shell)
 	Kit.lamp(self, Color("ff8a3c"), 3.4, 9, NEST + Vector3(0, 1.3, 0)).shadow_enabled = true
 	Kit.sparks(self, Color(1, 0.62, 0.25), 40, 3.2, 0.025, {speed = 0.9, radius = 1.3, pos = NEST + Vector3(0, 0.2, 0), to = Color(1, 0.2, 0.05)})
 	for p in [Vector3(-7.6, 0, 1.5), Vector3(8.2, 0, -0.5), Vector3(-5.2, 0, -7.4)]:
@@ -142,3 +146,6 @@ func melt() -> void:
 	var tw := create_tween()
 	tw.tween_property(ice, "scale", Vector3(4.4, 0.05, 1.8), 1.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.parallel().tween_property(ice, "position:y", 0.02, 1.6)
+
+func boom(_from: Vector3, _to: Vector3) -> float:
+	return 1.0
