@@ -120,7 +120,7 @@ func foot(dt: float, dir: Vector3, run: bool, jump: bool, water := 0.0) -> void:
 			rig.turn("thigh" + s, sin(q) * a + run_k * .12, 0, e * .02)
 			rig.turn("shin" + s, -(maxf(0.0, -sin(q + .95)) * lerpf(.75, 1.75, run_k) + .06) * w - .02)
 			rig.turn("foot" + s, (sin(q + .3) * .22 - .05) * w)
-			rig.turn("arm" + s, -sin(q) * a * .72 + .04, 0, e * (.05 + br * .008))
+			rig.turn("arm" + s, -sin(q) * a * .72 + .04, 0, e * (-.21 + run_k * .10 + br * .008))
 			rig.turn("fore" + s, .16 + run_k * 1.05 + maxf(0.0, -sin(q)) * .25 * w)
 	rig.turn("hips", -.02 - run_k * .10, sin(ph) * .08 * w, cos(ph) * .025 * w)
 	rig.turn("spine", -.02 - run_k * .10 + br * .008, -sin(ph) * .06 * w)

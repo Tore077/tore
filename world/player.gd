@@ -44,7 +44,7 @@ func walk_at(p: Vector3, yaw: float) -> void:
 	on = "foot"
 	eren.global_position = Vector3(p.x, g.height(p.x, p.z), p.z)
 	eren.vel = Vector3.ZERO
-	eren.yaw = yaw + PI
+	eren.yaw = yaw
 	eren.grounded = true
 	var q := p + Vector3(cos(yaw), 0, -sin(yaw)) * 17.0 + Vector3(sin(yaw), 0, cos(yaw)) * 7.0
 	dragon.mode = WDragon.GROUND

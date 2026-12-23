@@ -121,9 +121,13 @@ func _place(c: Control, l: float, t: float, r: float, b: float, ox := 0.0, oy :=
 
 func _hud() -> void:
 	reg_name = label(hud, 50, INK, big)
+	reg_name.add_theme_constant_override("shadow_outline_size", 22)
+	reg_name.add_theme_color_override("font_shadow_color", Color(0, 0, 0, .34))
 	reg_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(reg_name, 0, .16, 1, .16, 0, 0, 0, 60)
 	reg_text = label(hud, 22, INK)
+	reg_text.add_theme_constant_override("shadow_outline_size", 14)
+	reg_text.add_theme_color_override("font_shadow_color", Color(0, 0, 0, .50))
 	reg_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_place(reg_text, .25, .16, .75, .16, 0, 66, 0, 130)
@@ -192,7 +196,7 @@ func _row(p: Control, name_: String, get_: Callable, step: Callable) -> void:
 	h.add_theme_constant_override("separation", 10)
 	p.add_child(h)
 	var b := button(h, name_, func(): pass, 24)
-	b.custom_minimum_size.x = 340
+	b.custom_minimum_size.x = 440
 	var l := button(h, "‹", func(): pass, 26)
 	var t := label(h, 24, INK)
 	t.custom_minimum_size.x = 190
@@ -216,7 +220,7 @@ func _options() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	_place(v, .5, 0, .5, 1, -330, 0, 330, 0)
+	_place(v, .5, 0, .5, 1, -380, 0, 380, 0)
 	opts.add_child(v)
 	label(v, 46, INK, big).text = "Баптаулар"
 	_row(v, "Графика", func(): return WQuality.NAMES[set_.q], func(d): set_.q = clampi(set_.q + d, 0, 3); set_.auto = false)
@@ -322,7 +326,9 @@ func _draw_hud() -> void:
 	var c := Vector2(s.x * .5, 44)
 	var half := 270.0
 	var yaw: float = -rad_to_deg(w.me.look.x)
-	hud.draw_line(c - Vector2(half, 0), c + Vector2(half, 0), Color(INK, .28), 1.0)
+	for i in 26:                         # жарық аспанда да оқылуы үшін жұмсақ көлеңке
+		hud.draw_rect(Rect2(0, i * 5.0, s.x, 5.0), Color(0.02, .03, .05, .34 * pow(1.0 - i / 26.0, 1.6)))
+	hud.draw_line(c - Vector2(half, 0), c + Vector2(half, 0), Color(INK, .45), 1.0)
 	for k in 24:
 		var d := wrapf(k * 15.0 - yaw, -180, 180)
 		if absf(d) > 62:
@@ -395,6 +401,8 @@ func build_map() -> void:
 	button(side, "Картаны жабу", close_map, 23)
 
 func open_map() -> void:
+	if side == null:
+		build_map()
 	back = "play" if state == "play" else "menu"
 	var p: Vector3 = w.me.focus()
 	mid = Vector2((p.x + 16500.0) / 10.0, (p.z + 8000.0) / 10.0) if back == "play" else Vector2(1650, 800)

@@ -35,9 +35,9 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 		var w := {}
 		for q in ["L", "R"]:
 			var e := 1.0 if q == "L" else -1.0
-			w["arm" + q] = [Vector3(e * .40, -.05, .90), Vector3(e, .25, 0)]
-			w["fore" + q] = [Vector3(e * .02, .16, -1), Vector3(e, .2, 0)]
-			w["hand" + q] = [Vector3(e * -.02, -.14, 1), Vector3(-e, 0, 0)]
+			w["arm" + q] = [Vector3(e * .14, -.80, .30), Vector3(e, .1, 0)]          # қауырсындар әрқашан артқа қарап қалады
+			w["fore" + q] = [Vector3(e * .06, .96, .12), Vector3(-e, 0, 0)]
+			w["hand" + q] = [Vector3(e * -.03, -.93, .34), Vector3(e, 0, 0)]
 		fold = rig.aim(w)
 	rig.scale = Vector3.ONE * s
 	t = randf() * 60.0

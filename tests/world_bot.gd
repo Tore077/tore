@@ -44,6 +44,10 @@ func ground(p: Vector3) -> float:
 func run() -> void:
 	var me: WPlayer = w.me
 	var only: String = w.args.get("auto", "1")
+	if only == "suret":
+		await _pics(me)
+		get_tree().quit()
+		return
 	await sec(1)
 	ok(w.ui.state == "menu", "мәзір ашылды")
 	w._play()
@@ -55,8 +59,6 @@ func run() -> void:
 		await _walk(me)
 	if only in ["1", "oryn"]:
 		await _tour(me)
-	if only == "suret":
-		await _pics(me)
 	print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad, ", ", (Time.get_ticks_msec() - t0) / 1000, " с")
 	get_tree().quit(1 if bad else 0)
 
@@ -71,7 +73,7 @@ func pic(n: String) -> void:
 
 ## Экрандардың суреті (видеокарта керек): --auto=suret --out=қалта
 func _pics(me: WPlayer) -> void:
-	w.ui.set_.q = 1
+	w.ui.set_.q = 0
 	w._settings()
 	w.ui.show_state("menu")
 	await pic("menu")
@@ -83,10 +85,15 @@ func _pics(me: WPlayer) -> void:
 	w._go(w.places_list[4].wx, w.places_list[4].wz, w.places_list[4].id)
 	w.day.hour = 16.8
 	me.place(w.places_list[4].wx, w.places_list[4].wz + 330, 90, 0)
-	await sec(.7)
+	for i in 4:
+		await get_tree().process_frame
+	w._land_t = 0.0
+	await get_tree().process_frame
+	w._land_t = 0.0
 	await pic("play")
 	w._go(0, 0, "home")
-	await sec(.5)
+	for i in 3:
+		await get_tree().process_frame
 	await pic("home")
 
 func _fly(me: WPlayer) -> void:

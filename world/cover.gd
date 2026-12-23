@@ -44,10 +44,10 @@ func _base(path: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load(path)
 	m.set_shader_parameter("height_map", g.tex)
-	m.set_shader_parameter("color_map", load("res://world/data/color.webp"))
-	m.set_shader_parameter("m1_map", load("res://world/data/m1.webp"))
+	m.set_shader_parameter("color_map", WTex.take("color"))
+	m.set_shader_parameter("m1_map", WTex.take("m1"))
 	m.set_shader_parameter("light_map", load("res://world/data/light.png"))
-	m.set_shader_parameter("normal_map", load("res://world/data/normal.webp"))
+	m.set_shader_parameter("normal_map", WTex.take("normal"))
 	return m
 
 func _grass(mesh: Mesh, n: int, tile: float, rg: Vector2, thin: float) -> void:

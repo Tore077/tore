@@ -20,7 +20,7 @@ void vertex() {
 }
 vec2 wn(vec2 p, float s, vec2 v) { return texture(waves, p / s + v * wind.w / s).rg - .5; }
 void fragment() {
-	vec2 uv = world_uv(wp.xz); vec4 mi = texture(misc_map, uv), lm = texture(light_map, uv); float dp = max(wp.y - ground(wp.xz), 0.); if (kind == 0 && (uv.x < .001 || uv.y < .001 || uv.x > .999 || uv.y > .999)) dp = 150.;
+	vec2 uv = world_uv(wp.xz); vec4 mi = texture(misc_map, uv), lm = texture(light_map, uv); vec2 eg = min(uv, 1. - uv); float inn = smoothstep(.0, .02, min(eg.x, eg.y)); mi.g *= inn; mi.r = mix(1., mi.r, inn); lm = mix(vec4(0., 0., 1., 1.), lm, inn); float dp = max(wp.y - ground(wp.xz), 0.); if (kind == 0 && (uv.x < .001 || uv.y < .001 || uv.x > .999 || uv.y > .999)) dp = 150.;
 	float k1 = 1. - smoothstep(20., 260., dist), k2 = 1. - smoothstep(200., 2600., dist); vec2 w;
 	if (kind == 2) { vec2 f = UV * vec2(1., 1.); float t = wind.w; vec2 a = texture(waves, vec2(f.x * 1.6, f.y * .11 - t * .16)).rg - .5, b = texture(waves, vec2(f.x * .7 + .3, f.y * .05 - t * .09)).rg - .5; w = (a * .55 + b * .4); vec2 fl = normalize(COLOR.rg * 2. - 1. + 1e-4); w = vec2(w.x * fl.y + w.y * fl.x, -w.x * fl.x + w.y * fl.y); }
 	else { float calm = kind == 1 ? .42 : 1.; w = (wn(wp.xz, 7., vec2(.9, .5)) + wn(wp.xz.yx, 11., vec2(-.6, .8))) * .55 * k1 + (wn(wp.xz, 37., vec2(1.6, 1.1)) + wn(wp.xz.yx, 61., vec2(-1.2, 1.7))) * .50 * k2 + (wn(wp.xz, 310., vec2(3., 2.)) + wn(wp.xz.yx, 730., vec2(-2., 4.))) * .34; w *= calm; }

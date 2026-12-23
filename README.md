@@ -1,44 +1,54 @@
 # Соңғы айдаһар
 
-Аңыз жануарлар әлеміндегі 3D ойын. Аңшы Ерен соңғы айдаһардың балапанын тауып алады.
-Балапан күшейген сайын оны ұмыта береді. Қазір 1-тарауы («Күл») дайын.
+Аңыз жануарлар әлеміндегі 3D ойын, Windows-қа арналған. Картадағы 12 құрлықтың бәрі салынған:
+айдаһармен ұшып барып, қонып, жаяу аралауға болады.
 
-Толық сюжет: [docs/story.md](docs/story.md)
+Сюжет: [docs/story.md](docs/story.md). Алғашқы ойналатын бөлік: [docs/birinshi-bolik.md](docs/birinshi-bolik.md)
 
 ## Басқару
 
 | Перне | Әрекет |
 |---|---|
-| WASD, тышқан | жүру, қарау |
-| Shift | жүгіру |
-| Тышқанның сол жағы | ұстап тұрып садақ тарту, жіберіп ату |
-| Бос орын | жалтару |
-| F немесе тышқанның оң жағы | айдаһардың оты |
-| E | әрекет, сөйлесу, от басында демалу |
-| M | карта |
-| 1, 2, 3 | таңдау жасау |
-| Esc, F11 | үзіліс, толық экран |
+| Тышқан | айдаһардың бағыты, айналаға қарау |
+| W, S | жылдамырақ, баяуырақ (жаяу: алға, артқа) |
+| A, D | бұрылу |
+| Shift | екпін (жаяу: жүгіру) |
+| Бос орын, C | жоғары, төмен (жаяу: секіру) |
+| Тышқанның сол жағы не F | от |
+| E | қону, түсу, міну |
+| Q | айдаһарды шақыру |
+| M | карта: орынды таңдап, бірден ұшып баруға болады |
+| T | уақытты жылжыту |
+| H | пернелерді көрсету |
+| Esc | баптаулар |
+| F1, F12 | жазуларды жасыру, суретке түсіру |
+
+Xbox геймпады да істейді.
 
 ## Іске қосу
 
 [Godot 4.4.1](https://godotengine.org/download/archive/4.4.1-stable/) бағдарламасымен `project.godot` файлын ашып, F5 бас.
 Windows нұсқасын жинау: `godot --headless --export-release Windows build/SongyAidahar.exe`
 
+Ескі 1-тарау (жаңа әлемге дейінгі нұсқа) сақтаулы: редакторда `main.tscn` ашып, F6 бас.
+
 ## Файлдар
 
-- `scripts/story.gd`: барлық диалог. Кодқа тимей өзгертуге болады.
-- `scripts/main.gd`: басқару, камера, тәулік, тараудың барысы.
-- `scripts/valley.gd`, `scripts/cave.gd`: әлем. `scripts/life.gd`: халықтар мен жануарлардың өмірі.
-- `scripts/rig.gd`, `scripts/garb.gd`: модельдердің анимациясы мен киімі.
-- `scripts/ui.gd`, `scripts/compass.gd`, `ui/`: экран, бағдар, карта.
-- `models/`: Quaternius модельдері (CC0). `tools/make_sounds.py`: дыбыстарды синтездейді.
+- `world/`: жаңа әлем. `world.gd` бәрін жинайды, `ground.gd` жер, `places.gd` қалалар, `life.gd` жаратылыстар, `folk.gd` халық,
+  `dragon.gd`, `eren.gd`, `player.gd` ұшу мен жүру, `ui.gd` мәзір мен карта, `quality.gd` графика деңгейлері.
+- `world/data/`: `tools/world/` есептеп шығарған дайын мәлімет (биіктік, бояу, модельдер, орындар).
+- `tools/world/`: әлемді жасайтын Python. Реті: `coast → relief → ground → ground2 → pack → props → places → paint → pack → scatter`,
+  бөлек: `tiles, skins, skynoise, treepack, wyrm, beings, folk, sounds`. Аралық файлдары `build/world/` ішінде.
+- `atlas/`: әлем картасы (`world.js` ішінде барлық орынның мәтіні).
+- `main.tscn`, `scripts/`, `shaders/`, `models/`: ескі 1-тарау. `unreal/`: Unreal жобасының жоспары, тексерілмеген.
+- `world/CREDITS.txt`: бөгде материалдар мен олардың лицензиясы.
 
 ## Тексеру
 
 ```
-godot --headless --path . --fixed-fps 30 -- --bot=kill          # бот ойынды соңына дейін ойнайды
-godot --headless --path . --fixed-fps 30 -- --bot=free --lose   # әр шайқаста бір рет жеңіледі
-godot --path . res://tests/input.tscn                           # пернетақта мен тышқан (сақталған ойынды өзгертеді)
+godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto --windowed    # бот әлемді аралап шығады
+godot --headless --fixed-fps 30 --path . res://main.tscn -- --bot=kill                  # ескі 1-тараудың боты
 ```
 
-Суретке түсіру: `tests/look.sh GODOT ҚАЛТА faces|world|more 1`
+Белгілі бір жерді суретке түсіру: `godot --path . res://world/world.tscn -- "--shots=аты:x,y,биіктік,бағыт,еңіс,сағат" --out=ҚАЛТА`
+(x, y карта бірлігімен, 1 бірлік = 10 м).

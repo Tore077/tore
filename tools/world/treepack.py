@@ -33,7 +33,7 @@ def main():
         l[..., :3] = c
     Image.fromarray(np.vstack([np.clip(l * 255, 0, 255).astype("u1") for l in leaf]), "RGBA").save(DATA / "leaves.webp", quality=90, exact=True); ao = [np.asarray(Image.open(EZ / f"bark/{n}_ao_1k.jpg").convert("L").resize((512, 512)), "f4") / 255 for n in BARK]
     Image.fromarray(np.vstack([np.clip(np.dstack([b * (.35 + .65 * a[..., None]), a]) * 255, 0, 255).astype("u1") for b, a in zip(bark, ao)]), "RGBA").save(DATA / "bark.webp", quality=88, exact=True); Image.fromarray(np.vstack([np.asarray(Image.open(EZ / f"bark/{n}_normal_1k.jpg").convert("RGB").resize((512, 512), Image.LANCZOS)) for n in BARK])).save(DATA / "bark_n.webp", quality=90)
-    pk = Pack(); A_, N__ = [], []; layer = 0
+    pk = Pack(True); A_, N__ = [], []; layer = 0
     for k, (src, hgt, bk, lf) in KIND.items():
         for v in range(2 if (SRC / f"{src}1_0.json").exists() else 1):
             for lod in (0, 1):

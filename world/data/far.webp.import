@@ -1,27 +1,3 @@
 [remap]
 
-importer="2d_array_texture"
-type="CompressedTexture2DArray"
-uid="uid://cjexfx1wjc8xf"
-path.bptc="res://.godot/imported/far.webp-708c2762c45e095dda71b4732d25fe92.bptc.ctexarray"
-metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
-}
-
-[deps]
-
-source_file="res://world/data/far.webp"
-dest_files=["res://.godot/imported/far.webp-708c2762c45e095dda71b4732d25fe92.bptc.ctexarray"]
-
-[params]
-
-compress/mode=2
-compress/high_quality=true
-compress/lossy_quality=0.7
-compress/hdr_compression=1
-compress/channel_pack=0
-mipmaps/generate=true
-mipmaps/limit=-1
-slices/horizontal=1
-slices/vertical=6
+importer="keep"

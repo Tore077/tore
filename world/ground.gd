@@ -39,8 +39,10 @@ func setup() -> void:
 	mat = ShaderMaterial.new()
 	mat.shader = preload("res://world/ground.gdshader")
 	mat.set_shader_parameter("height_map", tex)
-	for n in ["normal", "color", "m1", "m2", "light", "misc"]:
-		mat.set_shader_parameter(n + "_map", load("res://world/data/%s.%s" % [n, "png" if n in ["light", "misc"] else "webp"]))
+	for n in ["normal", "color", "m1", "m2"]:
+		mat.set_shader_parameter(n + "_map", WTex.take(n))
+	for n in ["light", "misc"]:
+		mat.set_shader_parameter(n + "_map", load("res://world/data/%s.png" % n))
 	mat.set_shader_parameter("tiles", load("res://world/data/tiles.webp"))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

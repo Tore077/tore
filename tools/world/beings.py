@@ -114,4 +114,4 @@ def bird(pk):
     for i in range(26): a = i * 2.4; t = i / 26; c = V(0, .04, -.46) * (1 - t) + V(0, .16, -.80) * t; r = .18 * (1 - t) + .11 * t; d = V(math.cos(a), math.sin(a), 0); L.append((c + d * r * .9, c + d * r * 1.2 + V(0, -.03, .20), .10, d, "neck" if t > .3 else "chest", "neck", .1, .75))
     S += [feathers(R_, "feather", L)]; pk.add("bird", S, bones=R_.meta()); say("құс", [len(q[5]) for q in S])
 if __name__ == "__main__":
-    pk = Pack(); eren(pk); griffin(pk); pyraq(pk); bird(pk); pk.save("beings")
+    pk = Pack(True); eren(pk); griffin(pk); pyraq(pk); bird(pk); pk.save("beings")

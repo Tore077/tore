@@ -109,7 +109,7 @@ def wing(s, k):
         for j, (a, c) in enumerate(q): B[i, j], Wt[i, j] = a, c / t
     return np.array(P), np.array(U), np.array(I), B, Wt, np.array(C)
 def main():
-    from meshio import tangent_free; pk = Pack(); v, t = surf(body, (-11, -2.75, -5.0), (11, 2.2, 10.2), .062); say("дене", len(t)); m = np.abs(v[:, 0]) >= 0
+    from meshio import tangent_free; pk = Pack(True); v, t = surf(body, (-11, -2.75, -5.0), (11, 2.2, 10.2), .062); say("дене", len(t)); m = np.abs(v[:, 0]) >= 0
     parts = {}
     for lod, n in ((0, 30000), (1, 6500)):
         a, b = thin(v, t, n); hv, ht = surf(skull, (-.7, 1.0, -6.4), (.7, 2.1, -4.3), .022 if lod == 0 else .05); jv, jt = surf(jaw, (-.55, .95, -6.2), (.55, 1.7, -4.45), .024 if lod == 0 else .05); hv, ht = thin(hv, ht, 9000 if lod == 0 else 1200); jv, jt = thin(jv, jt, 3000 if lod == 0 else 500); say("LOD", lod, len(b), len(ht), len(jt))

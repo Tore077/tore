@@ -28,8 +28,8 @@ func setup(ground: WGround) -> void:
 	var info := WMesh.info("trees")
 	far_mat = ShaderMaterial.new()
 	far_mat.shader = preload("res://world/far.gdshader")
-	far_mat.set_shader_parameter("far_map", load("res://world/data/far.webp"))
-	far_mat.set_shader_parameter("far_nrm", load("res://world/data/far_n.webp"))
+	far_mat.set_shader_parameter("far_map", WTex.take("far"))
+	far_mat.set_shader_parameter("far_nrm", WTex.take("far_n"))
 	far_mat.set_shader_parameter("light_map", load("res://world/data/light.png"))
 	var sz := []
 	for k in KINDS:

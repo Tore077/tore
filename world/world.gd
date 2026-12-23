@@ -13,6 +13,7 @@ var cover := WCover.new()
 var places := WPlaces.new()
 var life := WLife.new()
 var storm := WStorm.new()
+var folk := WFolk.new()
 var sound := WSound.new()
 var me := WPlayer.new()
 var ui: WUi
@@ -88,6 +89,7 @@ func _build() -> void:
 		p.wz = p.at[1] * 10.0 - 8000.0
 		places_list.append(p)
 	places_list.sort_custom(func(a, b): return WUi.RANK[a.t] < WUi.RANK[b.t])
+	WTex.begin()
 	await _say(.10, "Таулар көтеріліп жатыр")
 	add_child(ground)
 	ground.setup()
@@ -110,6 +112,8 @@ func _build() -> void:
 	await _say(.88, "Жаратылыстар оянып жатыр")
 	add_child(life)
 	life.setup(ground, data, flora)
+	add_child(folk)
+	folk.setup(ground, places)
 	_fall()
 	add_child(me)
 	me.setup(ground, cam)
@@ -235,8 +239,6 @@ func _process(dt: float) -> void:
 			ui.prompt.text = me.prompt()
 		else:
 			_drift(dt)
-		if ui.map.get_child_count() == 0 and _t > .2:
-			ui.build_map()
 		ui.tick(dt)
 	day.apply(dt if ready_ else 0.0)
 	var p := cam.global_position
@@ -246,6 +248,7 @@ func _process(dt: float) -> void:
 	flora.follow(p, 400 if shots else 5)
 	places.follow(me.focus() if playing else p, dt, day.night())
 	cover.follow(cam, land, 9.0 if shots else dt, day.night(), Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5))
+	folk.follow(p, dt, day.night())
 	if not shots:
 		life.follow(p, dt)
 		sound.tick(self, dt)
@@ -366,7 +369,7 @@ func _shots() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, nm])
-		print("сурет ", nm, " жер бөлігі ", ground.drawn, " ", Time.get_ticks_msec() - t, " мс")
+		print("сурет ", nm, "  үшбұрыш %.1f млн, салу %d, жад %d МБ, %d мс" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, Time.get_ticks_msec() - t])
 	get_tree().quit()
 
 var _zoo: WBeast

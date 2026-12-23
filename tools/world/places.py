@@ -219,7 +219,7 @@ def shamq(): s = Site("shamqorgan"); s.put("shamq", 0, cliffpos(s, 26), 0, y=s.h
 def kesh():
     s, n = port("kesh", ["fj0", "fj1", "fj2"], [3, 2.4, 2.4], [(-30, 6, [("boat", 14, 4, 0), ("ship2", 36, -7, 0)]), (18, 9, [("ship1", 44, 8, 180), ("boat", 14, -4, 9)])]); q = shore(s, -8)
     if q: [s.put("bench", -26 + i * 4.4, q - 11 - (i % 2) * 2.2, 0, base="mid") for i in range(12)]; [s.put("post", -28 + i * 13, q - 13.5, 0, base="mid") for i in range(5)]
-    s.put("beacon", *P2(62, 78), 0, base="mid")
+    x, z = P2(62, 78); s.put("beacon", x, z, 0, y=max(float(s.h(x, z)), -2.5))
 def beacons():
     s = Site("beacons", 0, 0, 0, 40); reg = np.frombuffer((DATA / "region.dat").read_bytes(), "u1").reshape(800, 1650) == R["shamshyraq"] + 1; ed = reg & (cv2.erode(reg.astype("u1"), np.ones((3, 3), "u1")) == 0); ys, xs = np.nonzero(ed); r = np.random.default_rng(5); P = []; k = cv2.blur(reg.astype("f4"), (25, 25))
     for i in np.argsort(k[ys, xs] + r.uniform(0, .05, len(xs))):       # теңізге ең көп шығып тұрған мүйістер
@@ -258,7 +258,7 @@ def tottemir(): s = Site("tottemir"); s.put("ironf", 0, 0, 0, base="mid"); s.dis
 # ================================================================ Мұзтаң
 def qyraukent():
     s = Site("qyraukent"); s.put("posttower", 0, 0, 0, base="mid"); n, g, S = town(s, ["ice0", "ice1", "ice2"], [3, 2.2, 3], 112, False, 20, (.5, .8), fillers=360, extra=4, deco=("parcels", "crates", "parcels")); [s.put("parcels", *P2(a, 13), a, s.r.uniform(.8, 1.2), base="mid") for a in np.arange(0, 360, 45)]; around(s, ["icicle0", "icicle1"], 16, 108, 128, (.6, 1.3)); say("Қыраукент", n)
-def algashqy(): s = Site("algashqy"); s.put("algashqy", 0, 0, 180, 1.05, base="mid"); around(s, ["icicle1", "icicle2", "icicle0"], 20, 62, 100, (.7, 1.5))
+def algashqy(): s = Site("algashqy"); s.put("algashqy", 0, 0, 180, 1.55, base="mid", dy=1); around(s, ["icicle1", "icicle2", "icicle0"], 20, 84, 118, (.6, 1.2))
 def aiazana(): s = Site("aiazana"); s.put("ice0", 0, 0, 0); s.put("parcels", 8, 2, 20, .6, base="mid"); s.put("bench", -2.6, 5.4, 0, base="mid"); s.put("post", 3.4, 6, 0, base="mid"); s.put("camp", 0, 12, 0, .9, base="mid"); around(s, ["icicle0", "icicle1"], 9, 22, 48, (.5, 1.2)); [s.put("fence", -10 + i * 4.05, 17, 0, base="mid") for i in range(6) if i != 2]
 # ================================================================ аралдар
 def jetikapitan():
@@ -319,6 +319,6 @@ def main():
             for q in L: g.setdefault((part, int(q[3] // 128), int(q[11] // 128)), []).append(q)
         L = []
         for (part, _, _), Q in g.items(): a = np.array(Q); m = MET[part]; r_ = max(np.abs(m["lo"] + m["hi"]).max() * np.abs(a[:, [0, 1, 2, 4, 5, 6, 8, 9, 10]]).max(), 1); lo, hi = a[:, [3, 7, 11]].min(0) - r_, a[:, [3, 7, 11]].max(0) + r_; L.append([part, put(a), len(a), *np.round(lo).astype(int).tolist(), *np.round(hi).astype(int).tolist()]); tot += len(a)
-        rg = int(reg[min(799, max(0, int((s.cz + 8000) / 20))), min(1649, max(0, int((s.cx + 16500) / 20)))]); J[id_] = dict(g=L, land=RID[rg - 1] if rg else PL.get(id_, {}).get("land", ""), lamps=[put(s.lamps), len(s.lamps)], fires=[put(s.fires), len(s.fires)], smokes=[put(s.smokes), len(s.smokes)], leaf=[put(s.leaf), len(s.leaf)])
+        rg = int(reg[min(799, max(0, int((s.cz + 8000) / 20))), min(1649, max(0, int((s.cx + 16500) / 20)))]); J[id_] = dict(g=L, land=RID[rg - 1] if rg else PL.get(id_, {}).get("land", ""), lamps=[put(s.lamps), len(s.lamps)], fires=[put(s.fires), len(s.fires)], smokes=[put(s.smokes), len(s.smokes)], c=[round(s.cx, 1), round(s.cz, 1)], r=s.R, walk=[np.round(P, 1).ravel().tolist() for P, w_ in s.paths if w_ < 20 and len(P) > 1 and id_ not in ('eskikopir',)] + [np.round(P, 1).ravel().tolist() for P, w_ in s.paths[1:] if w_ < 20 and len(P) > 1 and id_ == 'eskikopir'], leaf=[put(s.leaf), len(s.leaf)])
     raw = bytes(b); (DATA / "places.dat").write_bytes(zlib.compress(raw, 9)); (DATA / "places.json").write_text(json.dumps(dict(size=len(raw), sites=J), separators=(",", ":"))); np.save(CACHE / "extra.npy", np.array(TREES, "f8")); streets(); say("барлығы", tot, "зат,", sum(len(j["g"]) for j in J.values()), "топ,", round(len(zlib.compress(raw, 9)) / 1e6, 2), "МБ; ағаш", len(TREES))
 if __name__ == "__main__": main()

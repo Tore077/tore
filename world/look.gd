@@ -41,7 +41,7 @@ static func wyrm(k: String) -> Dictionary:
 		web = other("web", {tone = c[3], thru = c[4]}), eye = eye}
 
 static func eren() -> Dictionary:
-	return {cloth = skin({tone = Color(.15, .12, .095), under = Color(.15, .12, .095), accent = Color(.10, .08, .07), layer = 2.0, size_a = .35, size_b = .9, rough = .95, gloss = .15}),
+	return {cloth = skin({tone = Color(.17, .145, .12), under = Color(.17, .145, .12), accent = Color(.14, .115, .095), layer = 2.0, size_a = .35, size_b = .9, rough = .95, gloss = .15}),
 		leather = skin({tone = Color(.13, .075, .042), under = Color(.13, .075, .042), accent = Color(.07, .04, .025), layer = 3.0, size_a = .30, size_b = .11, bump = .6, rough = .62}),
 		face = skin({tone = Color(.50, .33, .24), under = Color(.50, .33, .24), accent = Color(.42, .24, .17), layer = 3.0, size_a = .10, size_b = .04, bump = .25, rough = .55, eye = Vector3(.031, 1.692, -.088), eye_r = .0115}),
 		hair = skin({tone = Color(.33, .32, .31), under = Color(.33, .32, .31), accent = Color(.18, .17, .17), layer = 1.0, size_a = .12, size_b = .05, rough = .8}),
