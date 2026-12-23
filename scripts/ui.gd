@@ -146,6 +146,35 @@ func _draw_boss() -> void:
 		Orn.diamond(boss_box, p, 3.5, BRASS)
 		Orn.fade_line(boss_box, p + Vector2(s * 9, 0), p + Vector2(s * 110, 0), BRASS)
 
+# --- Дыбыс, жылу, күш көрсеткіші ---
+var meter_text := ""
+var meter_k := 0.0
+var meter_seen := 0.0
+var meter_band := Vector2(-1, -1)    # дұрыс аралық
+var meter_bad := false
+
+func meter(text: String, k := 0.0, band := Vector2(-1, -1), bad := false) -> void:
+	meter_text = text
+	meter_k = clampf(k, 0, 1)
+	meter_band = band
+	meter_bad = bad
+
+func _draw_meter() -> void:
+	if meter_text == "":
+		meter_seen = 0.0
+		return
+	meter_seen = lerpf(meter_seen, meter_k, 0.2)
+	var sz := hud.size
+	var w := 300.0
+	var o := Vector2(sz.x / 2 - w / 2, sz.y - 46)
+	hud.draw_rect(Rect2(o - Vector2(4, 5), Vector2(w + 8, 14)), Color(NIGHT, 0.7))
+	if meter_band.x >= 0:
+		hud.draw_rect(Rect2(o + Vector2(w * meter_band.x, 0), Vector2(w * (meter_band.y - meter_band.x), 4)), Color(BRASS, 0.55))
+	hud.draw_rect(Rect2(o, Vector2(w * meter_seen, 4)), Color("d2452a") if meter_bad else Color(INK, 0.95))
+	var tw := body_font.get_string_size(meter_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+	hud.draw_string_outline(body_font, Vector2(sz.x / 2 - tw / 2, o.y - 12), meter_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 6, Color(NIGHT, 0.6))
+	hud.draw_string(body_font, Vector2(sz.x / 2 - tw / 2, o.y - 12), meter_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, INK)
+
 func _build_talk() -> void:
 	talk = Control.new()
 	_place(talk, 0, 1, 1, 1, 0, -330, 0, 0)
@@ -477,6 +506,9 @@ func _process(dt: float) -> void:
 func _draw_hud() -> void:
 	if g.in_menu or not g.hero or g.cine != null:
 		return
+	_draw_meter()
+	if g.part.active and not g.part.hearts:
+		return
 	var h: Hero = g.hero
 	var sz := hud.size
 	for i in h.max_hp:
@@ -484,8 +516,10 @@ func _draw_hud() -> void:
 	Orn.fade_line(hud, Vector2(46 + h.max_hp * 37 - 14, 44), Vector2(46 + h.max_hp * 37 + 70, 44), Color(BRASS, 0.7))
 	if not g.control:
 		return
-	_dial(Vector2(sz.x - 92, sz.y - 100), 1.0 - g.dragon.cool / g.FIRE_WAIT)
-	_aim(sz / 2, h.draw)
+	if not g.part.active:
+		_dial(Vector2(sz.x - 92, sz.y - 100), 1.0 - g.dragon.cool / g.FIRE_WAIT)
+	if not g.part.busy_hands():
+		_aim(sz / 2, h.draw)
 
 ## Жан: жез тұмар ішіндегі жалын. Сөнгені бос қалады.
 func _life(p: Vector2, alive: bool) -> void:
@@ -623,7 +657,8 @@ func _controls() -> Control:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(c, 1, 1, 1, 1, -520, -164, -36, -26)
 	var keys := [["WASD", "жүру"], ["Shift", "жүгіру"], ["Бос орын", "жалтару"],
-		["Сол жақ батырма", "садақ тарту"], ["F", "айдаһардың оты"], ["Esc", "үзіліс"]]
+		["Сол жақ батырма", "садақ тарту"], ["F", "айдаһардың оты"], ["Esc", "үзіліс"]] if g.old else [["WASD", "жүру, ұшу"], ["Shift", "жүгіру"], ["E", "әрекет"],
+		["Сол жақ батырма", "садақ тарту"], ["Тышқан оң", "тас лақтыру"], ["F", "балапанды сипау"]]
 	c.draw.connect(func():
 		c.draw_string(title_font, Vector2(0, 16), "Басқару", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, BRASS)
 		Orn.fade_line(c, Vector2(90, 10), Vector2(c.size.x, 10), Color(BRASS, 0.7))
@@ -639,24 +674,29 @@ func _controls() -> Control:
 	return c
 
 func menu(can_continue: bool) -> int:
-	var v := _cover("Соңғы айдаһар", "Ол өскен сайын күшейеді.\nКүшейген сайын сені ұмытады.")
+	var v := _cover("Соңғы айдаһар", "Ол өскен сайын күшейеді.\nКүшейген сайын сені ұмытады." if g.old else "«Мен сендерді ешқашан\nтастамаймын.»")
 	v.get_meta("cover").add_child(_controls())
 	v.add_child(_gap(22))
 	var list := ["Жалғастыру", "Басынан бастау", "Шығу"] if can_continue else ["Бастау", "Шығу"]
+	if not g.old:
+		list.insert(list.size() - 1, "Айдаһармен ұшу (сынақ)")
+		list.insert(list.size() - 1, "Ашық әлемге қайту")
 	var r := await _ask(v, list)
 	options = 0
 	v.get_meta("cover").queue_free()
-	return r if can_continue else r + 1
+	r = r if can_continue else r + 1
+	# Жаңа ойында: 2 сынақ алаңы, 3 ашық әлем, 4 шығу. Сыртқа 3, 4 және 2 болып қайтады
+	return r if g.old or r < 2 else [3, 4, 2][r - 2]
 
-func finish(title: String, text: String) -> int:
+func finish(title: String, text: String, done := "Бірінші тарау аяқталды.", list := ["Басқа таңдау жасау", "Басынан ойнау", "Шығу"]) -> int:
 	var v := _cover(title, text, true)
 	var s := _label(21, BRASS, true, title_font)
-	s.text = "Бірінші тарау аяқталды."
+	s.text = done
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_gap(14))
 	v.add_child(s)
 	v.add_child(_gap(36))
-	var r := await _ask(v, ["Басқа таңдау жасау", "Басынан ойнау", "Шығу"], true)
+	var r := await _ask(v, list, true)
 	options = 0
 	v.get_meta("cover").queue_free()
 	return r
@@ -697,7 +737,7 @@ func toggle_pause() -> void:
 		pause_box.queue_free()
 		pause_box = null
 		get_tree().paused = false
-		g.mouse(g.control)
+		g.mouse(g.control or g.chase != null)
 		g.store()
 		return
 	get_tree().paused = true

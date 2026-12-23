@@ -21,6 +21,8 @@ var pace := 0.0
 var lift := 0.0
 var size := BABY
 var big := 1.5       # басының үлкендігі (балапанда үлкен)
+var perch: Node3D    # отырған жері: иық
+var yawn := 0.0      # аузын ашқысы келгені
 
 func _init(game) -> void:
 	g = game
@@ -31,6 +33,17 @@ func _init(game) -> void:
 			belly_mat = m
 		elif m.get_shader_parameter("tint") == Color("150b10"):
 			eye_mat = m
+	if not g.old:
+		# Жаңа бөлікте түсі табиғи: күйген топырақтай
+		for m in rig.mats:
+			var c: Color = m.get_shader_parameter("tint")
+			if c == Color("731f18"): m.set_shader_parameter("tint", Color("4a2c22"))
+			elif c == Color("8a4a22"): m.set_shader_parameter("tint", Color("866140"))
+			elif c == Color("8f3f22"): m.set_shader_parameter("tint", Color("63392a"))
+			m.set_shader_parameter("rim", 0.1)
+		eye_mat.set_shader_parameter("pupil", 0.7)
+		eye_mat.set_shader_parameter("slit", 0.8)
+		eye_mat.set_shader_parameter("gaze", Vector2(-0.35, 0.0))
 	head = rig.hold("Head")
 	# Қарашықтары мен қабақтары: тірі көрінуі үшін
 	belly = Kit.lamp(self, Color("ff9a4a"), 0.5, 3.0, Vector3(0, 0.5, 0.9))
@@ -44,7 +57,7 @@ func reset() -> void:
 	belly.light_energy = 0.5
 	belly.light_color = Color("ff9a4a")
 	belly_mat.set_shader_parameter("glow", 0.04)
-	eye_mat.set_shader_parameter("tint", Color("150b10"))
+	eye_mat.set_shader_parameter("tint", Color("150b10") if g.old else Color("b9762a"))
 	eye_mat.set_shader_parameter("glow", 0.0)
 	cool = 0
 	breath = 0
@@ -52,6 +65,9 @@ func reset() -> void:
 
 func height() -> float:
 	return size * 3.1
+
+func face_at() -> Vector3:
+	return rig.tip("Head") + Vector3(0, 0.12 * size * big, 0)
 
 func _process(dt: float) -> void:
 	cool = maxf(cool - dt, 0)
@@ -66,6 +82,9 @@ func _process(dt: float) -> void:
 		# Экранның сол жағында, Ереннен сәл алда: камераны да, жауды да жаппайды
 		var eye := Basis(Vector3.UP, g.yaw)
 		goal = h.global_position - eye.x * (2.3 if g.fighting else 1.5) - eye.z * 1.3
+	if perch:
+		_perch(dt)
+		return
 	var d := Kit.flat(goal - global_position)
 	var sp := 0.0
 	if d.length() > 0.35:
@@ -101,11 +120,19 @@ func _animate(dt: float) -> void:
 	rig.position.y = lift + (sin(t * 5.0) * 0.05 if fly else 0.0)
 	var talk: bool = g.speaking == self
 	var nod := sin(t * 11.0) * 0.09 if talk else sin(t * 1.6) * 0.04
+	nod -= yawn * 0.5
 	var tilt := 0.0 if grown else sin(t * 0.8) * 0.16
 	rig.pose.turns[rig.bone("Head")] = Quaternion.from_euler(Vector3(nod, sin(t * 0.55) * 0.18 * (0.3 if grown else 1.0), tilt))
 	rig.pose.turns[rig.bone("Body")] = Quaternion.from_euler(Vector3(sin(t * 2.0) * 0.02, 0, 0))
 	for i in 4:
 		rig.pose.turns[rig.bone("Tail%d" % (i + 1))] = Quaternion.from_euler(Vector3(0, sin(t * (1.5 if grown else 3.2) - i * 0.6) * 0.14, 0))
+
+## Ереннің иығында немесе пырақтың үстінде отыру.
+func _perch(dt: float) -> void:
+	pace = 0.0
+	global_position = perch.global_position
+	global_basis = perch.global_basis.orthonormalized()
+	_animate(dt)
 
 func fire(at: Vector3) -> void:
 	aim = at

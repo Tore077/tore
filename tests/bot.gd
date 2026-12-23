@@ -6,6 +6,7 @@ var g
 var kind := ""
 var move := Vector3.ZERO
 var aim := false
+var run := true
 var hold := 0.0
 var beat := 0.0
 var shots := ""
@@ -55,7 +56,7 @@ func mark(n: String) -> void:
 func _shot(n: String) -> void:
 	await g.wait(1.0 if not n in ["goblins", "help"] else 1.6)
 	RenderingServer.render_loop_enabled = true
-	for i in 7:
+	for i in 3:
 		await RenderingServer.frame_post_draw
 	g.get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [shots, kind, n])
 	RenderingServer.render_loop_enabled = false

@@ -18,3 +18,12 @@ static func apply(w, l: int) -> void:
 	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM, RenderingServer.ENV_SSAO_QUALITY_HIGH][l], true, 0.5, 2, 50, 300)
 	w.flora.range_set([1300.0, 2000.0, 2700.0, 3600.0][l], [85.0, 110.0, 135.0, 170.0][l], [30.0, 42.0, 56.0, 72.0][l])
 	w.cover.share([0.35, 0.65, 1.0, 1.0][l])
+
+static func reset(w) -> void:
+	var v: Viewport = w.get_viewport()
+	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	v.scaling_3d_scale = 1.0
+	v.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	v.positional_shadow_atlas_size = 2048
+	RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)

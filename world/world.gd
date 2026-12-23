@@ -162,6 +162,12 @@ func _play() -> void:
 	ui.show_state("play")
 	ui.teach()
 
+## Сюжеттің бірінші бөлігі бөлек сахнада (main.tscn). Әлемнің графика баптауын қайтарып кетеміз.
+func to_story() -> void:
+	_save()
+	WQuality.reset(self)
+	get_tree().change_scene_to_file.call_deferred("res://main.tscn")
+
 func to_menu() -> void:
 	_save()
 	ui.show_state("menu")

@@ -187,6 +187,7 @@ func _menu() -> void:
 	v.add_child(gap)
 	menu.set_meta("first", button(v, "Ұшу", func(): play.emit()))
 	menu.set_meta("more", button(v, "Қойшының үйінен бастау", func(): go.emit(9920.0, -550.0, "home"), 24))
+	button(v, "Сюжет: бірінші бөлік", w.to_story, 24)
 	button(v, "Әлем картасы", open_map, 24)
 	button(v, "Баптаулар", func(): open_opts("menu"), 24)
 	button(v, "Шығу", func(): w.get_tree().quit(), 24)

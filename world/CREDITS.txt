@@ -6,6 +6,9 @@
 Картадағы белгішелер (atlas/):
   game-icons.net, CC BY 3.0.
 
+Сюжет бөлігіндегі кейіпкерлер мен жануарлардың модельдері (models/):
+  Quaternius, CC0.
+
 Қаріптер:
   Philosopher және Alegreya Sans, SIL Open Font License 1.1 (fonts/ ішіндегі OFL мәтіндері).
 

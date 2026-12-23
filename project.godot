@@ -22,6 +22,10 @@ window/stretch/aspect="expand"
 
 theme/custom_font="res://fonts/AlegreyaSans-Medium.ttf"
 
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
 [rendering]
 
 limits/opengl/max_renderable_lights=64
