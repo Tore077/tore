@@ -251,15 +251,17 @@ func _process(dt: float) -> void:
 	# Дауылдың ортасы: бұлт ашылып, күн түседі
 	var env: Environment = g.env
 	env.ambient_light_energy = lerpf(1.1, 1.3, calm)
-	env.fog_density = lerpf(0.0045, 0.0014, calm)
+	env.fog_density = lerpf(0.0045, 0.0007, calm)
 	env.fog_light_color = Color("2b333a").lerp(Color("9aa7ad"), calm)
 	g.moon.light_energy = lerpf(0.65, 2.1, calm)
 	g.moon.light_color = Color("c4d2de").lerp(Color("ffe6c4"), calm)
-	for it in [["zenith", Color("2b343d"), Color("6b93b8")], ["low", Color("3a444c"), Color("b9c2c4")], ["warm", Color("8b8f8c"), Color("ffe2b8")]]:
+	for it in [["zenith", Color("2b343d"), Color("3f78ad")], ["low", Color("3a444c"), Color("c3c4bd")], ["warm", Color("8b8f8c"), Color("ffd9a0")]]:
 		sky.set_shader_parameter(it[0], it[1].lerp(it[2], calm))
 	sky.set_shader_parameter("cover", lerpf(0.95, 0.10, calm))
-	sky.set_shader_parameter("storm", lerpf(2.2, 0.75, calm))
-	clouds.set_shader_parameter("thick", lerpf(1.0, 0.5, calm))
+	sky.set_shader_parameter("storm", lerpf(2.2, 1.15, calm))
+	clouds.set_shader_parameter("thick", lerpf(1.0, 0.10, calm))
+	sea.material_override.set_shader_parameter("deep", Color("0a1418").lerp(Color("0c3140"), calm))
+	sea.material_override.set_shader_parameter("swell", lerpf(4.2, 0.9, calm))
 	clouds.set_shader_parameter("dark", Color("161b21").lerp(Color("5f6b77"), calm))
 	clouds.set_shader_parameter("lit", Color("76828e").lerp(Color("e2dccf"), calm))
 	clouds.set_shader_parameter("haze", Color("2a323a").lerp(Color("a9b6bd"), calm))

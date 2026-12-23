@@ -13,6 +13,8 @@ static func mat(c: Color, glow := 0.0, facet := 1.0, snow := 0.0) -> ShaderMater
 		m.set_shader_parameter("glow", glow)
 		m.set_shader_parameter("facet", facet)
 		m.set_shader_parameter("snow", snow)
+		if Rig.fine:
+			m.set_shader_parameter("rim", 0.06)     # жаңа бөлікте көк жиек болмайды
 		cache[key] = m
 	return cache[key]
 

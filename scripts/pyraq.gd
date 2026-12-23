@@ -21,7 +21,7 @@ var lean := 0.0
 
 func _init(game) -> void:
 	g = game
-	rig = Rig.new("deer", 0.5, {"Main": [Color("b9b3a8")], "Main_Light": [Color("d3cdc2")], "Main_Dark": [Color("8d877d")], "Hooves": [Color("2b2723")], "Eye_Lighter": [Color("2a1c12")], "Eye_Black": [Color("0c0806"), 0.0, 0.8], "Eye_White": [Color("4b3a2c")]})
+	rig = Rig.new("deer", 0.5, {"Main": [Color("b9b3a8")], "Main_Light": [Color("d3cdc2")], "Main_Dark": [Color("8d877d")], "Hooves": [Color("2b2723")], "Eye_Lighter": [Color("1a110b")], "Eye_Black": [Color("0c0806"), 0.0, 0.8], "Eye_White": [Color("1a110b")]})
 	add_child(rig)
 	rig.model.scale.x *= 1.24     # жылқыдай кеуделі
 	for m in rig.mats:
@@ -33,14 +33,14 @@ func _init(game) -> void:
 	var mane := Kit.mat(Color("e9e4da"), 0.02, 0.0)
 	var mane2 := Kit.mat(Color("c3bcae"), 0.0, 0.0)
 	seed(12)
-	for b in [["Head", 4], ["Neck3", 6], ["Neck2", 7], ["Neck1", 6]]:
+	for b in [["Head", 5, 0.13, 0.0], ["Neck3", 9, 0.16, -0.05], ["Neck2", 11, 0.19, -0.08], ["Neck1", 11, 0.22, -0.12]]:
 		var h := rig.hold(b[0])
 		for i in b[1]:
 			for s in [-1, 1]:
 				var u: float = (i / float(b[1]) - 0.5) * 0.26
-				var l := randf_range(0.26, 0.42)
-				var n := Kit.pivot(h, Vector3(s * 0.02, 0.1 + u * 0.4, -0.08 - absf(u) * 0.2))
-				Kit.part(n, Kit.tube([Vector3.ZERO, Vector3(s * 0.08, -0.03, -0.05), Vector3(s * 0.13, -l * 0.55, -0.06), Vector3(s * 0.12, -l, -0.02)], 0.022, 0.003, 5), mane if (i + s) % 3 else mane2)
+				var l := randf_range(0.3, 0.5)
+				var n := Kit.pivot(h, Vector3(s * 0.015, b[2] + u * 0.5, b[3] - u * 0.9))
+				Kit.part(n, Kit.tube([Vector3.ZERO, Vector3(s * 0.09, 0.03, -0.03), Vector3(s * 0.17, -l * 0.5, -0.05), Vector3(s * 0.17, -l, -0.03)], 0.026, 0.004, 5), mane if (i + s) % 3 else mane2)
 				hair.append(n)
 	var rump := rig.hold("Tail1")
 	for i in 16:
