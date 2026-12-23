@@ -909,9 +909,11 @@ func do_shore() -> void:
 	g.ui.fade(0.0, 1.2)
 	g.tune("battle")
 	await g.wait(3.2)
+	q.guard = false
+	q.look = h             # Еренге айқайлайды
+	q.rotation.y = atan2(h.global_position.x - q.global_position.x, h.global_position.z - q.global_position.z)
 	g.mark("qyrau")
 	await g.say(Story1.T.shore)
-	q.guard = false
 	# Біреуі шынымен сол жақтан шүйіледі
 	var first: Vivern = viverns[0]
 	for v: Vivern in viverns:
@@ -937,6 +939,11 @@ func do_shore() -> void:
 	q.foe = null
 	g.tune("dawn")
 	await g.wait(1.6)
+	await _meet(q)
+	await _camp(w, q, p)
+
+func _meet(q: Qyrau) -> void:
+	var h: Hero = g.hero
 	g.control = false
 	g.cut = true
 	await g.ui.fade(1.0, 0.5)
@@ -978,7 +985,6 @@ func do_shore() -> void:
 	tw.tween_property(h, "rotation:y", h.rotation.y - 2.2, 1.3).set_trans(Tween.TRANS_SINE)
 	await g.wait(2.6)
 	await g.ui.fade(1.0, 1.0)
-	await _camp(w, q, p)
 
 func _camp(w: Coast, q: Qyrau, p: Pyraq) -> void:
 	var h: Hero = g.hero

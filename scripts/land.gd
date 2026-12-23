@@ -142,6 +142,14 @@ func clear_at(p: Vector3) -> bool:
 	var dz := ground(p.x, p.z + 0.5) - ground(p.x, p.z - 0.5)
 	return dx * dx + dz * dz < 1.3
 
+## Тас пен ағашты есепке алмағанда жүруге бола ма.
+func open_at(p: Vector3) -> bool:
+	if not inside(p) or (wet and ground(p.x, p.z) < water - 0.55):
+		return false
+	var dx := ground(p.x + 0.5, p.z) - ground(p.x - 0.5, p.z)
+	var dz := ground(p.x, p.z + 0.5) - ground(p.x, p.z - 0.5)
+	return dx * dx + dz * dz < 1.3
+
 func block(p: Vector3, r: float) -> void:
 	for ix in range(floori((p.x - r) / 6.0), floori((p.x + r) / 6.0) + 1):
 		for iz in range(floori((p.z - r) / 6.0), floori((p.z + r) / 6.0) + 1):

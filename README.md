@@ -43,6 +43,8 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 godot --headless --path . --fixed-fps 30 -- --bot=part1         # бот бірінші бөлікті таза өтеді
 godot --headless --path . --fixed-fps 30 -- --bot=loud          # қателесіп ойнайды: өлім мен қайта тұруды тексереді
 godot --headless --path . --fixed-fps 30 -- --bot=kill          # ескі тарау
+godot --headless --path . -s tests/walk.gd                       # ойыншы тұрып қалатын жер бар ма
+xvfb-run godot --path . --rendering-method gl_compatibility res://tests/input1.tscn -- --at=gorge   # нақты пернелер мен тышқан
 ```
 
 Бір көріністен бастау: `--from=home|den|hatch|gorge|pyraq|storm|shore`.

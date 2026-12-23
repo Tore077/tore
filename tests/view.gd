@@ -29,6 +29,15 @@ func _ready() -> void:
 	for v in views:
 		m.part.clear()
 		m.place(v[1])
+		if v.size() == 3:
+			# Дайын сахна: "аты|әлем|meet:120" (сахна мен оның кадр саны)
+			await _stage(v[2].get_slice(":", 0), int(v[2].get_slice(":", 1)))
+			RenderingServer.render_loop_enabled = true
+			for i in 2: await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, v[0]])
+			say(v[0])
+			RenderingServer.render_loop_enabled = false
+			continue
 		var p := v3(v[2])
 		var q := v3(v[3])
 		if v[1] == "den":
@@ -77,3 +86,20 @@ func _ready() -> void:
 		say(v[0])
 		RenderingServer.render_loop_enabled = false
 	get_tree().quit()
+
+func _stage(n: String, frames: int) -> void:
+	m.hero.show()
+	m.hero.set_process(true)
+	match n:
+		"meet", "camp":
+			var q = m.part.add(Qyrau.new(m), "Қырау", Coast.FIGHT)
+			var p = m.part.add(Pyraq.new(m), "Пырақ", Coast.LAND_AT)
+			if n == "meet": m.part._meet(q)
+			else: m.part._camp(m.world, q, p)
+		"mount":
+			m.put(m.hero, Jaylau.MEADOW + Vector3(3, 0, 6), Jaylau.MEADOW)
+			m.part.baby("shoulder")
+			m.part._mount(m.part.add(Pyraq.new(m), "Пырақ", Jaylau.MEADOW + Vector3(2, 0, 3.6), m.hero.global_position))
+		_: m.part.call("do_" + n)
+	for i in frames: await get_tree().process_frame
+	m.ui.veil.hide()

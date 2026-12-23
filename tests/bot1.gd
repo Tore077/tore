@@ -5,6 +5,8 @@ var pet := false
 var clumsy := false
 var part
 var was_hp := 0
+var anchor := Vector3.ZERO
+var pacing := 0.0
 
 func _init(game, k: String) -> void:
 	super(game, k)
@@ -116,6 +118,15 @@ func tick(dt: float) -> void:
 		return
 	g.yaw = atan2(-d.x, -d.z)
 	move = d.normalized()
+	# Бір жерде тапталып қалса, кездейсоқ бағытқа шығады
+	if g.hero.global_position.distance_to(anchor) > 2.5:
+		anchor = g.hero.global_position
+		pacing = 0.0
+	pacing += dt
+	if pacing > 5.0:
+		pacing = 0.0
+		dodge_t = 1.6
+		dodge_a = randf_range(1.5, 4.7)
 	if still > 0.3 and dodge_t <= 0:
 		dodge_t = randf_range(0.4, 1.2)
 		dodge_a = randf_range(0.7, 1.9) * (1 if randf() < 0.5 else -1)

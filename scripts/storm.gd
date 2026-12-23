@@ -10,6 +10,7 @@ var g
 var curve := Curve3D.new()
 var clouds: ShaderMaterial
 var gusts: ShaderMaterial
+var stream: ShaderMaterial
 var puffs: MultiMeshInstance3D
 var rain: CPUParticles3D
 var sea: MeshInstance3D
@@ -73,6 +74,7 @@ func _init(game) -> void:
 		var ahead := center(s + 6.0) - c
 		gs.append(Transform3D(Basis.looking_at(ahead.normalized()).rotated(ahead.normalized(), randf() * PI), c + Vector3(cos(a) * r, sin(a) * r, 0)))
 	_many(ribbon, gusts, gs)
+	_tunnel()
 	# Теңіз және батқан кемелер
 	var img := Image.create(1, 1, false, Image.FORMAT_RGF)
 	img.set_pixel(0, 0, Color(SEA - 40.0, 0, 0))
@@ -130,6 +132,36 @@ func _many(mesh: Mesh, m: Material, xs: Array) -> MultiMeshInstance3D:
 	n.custom_aabb = AABB(Vector3(-600, -300, -2900), Vector3(1200, 600, 3400))
 	add_child(n)
 	return n
+
+## Ағынның өзі: ойыншы соның ішінде ұшуы керек.
+func _tunnel() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var step := 7.0
+	var n := int((LENGTH - 30.0) / step)
+	var sides := 18
+	var rings := []
+	for i in n:
+		var s := 14.0 + i * step
+		var f := frame(s)
+		var c := center(s)
+		var fade := smoothstep(14.0, 70.0, s) * (1.0 - smoothstep(EYE.x - 60.0, EYE.x, s) * (1.0 - smoothstep(EYE.y, EYE.y + 60.0, s)))
+		var ring := []
+		for k in sides + 1:
+			var a := TAU * k / sides
+			ring.append([c + (f.basis.x * cos(a) + f.basis.y * sin(a)) * 4.7, Vector2(float(k) / sides, s), fade])
+		rings.append(ring)
+	for i in n - 1:
+		for k in sides:
+			for q in [rings[i][k], rings[i + 1][k], rings[i][k + 1], rings[i][k + 1], rings[i + 1][k], rings[i + 1][k + 1]]:
+				st.set_color(Color(1, 1, 1, q[2]))
+				st.set_uv(q[1])
+				st.add_vertex(q[0])
+	st.index()
+	stream = ShaderMaterial.new()
+	stream.shader = preload("res://shaders/stream.gdshader")
+	stream.set_shader_parameter("clouds", Land.pic("clouds.png"))
+	Kit.part(self, st.commit(), stream).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func quality(high: bool) -> void:
 	puffs.multimesh.visible_instance_count = -1 if high else int(puffs.multimesh.instance_count * 0.55)
@@ -215,6 +247,7 @@ func _process(dt: float) -> void:
 	rain.global_position = c + Vector3(0, 7, -9)
 	rain.emitting = calm < 0.3
 	gusts.set_shader_parameter("strong", 1.0 - calm)
+	stream.set_shader_parameter("strong", 1.0 - calm)
 	# Дауылдың ортасы: бұлт ашылып, күн түседі
 	var env: Environment = g.env
 	env.ambient_light_energy = lerpf(1.1, 1.3, calm)

@@ -144,7 +144,7 @@ func _woods() -> void:
 		var r := randf_range(26.0, 42.0)
 		var p := Vector3(LAKE.x + cos(a) * r * 1.35, 0, LAKE.z + sin(a) * r)
 		var h := shape(p.x, p.z)
-		if h > -0.5 and h < 0.7 and _trail(p.x, p.z) > 2.0:
+		if h > -0.5 and h < 0.7 and _trail(p.x, p.z) > 6.0:
 			var k := randf_range(0.12, 0.75)
 			rocks[i % 3].append(Transform3D(Basis.from_euler(Vector3(0, randf() * 6, 0)).scaled(Vector3(k * 1.3, k * 0.7, k)), Vector3(p.x, h, p.z)))
 			if k > 0.45:

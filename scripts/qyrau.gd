@@ -30,17 +30,29 @@ func _init(game) -> void:
 	Garb.collar(rig, fur)
 	coat = Garb.coat(rig, coat_m, Kit.mat(Color("7a6f62"), 0.0, 0.3), Kit.mat(Color("2b211a"), 0.0, 0.3), 0.82, 0.55)
 	# Шашы: төбесі, шекесі және тізеге дейінгі бұрым
-	var pale := Kit.mat(Color("a7bccb"), 0.02, 0.0)
-	var pale2 := Kit.mat(Color("8ea6b8"), 0.0, 0.0)
+	var pale := Kit.mat(Color("93acbe"), 0.0, 0.0)
+	var pale2 := Kit.mat(Color("7991a6"), 0.0, 0.0)
+	var pale3 := Kit.mat(Color("b3c8d6"), 0.0, 0.0)
+	var tones := [pale, pale2, pale, pale3, pale2]
 	var head := rig.hold("Head")
-	Kit.part(head, Kit.lump(0.128, 0.05, 3, 26), pale, Vector3(0, 0.125, -0.022), Vector3.ZERO, Vector3(1.0, 1.0, 1.06))
+	Kit.part(head, Kit.lump(0.122, 0.04, 3, 26), pale2, Vector3(0, 0.12, -0.026), Vector3.ZERO, Vector3(1.0, 0.98, 1.04))
 	seed(9)
-	for i in 26:
-		var a := lerpf(-2.5, 2.5, i / 25.0)
+	# Артқа қарай таралып, бұрымның түбіне жиналған талшықтар
+	for i in 34:
+		var a := lerpf(-2.75, 2.75, i / 33.0)
 		var out := Vector3(sin(a), 0, cos(a) * 0.95)
-		var front := absf(a) < 0.9
-		var l := randf_range(0.06, 0.1) if front else randf_range(0.17, 0.27)
-		Kit.part(head, Kit.tube([Vector3(sin(a) * 0.04, 0.245, cos(a) * 0.04 - 0.02), out * 0.118 + Vector3(0, 0.2, -0.015), out * (0.138 if front else 0.13) + Vector3(0, 0.2 - l * 0.6, -0.012), out * (0.133 if front else 0.115) + Vector3(sin(i * 3.0) * 0.01, 0.2 - l, -0.012)], 0.026, 0.004, 6), pale if i % 3 else pale2)
+		var knot := Vector3(sin(a) * 0.03, 0.045 + cos(a) * 0.01, -0.118)
+		var top := Vector3(sin(a) * 0.03, 0.247, cos(a) * 0.05 - 0.02)
+		var swell := randf_range(0.122, 0.134)
+		var mid := out * swell + Vector3(0, 0.17, -0.02)
+		var low := (out + Vector3(0, 0, -0.75)).normalized() * swell * 1.0 + Vector3(0, 0.10, -0.02)
+		Kit.part(head, Kit.tube([top, (top + mid) / 2.0 + out * 0.028 + Vector3(0, 0.016, 0), mid, low, knot], 0.017, 0.012, 6), tones[i % 5])
+	# Маңдайы мен шекесіндегі бос талдар
+	for i in 11:
+		var a := lerpf(-1.25, 1.25, i / 10.0)
+		var out := Vector3(sin(a), 0, cos(a) * 0.95)
+		var l := lerpf(0.055, 0.2, absf(a) / 1.25) * randf_range(0.85, 1.15)
+		Kit.part(head, Kit.tube([Vector3(sin(a) * 0.05, 0.24, cos(a) * 0.05 - 0.01), out * 0.126 + Vector3(0, 0.212, -0.01), out * 0.142 + Vector3(sin(a) * 0.008, 0.2 - l * 0.55, -0.008), out * 0.136 + Vector3(sin(i * 3.0) * 0.012, 0.2 - l, -0.006)], 0.015, 0.002, 6), tones[(i + 2) % 5])
 	var node: Node3D = Kit.pivot(head, Vector3(0, 0.05, -0.125))
 	for i in 11:
 		var r := lerpf(0.05, 0.026, i / 10.0)

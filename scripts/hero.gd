@@ -30,6 +30,7 @@ var egg: Node3D          # қойнындағы жұмыртқа
 var low := 0.0
 var touch = null         # қол тигізетін нүкте
 var touch_k := 0.0
+var stuck := 0.0         # жүргісі келіп, жүре алмай тұрған уақыт
 
 func _init(game) -> void:
 	g = game
@@ -96,9 +97,16 @@ func tick(dt: float, move: Vector3, run: bool, aiming: bool, look: Vector3) -> v
 		want = roll_dir * 9.5
 	vel = vel.lerp(want, 1.0 - exp(-13.0 * dt))
 	var step := vel * dt
+	var was := global_position
 	for part: Vector3 in [Vector3(step.x, 0, 0), Vector3(0, 0, step.z)]:
 		if g.world.clear_at(global_position + part) or not g.world.clear_at(global_position):
 			global_position += part
+		elif stuck > 1.0 and g.world is Land and g.world.open_at(global_position + part):
+			global_position += part * 0.6     # тастардың арасына қысылып қалса, сығылып шығады
+	if move.length() > 0.5 and Kit.flat(global_position - was).length() < 0.2 * dt:
+		stuck += dt
+	elif g.world.clear_at(global_position):
+		stuck = maxf(stuck - dt * 2.0, 0.0)
 	global_position.y = lerpf(global_position.y, g.world.height(global_position), 1.0 - exp(-18.0 * dt))
 	draw = minf(draw + dt / 0.65, 1.0) if aiming and rest <= 0 and roll <= 0 else 0.0
 	if roll > 0:
