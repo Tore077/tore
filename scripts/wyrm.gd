@@ -112,8 +112,8 @@ func _init(game) -> void:
 	seat = Kit.pivot(self)
 	seat.top_level = true
 	throat = Kit.lamp(skel, Color("ff8a3c"), 0.0, 16.0)
-	flame = _jet(Color(1.0, 0.80, 0.42, 0.95), Color(0.95, 0.16, 0.02), 230, 0.80, 29.0, 1.25, false, 2.6)
-	blaze = _jet(Color(1.0, 0.55, 0.16, 0.55), Color(0.7, 0.08, 0.01), 90, 0.60, 33.0, 0.8, true, 1.6)
+	flame = _jet(Color(1.0, 0.42, 0.07, 0.85), Color(0.75, 0.07, 0.01), 300, 0.80, 30.0, 1.7, false, 2.2)
+	blaze = _jet(Color(1.0, 0.62, 0.20, 0.55), Color(1.0, 0.25, 0.03), 130, 0.45, 34.0, 0.8, true, 1.6)
 	smoke = _jet(Color(0.13, 0.11, 0.10, 0.45), Color(0.1, 0.1, 0.1), 46, 1.7, 18.0, 2.2, false, 1.0)
 
 func _jet(c: Color, to: Color, n: int, life: float, speed: float, big: float, add: bool, hot: float) -> CPUParticles3D:
@@ -126,17 +126,22 @@ func _jet(c: Color, to: Color, n: int, life: float, speed: float, big: float, ad
 	if add:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	m.albedo_texture = Land.pic("puff.png")
 	m.albedo_color = Color(hot, hot, hot)
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
 	q.material = m
 	p.mesh = q
-	p.initial_velocity_min = speed * 0.8
+	p.initial_velocity_min = speed * 0.55
+	p.lifetime_randomness = 0.35
+	p.damping_min = speed * 0.25
+	p.damping_max = speed * 0.5
 	p.angle_min = -180
 	p.angle_max = 180
 	var cv := Curve.new()
-	cv.add_point(Vector2(0, 0.16))
+	cv.add_point(Vector2(0, 0.20))
+	cv.add_point(Vector2(0.4, 0.72))
 	cv.add_point(Vector2(1, 1.0))
 	p.scale_amount_curve = cv
 	p.scale_amount_min = 0.7
