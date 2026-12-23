@@ -20,7 +20,7 @@ void vertex() {
 void fragment() {
 	int k = int(cu.x + .5); vec2 q = (fr + vec2(UV.x, UV.y) * .984 + .008) / 8.; vec4 c = texture(far_map, vec3(q, float(k))); float n = k == 4 ? near * 2.6 : near; float h = hash12(FRAGCOORD.xy); if (dd < n && h > (dd - n + 16.) / 16.) discard; float f = far * (k == 4 ? 1.7 : 1.); if (h < (dd - f * .86) / (f * .14)) discard;
 	if (c.a < mix(.46, .30, smoothstep(300., 1500., dd))) discard; vec3 m = texture(far_nrm, vec3(q, float(k))).rgb * 2. - 1.; float ca = cos(yaw), sa = sin(yaw); m = normalize(vec3(m.x * ca + m.z * sa, m.y, -m.x * sa + m.z * ca) + vec3(0., .12, 0.));
-	vec3 a = leaf_tint(c.rgb, cu.z, rnd) * mix(.52, 1.04, clamp(m.y * .5 + .62, 0., 1.)); int t = int(cu.z + .5); if (t == 7) a = mix(a, vec3(.84, .88, .93), smoothstep(.1, .7, m.y + c.g * .5)); if (k == 5) a = c.rgb * (t == 8 ? .16 : .8);
+	vec3 a = leaf_tint(c.rgb, cu.z, rnd) * mix(.52, 1.04, clamp(m.y * .5 + .62, 0., 1.)); int t = int(cu.z + .5); if (t == 7) a = mix(a, vec3(.84, .88, .93), smoothstep(.05, .75, m.y + c.g * .5) * .86); if (k == 5) a = c.rgb * (t == 8 ? .16 : .8);
 	ALBEDO = a; NORMAL = normalize((VIEW_MATRIX * vec4(m, 0.)).xyz); ROUGHNESS = .85; SPECULAR = .1; vec4 lm = texture(light_map, kp.xy); AO = mix(.6, 1., clamp(m.y + .4, 0., 1.)); AO_LIGHT_AFFECT = .3; sh_ = sun_open(lm.rg) * cloud_shade((kp.xy - .5) * WORLD);
 }
 void light() { float nl = dot(NORMAL, LIGHT), s = LIGHT_IS_DIRECTIONAL ? sh_ : 1.; float back = pow(clamp(dot(-VIEW, LIGHT), 0., 1.), 5.); DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * s * (clamp(nl * .75 + .25, 0., 1.) + vec3(.65, .85, .25) * back * .3) / PI; }

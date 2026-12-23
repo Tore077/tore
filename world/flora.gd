@@ -77,6 +77,20 @@ func _mat(kind: String, layer: float, fade: Vector2) -> ShaderMaterial:
 		m.set_shader_parameter("bark_n", load("res://world/data/bark_n.webp"))
 	return m
 
+func range_set(r: float, m: float, c: float) -> void:
+	radius = r
+	mid = m
+	close = c
+	far_mat.set_shader_parameter("near", m)
+	far_mat.set_shader_parameter("far", r)
+	for n in near_sets:
+		var big := 2.6 if n.begins_with("giant") else 1.0
+		var f := Vector2(0.0, c * big) if n.ends_with("_0") else Vector2(c * big, m * big)
+		var me: Mesh = near_sets[n].multimesh.mesh
+		for i in me.get_surface_count():
+			(me.surface_get_material(i) as ShaderMaterial).set_shader_parameter("fade", f)
+	_at = Vector3(1e9, 0, 0)
+
 func _load(c: int) -> PackedFloat32Array:
 	if not data.has(c):
 		var o := head[c * 3]

@@ -7,6 +7,8 @@ static func info(pack: String) -> Dictionary:
 	if not _idx.has(pack):
 		_idx[pack] = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/%s.json" % pack))
 		_raw[pack] = FileAccess.get_file_as_bytes("res://world/data/%s.dat" % pack)
+		if _idx[pack].has("_z"):
+			_raw[pack] = _raw[pack].decompress(int(_idx[pack]["_z"]), FileAccess.COMPRESSION_DEFLATE)
 	return _idx[pack]
 
 ## Шикі байттарды бірден вектор тізіміне айналдырады (Godot-тың өз жазу пішімі арқылы, циклсыз)
@@ -32,11 +34,16 @@ static func make(pack: String, name: String, mats: Dictionary) -> ArrayMesh:
 		a[Mesh.ARRAY_TEX_UV] = _cast(TYPE_PACKED_VECTOR2_ARRAY, b.slice(int(s.u), int(s.u) + v * 8), v)
 		if s.has("c"):
 			a[Mesh.ARRAY_COLOR] = _cast(TYPE_PACKED_COLOR_ARRAY, b.slice(int(s.c), int(s.c) + v * 16), v)
-		if s.has("b"):
+		var fl := 0
+		if s.has("b"):                    # бастапқы (сүйек қозғалмағандағы) орны текстура үшін керек
+			a[Mesh.ARRAY_CUSTOM0] = b.slice(int(s.p), int(s.p) + v * 12).to_float32_array()
+			fl = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 			a[Mesh.ARRAY_BONES] = b.slice(int(s.b), int(s.b) + v * 16).to_int32_array()
 			a[Mesh.ARRAY_WEIGHTS] = b.slice(int(s.w), int(s.w) + v * 16).to_float32_array()
+		if s.has("e"):
+			a[Mesh.ARRAY_TEX_UV2] = _cast(TYPE_PACKED_VECTOR2_ARRAY, b.slice(int(s.e), int(s.e) + v * 8), v)
 		a[Mesh.ARRAY_INDEX] = b.slice(int(s.i), int(s.i) + int(s.ni) * 4).to_int32_array()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, fl)
 		if mats.has(s.m):
 			m.surface_set_material(m.get_surface_count() - 1, mats[s.m])
 	return m

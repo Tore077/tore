@@ -39,6 +39,24 @@ func place(x: float, z: float, up: float, yaw: float) -> void:
 	look = Vector2(yaw, -.08)
 	_cam = Vector3.ZERO
 
+## Жаяу бастау: Ерен осы жерде, айдаһар қасында тұр
+func walk_at(p: Vector3, yaw: float) -> void:
+	on = "foot"
+	eren.global_position = Vector3(p.x, g.height(p.x, p.z), p.z)
+	eren.vel = Vector3.ZERO
+	eren.yaw = yaw + PI
+	eren.grounded = true
+	var q := p + Vector3(cos(yaw), 0, -sin(yaw)) * 17.0 + Vector3(sin(yaw), 0, cos(yaw)) * 7.0
+	dragon.mode = WDragon.GROUND
+	dragon.global_position = Vector3(q.x, g.height(q.x, q.z) + 2.42, q.z)
+	dragon.yaw = yaw + 2.4
+	dragon.speed = 0.0
+	dragon.pitch = 0.0
+	dragon.bank = 0.0
+	look = Vector2(yaw, -.06)
+	_cam = Vector3.ZERO
+	_dist = 4.0
+
 func _unhandled_input(e: InputEvent) -> void:
 	if not free:
 		return
@@ -54,6 +72,23 @@ func key(c: Key) -> bool:
 func pad(a: JoyAxis) -> float:
 	var v := Input.get_joy_axis(0, a) if free else 0.0
 	return v if absf(v) > .16 else 0.0
+
+## Қай жерде жүргеніміз: жаяу болса Ерен, әйтпесе айдаһар
+func focus() -> Vector3:
+	return eren.global_position if on == "foot" else dragon.global_position
+
+func heading() -> float:
+	return eren.yaw if on == "foot" else dragon.yaw
+
+func prompt() -> String:
+	if on == "fly" and up_of(dragon.global_position) < 26.0 and g.height(dragon.global_position.x, dragon.global_position.z) > -1.0 and dragon.speed < 62.0:
+		return "E   қону"
+	if on == "ride":
+		return "Бос орын   ұшу          E   түсу" if dragon.speed < 3.0 else ""
+	if on == "foot":
+		var d := dragon.global_position.distance_to(eren.global_position)
+		return "E   айдаһарға міну" if d < 7.5 and dragon.mode == WDragon.GROUND else "Q   айдаһарды шақыру" if d > 60.0 and dragon.mode == WDragon.GROUND else ""
+	return ""
 
 func up_of(p: Vector3) -> float:
 	return p.y - maxf(g.height(p.x, p.z), 0.0)

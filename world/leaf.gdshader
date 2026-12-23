@@ -12,7 +12,7 @@ void vertex() {
 }
 void fragment() {
 	vec4 c = texture(leaves, vec3(UV, layer)); float h = hash12(FRAGCOORD.xy); if (dd > fade.y - 14. && h < (dd - fade.y + 14.) / 14.) discard; if (dd < fade.x && h > (dd - fade.x + 14.) / 14.) discard; if (c.a < .42) discard;
-	vec3 a = leaf_tint(c.rgb, cu.z, rnd) * mix(.45, 1.08, COLOR.b); vec3 n = NORMAL; if (int(cu.z + .5) == 7) { vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.)).xyz; a = mix(a, vec3(.86, .90, .95), smoothstep(.15, .55, wn.y + (c.g - .3) * .6)); }
+	vec3 a = leaf_tint(c.rgb, cu.z, rnd) * mix(.45, 1.08, COLOR.b); vec3 n = NORMAL; if (int(cu.z + .5) == 7) { vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.)).xyz; a = mix(a, vec3(.86, .90, .95), smoothstep(-.25, .35, wn.y + (c.g - .3) * .8) * .92); }
 	ALBEDO = a; NORMAL = n; ROUGHNESS = .72; SPECULAR = .22; AO = mix(.35, 1., COLOR.b); AO_LIGHT_AFFECT = .3; sh_ = sun_open(texture(light_map, kp.xy).rg) * cloud_shade((kp.xy - .5) * WORLD);
 }
 void light() {

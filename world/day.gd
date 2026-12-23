@@ -21,9 +21,10 @@ func setup() -> void:
 	sun.directional_shadow_split_2 = 0.18
 	sun.directional_shadow_split_3 = 0.45
 	sun.directional_shadow_blend_splits = true
+	sun.shadow_blur = 1.3
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.4
-	sun.light_angular_distance = 0.5
+	sun.light_angular_distance = 0.0
 	add_child(sun)
 	sky = ShaderMaterial.new()
 	sky.shader = preload("res://world/sky.gdshader")
@@ -94,7 +95,7 @@ func apply(dt: float) -> void:
 		sun.light_energy = 2.5 * air * (1.0 - gloom * 0.85)
 	else:
 		sun.light_color = Color(.55, .68, 1.0)
-		sun.light_energy = 0.12 * clampf(m.y * 4.0, 0.0, 1.0) * (1.0 - gloom * 0.7)
+		sun.light_energy = 0.30 * clampf(m.y * 4.0, 0.0, 1.0) * (1.0 - gloom * 0.7)
 	RenderingServer.global_shader_parameter_set("sun_dir", Vector4(s.x, s.y, s.z, fposmod(th, TAU) if up > 0.0 else -1.0))
 	RenderingServer.global_shader_parameter_set("wind", Vector4(.86, .5, storm, _t))
 	sky.set_shader_parameter("sun", s)
@@ -105,5 +106,5 @@ func apply(dt: float) -> void:
 	var fc := Color(.50, .62, .80).lerp(Color(.95, .60, .40), clampf(1.0 - absf(up) * 4.5, 0.0, 1.0) * .65).lerp(haze_col, gloom)
 	env.fog_light_color = fc.lerp(Color(.06, .09, .16), 1.0 - day)
 	env.fog_light_energy = lerpf(0.10, 0.85, day)
-	env.tonemap_exposure = lerpf(2.1, 1.0, day)
-	env.ambient_light_energy = lerpf(1.6, 1.0, day)
+	env.tonemap_exposure = lerpf(2.5, 1.0, day)
+	env.ambient_light_energy = lerpf(2.7, 1.0, day)

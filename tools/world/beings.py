@@ -15,7 +15,7 @@ class Rig:
         w = 1 / D ** pw; o = np.argsort(-w, 1)[:, :4]; q = np.take_along_axis(w, o, 1); q[q < q[:, :1] * .03] = 0; return o, q / q.sum(1, keepdims=True)
     def meta(s): return [dict(n=n, p=q[0], a=q[1].round(4).tolist(), b=q[2].round(4).tolist()) for n, q in s.b.items()]
 def lump(rig, mat, fn, lo, hi, st, n, soft={}, only=None, ban=None, col=None, scale=1.):
-    v, t = surf(fn, lo, hi, st); v, t = thin(v, t, n); nn = grad(fn, v, st * .4); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); t = np.where(((f * nn[t[:, 0]]).sum(1) > 0)[:, None], t, t[:, ::-1]); b, w = rig.w(v, soft, only=only, ban=ban); c = np.stack([v[:, 0] / 24 + .5, v[:, 1] / 24 + .5, v[:, 2] / 24 + .5, np.ones(len(v))], 1)
+    v, t = surf(fn, lo, hi, st); v, t = thin(v, t, n); nn = grad(fn, v, st * .4); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); t = np.where(((f * nn[t[:, 0]]).sum(1) > 0)[:, None], t, t[:, ::-1]); b, w = rig.w(v, soft, only=only, ban=ban); c = np.concatenate([nn * .5 + .5, np.ones((len(v), 1))], 1)
     if col is not None: c[:, 3] = col(v, nn)
     return (mat, v, nn, tube_uv(v), c, t[:, ::-1], b, w)
 def join(rig, mat, S):

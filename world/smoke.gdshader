@@ -1,0 +1,7 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, unshaded;
+#include "res://world/common.gdshaderinc"
+// Мұржаның түтіні: тік тұрған бір жолақ, желмен қисаяды.
+varying flat float sd; varying float dim; varying flat float sz;
+void vertex() { vec3 o = MODEL_MATRIX[3].xyz; sd = hash12(o.xz * .53); sz = INSTANCE_CUSTOM.x; float d = distance(CAMERA_POSITION_WORLD, o); dim = smoothstep(3800., 2600., d) * smoothstep(3., 14., d); vec3 to = CAMERA_POSITION_WORLD - o; vec3 r = normalize(vec3(to.z, 0., -to.x)); float y = VERTEX.y * .5 + .5; float H = sz * 15.; vec3 p = o + r * VERTEX.x * sz * mix(.6, 7.5, sqrt(y)) + vec3(0., y * H, 0.) + vec3(wind.x, 0., wind.y) * y * y * H * (.22 + wind.z * .6) + r * (sin(y * 5. - wind.w * .5 + sd * 30.) * y * 2.2 + sin(y * 11. - wind.w * .9 + sd * 70.) * y * .9) * sz; if (dim <= .001) p = vec3(0., -1e5, 0.); VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.)).xyz; }
+void fragment() { float y = clamp(1. - UV.y, 0., 1.), x = UV.x * 2. - 1.; float t = wind.w * .23 + sd * 20.; float n = vnoise(vec2(x * 1.6 + sd * 40., y * 5. - t * 5.)) * .55 + vnoise(vec2(x * 3.7, y * 11. - t * 8.) + 5.) * .3 + vnoise(vec2(x * 8., y * 23. - t * 13.)) * .15; float q = x + (n - .5) * 1.1 * sqrt(y); float a = exp(-q * q * 6.) * smoothstep(1., .7, abs(x)) * smoothstep(0., .06, y) * pow(1. - y, 2.1) * smoothstep(.30, .72, n + .06); float day = clamp(sun_dir.y * 4. + .3, .05, 1.); ALBEDO = mix(vec3(.36, .36, .38), vec3(.60, .62, .66), y) * day; ALPHA = clamp(a * .46 * dim, 0., 1.); }

@@ -1,51 +1,344 @@
 extends Node3D
-## Соңғы айдаһар: картадағы әлем.
+## Соңғы айдаһар: картадағы әлем. Осы файл бәрін жинап, іске қосады.
+#             тұман, сұрлық, түсі, жел, ауадағы (0 қар, 1 күл, 3 шаң, 5 тозаң), мөлшері
+const AIR := {tuman = [6.5, .50, Color(.60, .66, .64), .04, 5, .25], kuldi = [3.0, .34, Color(.42, .34, .30), .30, 1, .55], shol = [1.9, .08, Color(.86, .74, .56), .42, 3, .16], muztan = [1.7, .20, Color(.74, .80, .88), .42, 0, .50],
+	shamshyraq = [1.9, .22, Color(.58, .64, .70), .50, 5, 0.0], dala = [1.2, .03, Color(.80, .74, .62), .75, 3, .07], terentau = [1.2, .08, Color(.60, .66, .74), .28, 5, .05], sybyr = [1.5, .08, Color(.60, .70, .56), .10, 5, .28], ajdar = [1.5, .14, Color(.50, .52, .58), .34, 1, .06],
+	taj = [1.0, 0.0, Color(.62, .70, .80), .18, 5, .12], tylsym = [1.0, 0.0, Color(.62, .72, .80), .18, 5, .22], pyraq = [1.0, 0.0, Color(.70, .70, .80), .26, 5, .22], qus = [1.7, .05, Color(.62, .70, .62), .10, 5, .30], wyvern = [1.3, .04, Color(.80, .66, .54), .26, 3, .06]}
+const SEA_AIR := [1.1, .05, Color(.60, .68, .76), .45, 5, 0.0]
 var ground := WGround.new()
 var water := WWater.new()
 var day := WDay.new()
 var flora := WFlora.new()
 var cover := WCover.new()
+var places := WPlaces.new()
+var life := WLife.new()
+var storm := WStorm.new()
+var sound := WSound.new()
 var me := WPlayer.new()
+var ui: WUi
 var cam := Camera3D.new()
 var data: Dictionary
 var args := {}
+var places_list := []
+var land := ""
+var ready_ := false
+var fall: MultiMeshInstance3D
+var shots := false
+var _land_t := 0.0
+var _seen := {}
+var _met := {}
+var _t := 0.0
+var _slow := 0.0
+var _calm := 0.0
+var _air := [1.0, 0.0, Color(.62, .70, .80), .2]
+var _hide := false
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
-		var kv := a.trim_prefix("--").split("=")
+		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	data = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/world.json"))
-	add_child(ground)
-	ground.setup()
-	add_child(water)
-	water.setup(ground, data)
-	add_child(day)
-	day.setup()
-	add_child(flora)
-	flora.setup(ground)
-	add_child(cover)
-	cover.setup(ground)
+	shots = args.has("shots")
 	cam.near = 0.3
 	cam.far = 42000.0
 	cam.fov = 62.0
 	add_child(cam)
 	cam.make_current()
+	if not shots:
+		ui = WUi.new(self)
+		add_child(ui)
+		ui.show_state("load")
+	await _build()
+	ready_ = true
+	if shots:
+		_shots()
+		return
+	ui.play.connect(_play)
+	ui.go.connect(_go)
+	ui.changed.connect(_settings)
+	me.note.connect(ui.say)
+	_settings()
+	var c := ConfigFile.new()
+	if c.load("user://saqtau.cfg") == OK:
+		var p: Vector3 = c.get_value("a", "at", Vector3(9920, 200, -620))
+		me.place(p.x, p.z, 130.0, c.get_value("a", "yaw", .6))
+		day.hour = c.get_value("a", "hour", 9.0)
+		_seen = c.get_value("a", "seen", {})
+		(ui.menu.get_meta("first") as Button).text = "Жалғастыру"
+	else:
+		me.place(9400.0, -200.0, 150.0, -.7)
+	ui.show_state("menu")
+	if args.has("auto"):
+		add_child(load("res://tests/world_bot.gd").new())
+
+func _say(k: float, t: String) -> void:
+	if ui:
+		ui.progress(k, t)
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+func _build() -> void:
+	await _say(.03, "Карта ашылып жатыр")
+	data = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/world.json"))
+	for p in data.places:
+		if p.id == "argyold":
+			continue
+		p.mx = p.at[0]
+		p.my = p.at[1]
+		p.wx = p.at[0] * 10.0 - 16500.0
+		p.wz = p.at[1] * 10.0 - 8000.0
+		places_list.append(p)
+	places_list.sort_custom(func(a, b): return WUi.RANK[a.t] < WUi.RANK[b.t])
+	await _say(.10, "Таулар көтеріліп жатыр")
+	add_child(ground)
+	ground.setup()
+	await _say(.35, "Теңіз құйылып жатыр")
+	add_child(water)
+	water.setup(ground, data)
+	await _say(.42, "Аспан ашылып жатыр")
+	add_child(day)
+	day.setup()
+	add_child(storm)
+	storm.setup(data, day.sky.get_shader_parameter("shape_map"))
+	await _say(.52, "Орман өсіп жатыр")
+	add_child(flora)
+	flora.setup(ground)
+	add_child(cover)
+	cover.setup(ground)
+	await _say(.70, "Қалалар салынып жатыр")
+	add_child(places)
+	places.setup(ground)
+	await _say(.88, "Жаратылыстар оянып жатыр")
+	add_child(life)
+	life.setup(ground, data, flora)
+	_fall()
 	add_child(me)
 	me.setup(ground, cam)
+	me.lake = _lake
+	add_child(sound)
+	if not shots:
+		sound.setup()
 	me.place(10630.0, 700.0, 160.0, 0.6)
-	if args.has("shots"):
-		_shots()
+	await _say(1.0, "")
+
+func _fall() -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = q
+	mm.instance_count = 5000
+	for i in 5000:
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(randf(), randf(), randf()) * 46.0))
+	fall = MultiMeshInstance3D.new()
+	fall.multimesh = mm
+	fall.custom_aabb = AABB(Vector3(-20000, -200, -10000), Vector3(40000, 3000, 20000))
+	fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/fall.gdshader")
+	fall.material_override = m
+	add_child(fall)
+
+func _lake(p: Vector3) -> float:
+	for l in data.lakes:
+		if p.y < l.level + 3.0 and ground.height(p.x, p.z) < l.level and absf(p.x - (float(l.at[0]) * 10.0 - 16500.0) - 700.0) < 900.0 and absf(p.z - (float(l.at[1]) * 10.0 - 8000.0) - 700.0) < 900.0:
+			return l.level
+	return 0.0
+
+func _settings() -> void:
+	var s := ui.set_
+	WQuality.apply(self, s.q)
+	me.sens = s.sens
+	me.flip = s.flip
+	sound.master(s.vol)
+	day.speed = [0.0, 24.0 / 2400.0, 24.0 / 600.0][s.time]
+	if not args.has("windowed"):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if s.full else DisplayServer.WINDOW_MODE_WINDOWED)
+
+func _play() -> void:
+	ui.show_state("play")
+	ui.teach()
+
+func to_menu() -> void:
+	_save()
+	ui.show_state("menu")
+
+func _go(x: float, z: float, id: String) -> void:
+	if id == "home":                          # қойшы үйінің алдында жаяу
+		for p in places_list:
+			if p.id == "qoishy":
+				var a := deg_to_rad(float(p.dir))
+				var at := Vector3(p.wx + sin(a) * 15.0 + cos(a) * 2.0, 0, p.wz + cos(a) * 15.0 - sin(a) * 2.0)
+				me.walk_at(at, a)
+				day.hour = 8.2
+	else:
+		var a := 0.0
+		var d := 420.0
+		for p in places_list:
+			if p.id == id:
+				a = deg_to_rad(float(p.dir)) if p.dir else 0.0
+				d = maxf(float(p.get("r", 8)) * 10.0 * 2.0 + 130.0, 260.0)
+				_met.erase(id)
+		var at := Vector3(x + sin(a) * d, 0, z + cos(a) * d)
+		me.place(at.x, at.z, maxf(80.0, d * .30 + maxf(ground.height(x, z) - maxf(ground.height(at.x, at.z), 0.0), 0.0)), a)
+	land = "?"
+	_play()
+
+func _save() -> void:
+	var c := ConfigFile.new()
+	c.set_value("a", "at", me.focus())
+	c.set_value("a", "yaw", me.heading())
+	c.set_value("a", "hour", day.hour)
+	c.set_value("a", "seen", _seen)
+	c.save("user://saqtau.cfg")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and ready_ and not shots:
+		_save()
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not ready_ or shots or not e is InputEventKey and not e is InputEventJoypadButton or not e.is_pressed() or e.is_echo():
+		return
+	var k: int = e.physical_keycode if e is InputEventKey else 0
+	var b: int = e.button_index if e is InputEventJoypadButton else -1
+	if k == KEY_ESCAPE or b == JOY_BUTTON_START:
+		match ui.state:
+			"play": ui.open_opts("play")
+			"map": ui.close_map()
+			"opts": ui.close_opts()
+	elif k == KEY_M or k == KEY_TAB or b == JOY_BUTTON_BACK:
+		if ui.state == "play":
+			ui.open_map()
+		elif ui.state == "map":
+			ui.close_map()
+	elif k == KEY_F1:
+		_hide = not _hide
+		ui.visible = not _hide
+	elif k == KEY_H and ui.state == "play":
+		ui.teach()
+	elif k == KEY_F12:
+		var d := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+		var f := "%s/aidahar_%s.png" % [d if d else OS.get_user_data_dir(), Time.get_datetime_string_from_system().replace(":", "-")]
+		get_viewport().get_texture().get_image().save_png(f)
+		ui.say("Сурет сақталды: " + f)
 
 func _process(dt: float) -> void:
-	day.apply(dt)
-	if not args.has("shots"):
-		me.tick(dt)
+	if not ready_:
+		return
+	_t += dt
+	var playing := not shots and ui.state == "play"
+	if not shots:
+		me.free = playing
+		if playing:
+			if Input.is_physical_key_pressed(KEY_T):
+				day.hour = fposmod(day.hour + dt * 2.4, 24.0)
+			me.tick(dt)
+			ui.prompt.text = me.prompt()
+		else:
+			_drift(dt)
+		if ui.map.get_child_count() == 0 and _t > .2:
+			ui.build_map()
+		ui.tick(dt)
+	day.apply(dt if ready_ else 0.0)
+	var p := cam.global_position
+	_weather(p, 99.0 if shots else dt)
 	ground.draw(cam)
 	water.follow(cam)
-	var p := cam.global_position
+	flora.follow(p, 400 if shots else 5)
+	places.follow(me.focus() if playing else p, dt, day.night())
+	cover.follow(cam, land, 9.0 if shots else dt, day.night(), Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5))
+	if not shots:
+		life.follow(p, dt)
+		sound.tick(self, dt)
+		_where(dt)
+		_pace(dt)
+
+## Мәзір тұрғанда айдаһар өзі ұшып жүреді, камера оны баяу айналып өтеді
+func _drift(dt: float) -> void:
+	if me.on == "fly":
+		var d := me.dragon
+		var turn := sin(_t * .07) * .5 + .25
+		var hi := maxf(ground.height(d.global_position.x, d.global_position.z), 0.0)
+		d.fire = false
+		d.fly(minf(dt, .05), Vector2(d.yaw + turn * .35, clampf((hi + 130.0 - d.global_position.y) / 260.0, -.3, .35)), Vector3.ZERO, false)
+		me.eren.ride(minf(dt, .05), d)
+		var a := _t * .045 + 2.2
+		var c := d.global_position + Vector3(cos(a) * 27.0, 5.0 + sin(_t * .11) * 5.0, sin(a) * 27.0)
+		c.y = maxf(c.y, maxf(ground.height(c.x, c.z), 0.0) + 3.0)
+		cam.global_position = c
+		cam.look_at(d.global_position + Vector3(0, 1.5, 0))
+		cam.rotate_object_local(Vector3.UP, .30)
+		cam.fov = 55.0
+		me.look = Vector2(d.yaw, -.08)
+		me._cam = Vector3.ZERO
+
+func _weather(p: Vector3, dt: float) -> void:
 	var l := ground.land(p.x, p.z)
-	flora.follow(p, 400 if args.has("shots") else 5)
-	cover.follow(cam, data.rid[l - 1] if l else "", 9.0 if args.has("shots") else dt, day.night())
+	var id: String = data.rid[l - 1] if l else ""
+	var a: Array = AIR.get(id, SEA_AIR if l == 0 else AIR.taj)
+	var high := clampf((p.y - ground.height(p.x, p.z) - 250.0) / 700.0, 0, 1)
+	var s := storm.near(p)
+	var k := 1.0 - exp(-dt * .7)
+	_air[0] = lerpf(_air[0], lerpf(a[0], 1.0, high * .7), k)
+	_air[1] = lerpf(_air[1], a[1] * (1.0 - high * .6), k)
+	_air[2] = _air[2].lerp(a[2], k)
+	_air[3] = lerpf(_air[3], 0.0 if _quiet(p) else a[3], k)
+	day.haze = lerpf(_air[0], 26.0, s * s)
+	day.gloom = lerpf(_air[1], .97, s)
+	day.haze_col = _air[2].lerp(Color(.33, .37, .43), s)
+	day.storm = lerpf(_air[3], 1.6, s)
+	var m := fall.material_override as ShaderMaterial
+	var kind: int = 2 if s > .12 else a[4]
+	var amount: float = s if s > .12 else a[5] * (1.0 - high)
+	if s <= .12 and day.night() > .5 and id in ["tylsym", "sybyr", "pyraq", "qus"]:
+		kind = 4
+		amount = .16 * (1.0 - high)
+	fall.visible = amount > .01
+	m.set_shader_parameter("kind", float(kind))
+	m.set_shader_parameter("amount", amount)
+	m.set_shader_parameter("day", 1.0 - day.night())
+	if not shots and s > .3 and me.on == "fly":
+		me.shake = maxf(me.shake, s * .75)
+
+func _quiet(p: Vector3) -> bool:                # Желсіз ой: мұнда жел соқпайды
+	return Vector2(p.x - 2600.0, p.z - 250.0).length() < 190.0
+
+func _where(dt: float) -> void:
+	_land_t -= dt
+	if _land_t > 0.0:
+		return
+	_land_t = .4
+	var p := me.focus()
+	var l := ground.land(p.x, p.z)
+	var id: String = data.rid[l - 1] if l else ""
+	if id != land and (id != "" or ground.height(p.x, p.z) < -8.0):
+		if id != "" and ui.state == "play":
+			ui.region(data.regions[id].n, data.regions[id].trait)
+		land = id
+	if ui.state != "play":
+		return
+	for q in places_list:
+		var d := Vector2(q.wx - p.x, q.wz - p.z).length()
+		var r := maxf(float(q.get("r", 9)) * 10.0, 60.0) + 90.0
+		if d < r and me.up_of(p) < 330.0:
+			if not _met.has(q.id):
+				_met[q.id] = true
+				ui.card(q, true)
+				_seen[q.id] = true
+		elif d > r + 260.0:
+			_met.erase(q.id)
+
+## Кадр саны аз болса, графиканы бір саты түсіреді
+func _pace(dt: float) -> void:
+	if not ui.set_.auto or ui.state != "play" or _t < 6.0:
+		return
+	_calm = lerpf(_calm if _calm > 0.0 else dt, dt, .03)
+	_slow = _slow + dt if _calm > 1.0 / 34.0 else 0.0
+	if _slow > 5.0 and ui.set_.q > 0:
+		ui.set_.q -= 1
+		_slow = -6.0
+		_settings()
+		ui._save_set()
+		ui.say("Ойын баяулаған соң графика «%s» деңгейіне түсірілді" % WQuality.NAMES[ui.set_.q])
 
 ## Сынақ: --shots=аты:x,z,биіктік,бағыт,еңіс,сағат;... --out=қалта (x,z карта бірлігімен, биіктік жерден, м)
 func _shots() -> void:
@@ -60,9 +353,14 @@ func _shots() -> void:
 		cam.global_position = Vector3(x, maxf(ground.height(x, z), 0.0) + v[2], z)
 		cam.rotation_degrees = Vector3(v[4], -v[3], 0)
 		day.hour = v[5]
+		var l := ground.land(x, z)
+		land = data.rid[l - 1] if l else ""
 		me.visible = v.size() > 6
-		if v.size() > 6:                    # 7-сан: айдаһардың қалпы (1 ұшу, 2 жерде, 3 жаяу Ерен)
+		if v.size() > 6:                    # 7-сан: не көрсету керек (1 ұшу, 2 жерде, 3 жаяу Ерен, 4.. жаратылыстар)
 			_pose(int(v[6]), v[7] if v.size() > 7 else 0.0)
+		if args.has("life"):
+			for i in 40:
+				life.follow(cam.global_position, .25)
 		var t := Time.get_ticks_msec()
 		for i in int(args.get("frames", "6")):
 			await get_tree().process_frame
@@ -71,6 +369,7 @@ func _shots() -> void:
 		print("сурет ", nm, " жер бөлігі ", ground.drawn, " ", Time.get_ticks_msec() - t, " мс")
 	get_tree().quit()
 
+var _zoo: WBeast
 func _pose(kind: int, ph: float) -> void:
 	var f := -cam.global_basis.z
 	var p := cam.global_position + f * (19.0 if kind == 1 else 13.0 if kind == 2 else 4.2)
@@ -78,7 +377,30 @@ func _pose(kind: int, ph: float) -> void:
 	d.yaw = cam.rotation.y + (deg_to_rad(ph) if kind > 1 else 0.0)
 	d.phase = ph
 	me.eren.visible = true
-	if kind == 1:
+	d.visible = kind < 4
+	if kind > 3:
+		me.eren.visible = false
+		if _zoo:
+			_zoo.free()
+		_zoo = WBeast.new()
+		me.add_child(_zoo)
+		var q: Array = [["griffin", "", 1.6, 9], ["griffin", "", 1.6, 9], ["pyraq", "", 1.0, 6], ["pyraq", "", 1.0, 7], ["bird", "", 5.0, 26], ["wyrm", "ice", 1.2, 20], ["wyrm", "ulan", 2.1, 26]][kind - 4]
+		_zoo.setup(ground, q[0], q[1], q[2])
+		_zoo.ground = kind in [5, 6, 10]
+		_zoo.sleep = kind == 10
+		p = cam.global_position + f * q[3]
+		_zoo.home = Vector3(p.x, 0, p.z)
+		_zoo.position = Vector3(p.x, ground.height(p.x, p.z), p.z) if _zoo.ground else p
+		_zoo.rotation.y = d.yaw
+		_zoo.t = 2.0
+		if _zoo.ground:
+			_zoo.position.y += 2.42 * _zoo.size if _zoo.wyrm else 0.0
+			_zoo._pose_ground()
+		else:
+			_zoo.ph = 1.2
+			_zoo._pose_air()
+		_zoo.rig.flush(1.0)
+	elif kind == 1:
 		d.global_position = p - Vector3(0, 3.5, 0)
 		d.speed = 45.0
 		d.flap = 1.0
@@ -99,6 +421,7 @@ func _pose(kind: int, ph: float) -> void:
 		me.eren.ride(1.0, d)
 		me.eren.rig.flush(1.0)
 	else:
+		d.global_position = Vector3(p.x + 300, 500, p.z)
 		me.eren.global_position = Vector3(p.x, ground.height(p.x, p.z), p.z)
 		me.eren.yaw = d.yaw
 		me.eren.vel = Vector3(-sin(d.yaw), 0, -cos(d.yaw)) * 5.8

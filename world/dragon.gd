@@ -24,13 +24,30 @@ var flames: GPUParticles3D
 var lamp: OmniLight3D
 var hot := 0.0
 var limit := 1500.0
+var shut := {}                       # жиналған қанаттың қалпы
 
 func setup(ground: WGround, kind := "hero") -> void:
 	g = ground
 	add_child(body)
 	body.add_child(rig)
 	rig.build("wyrm", "wyrm_0", WLook.wyrm(kind), "wyrm_1")
+	shut = folded(rig)
 	_flames()
+
+## Қанатты жинау: иық артқа, білек алға, саусақтар дене бойымен артқа қарайды
+static func folded(r: WRig) -> Dictionary:
+	var w := {}
+	for k in ["L", "R"]:
+		var e := 1.0 if k == "L" else -1.0
+		var out := Vector3(e, .25, 0)
+		w["arm" + k] = [Vector3(e * .42, .50, .76), out]
+		w["fore" + k] = [Vector3(e * .10, .26, -.96), out]
+		w["thumb" + k] = [Vector3(e * .2, -.5, -.8), out]
+		for i in 4:
+			var n: String = ["fa", "fb", "fc", "fd"][i]
+			w[n + k] = [Vector3(e * (.10 - i * .03), -.20 - i * .10, .97 - i * .03), out]
+			w[n + "2" + k] = [Vector3(e * (.02 - i * .04), -.26 - i * .13, .96 - i * .06), out]
+	return r.aim(w)
 
 func _flames() -> void:
 	flames = GPUParticles3D.new()
@@ -95,6 +112,7 @@ func fly(dt: float, want: Vector2, inp: Vector3, boost: bool) -> void:
 	lo = maxf(lo, maxf(g.height(ahead.x, ahead.z), 0.0) - 6.0)
 	if p.y < lo + 4.2:                          # жерге соғылмай, сырғып өтеді
 		p.y = lerpf(p.y, lo + 4.2, 1.0 - exp(-dt * 9.0))
+		p.y = maxf(p.y, maxf(g.height(p.x, p.z), 0.0) + 2.7)
 		pitch = lerpf(pitch, maxf(pitch, 0.12), 1.0 - exp(-dt * 4.0))
 	if p.y > limit:
 		p.y = lerpf(p.y, limit, 1.0 - exp(-dt * 2.0))
@@ -194,16 +212,12 @@ func _pose_ground(dt: float) -> void:
 	for k in ["L", "R"]:
 		var e := 1.0 if k == "L" else -1.0
 		var st := step + (0.0 if k == "L" else PI)
-		rig.turn("arm" + k, .25, e * -1.18, e * (.55 + br * .02))
-		rig.turn("fore" + k, 0, e * 2.28, e * -.62)
-		for i in 4:
-			var n: String = ["fa", "fb", "fc", "fd"][i]
-			rig.turn(n + k, 0, e * (-1.62 + i * .42), e * .05)
-			rig.turn(n + "2" + k, 0, e * -.25, 0)
 		rig.turn("thigh" + k, sin(st) * .42 * walk, 0, 0)
 		rig.turn("shin" + k, (-.10 - maxf(0.0, cos(st)) * .75) * walk, 0, 0)
 		rig.turn("foot" + k, (sin(st + .6) * -.25 + maxf(0.0, cos(st)) * .6) * walk, 0, 0)
 		rig.turn("toe" + k, maxf(0.0, -sin(st)) * .4 * walk, 0, 0)
+	for b in shut:
+		rig.pose[b] = shut[b] * Quaternion(Vector3.BACK, br * .012 * (1.0 if b.ends_with("L") else -1.0)) if b.begins_with("arm") else shut[b]
 	rig.turn("spine", .02 * br, sin(step) * .05 * walk, 0)
 	rig.turn("chest", -.03 * br, 0, 0)
 	for i in 5:

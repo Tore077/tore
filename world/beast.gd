@@ -1,0 +1,186 @@
+class_name WBeast extends Node3D
+## Бір жаратылыс: грифон, пырақ, алып құс, виверн не жабайы айдаһар. Өз аумағында айналып ұшады не жерде жайылады.
+var g: WGround
+var rig := WRig.new()
+var kind := "griffin"
+var home := Vector3.ZERO
+var rad := 160.0
+var up := 90.0
+var v := 24.0
+var t := 0.0
+var ph := 0.0
+var flap := 1.0
+var ground := false
+var size := 1.0
+var bank := 0.0
+var fold := {}
+var last := Vector3.ZERO
+var wyrm := false
+var step := 0.0
+var goal := Vector3.ZERO
+var pause := 0.0
+var sleep := false
+
+func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
+	g = ground_
+	kind = k
+	size = s
+	add_child(rig)
+	wyrm = k == "wyrm"
+	if wyrm:
+		rig.build("wyrm", "wyrm_0", WLook.wyrm(look), "wyrm_1")
+		fold = WDragon.folded(rig)
+	else:
+		rig.build("beings", k, WLook.beast(k))
+		var w := {}
+		for q in ["L", "R"]:
+			var e := 1.0 if q == "L" else -1.0
+			w["arm" + q] = [Vector3(e * .40, -.05, .90), Vector3(e, .25, 0)]
+			w["fore" + q] = [Vector3(e * .02, .16, -1), Vector3(e, .2, 0)]
+			w["hand" + q] = [Vector3(e * -.02, -.14, 1), Vector3(-e, 0, 0)]
+		fold = rig.aim(w)
+	rig.scale = Vector3.ONE * s
+	t = randf() * 60.0
+
+func tick(dt: float, detail: bool) -> void:
+	t += dt
+	if ground:
+		_walk(dt)
+	else:
+		_soar(dt)
+	if detail:
+		if ground:
+			_pose_ground()
+		else:
+			_pose_air()
+		rig.flush(1.0 - exp(-dt * 10.0))
+
+func _soar(dt: float) -> void:
+	var a := t * v / rad
+	var r := rad * (1.0 + .28 * sin(a * .5 + 1.0) + .12 * sin(a * 1.7))
+	var p := home + Vector3(cos(a) * r, 0, sin(a) * r)
+	var low := maxf(g.height(p.x, p.z), 0.0)
+	var y := maxf(home.y + up + sin(a * .8) * up * .3, low + 22.0 * size)
+	p.y = lerpf(position.y, y, 1.0 - exp(-dt * .8)) if last != Vector3.ZERO else y
+	var d := p - (last if last != Vector3.ZERO else p - Vector3(-sin(a), 0, cos(a)))
+	last = p
+	position = p
+	if d.length() > .001:
+		var yw := atan2(-d.x, -d.z)
+		bank = lerpf(bank, clampf(wrapf(yw - rotation.y, -PI, PI) / maxf(dt, .001) * 1.6, -.7, .7), 1.0 - exp(-dt * 2.0))
+		rotation = Vector3(clampf(asin(clampf(d.normalized().y, -1, 1)), -.5, .5), yw, bank)
+	flap = lerpf(flap, smoothstep(.1, .5, sin(t * .43 + home.x)), 1.0 - exp(-dt * 1.5))
+	ph += dt * TAU * (1.35 if not wyrm else .62) / sqrt(size) * lerpf(.6, 1.0, flap)
+
+func _pose_air() -> void:
+	var a := maxf(flap, .06)
+	var s := sin(ph)
+	var c := cos(ph)
+	rig.position.y = -a * .12 * sin(ph - .3) * (4.0 if wyrm else 1.0)
+	for k in ["L", "R"]:
+		var e := 1.0 if k == "L" else -1.0
+		rig.turn("arm" + k, a * .16 * c, e * a * .14 * c, e * (a * .58 * s + .10))
+		rig.turn("fore" + k, 0, e * -a * .22 * maxf(0.0, c), e * (a * .40 * sin(ph - .7) - .04))
+		if wyrm:
+			for i in 4:
+				var n: String = ["fa", "fb", "fc", "fd"][i]
+				rig.turn(n + k, 0, e * a * .10 * c * i, e * a * .28 * sin(ph - 1.2 - i * .1))
+				rig.turn(n + "2" + k, 0, 0, e * a * .24 * sin(ph - 1.7 - i * .1))
+			rig.turn("thumb" + k)
+			rig.turn("thigh" + k, .95)
+			rig.turn("shin" + k, -.30)
+			rig.turn("foot" + k, 1.05)
+			rig.turn("toe" + k, .75)
+		else:
+			rig.turn("hand" + k, 0, 0, e * a * .36 * sin(ph - 1.35))
+			if kind == "bird":
+				rig.turn("thigh" + k, -.9)
+				rig.turn("shin" + k, -.7)
+			elif kind == "griffin":
+				rig.turn("thigh" + k, -.75)
+				rig.turn("shin" + k, -.45)
+				rig.turn("paw" + k, -.5)
+				rig.turn("fleg" + k, 1.05)
+				rig.turn("claw" + k, -1.5)
+			else:
+				var q := t * 5.0 + (0.0 if k == "L" else 1.1)
+				rig.turn("thigh" + k, -.35 + sin(q) * .45)
+				rig.turn("shin" + k, -.35 - maxf(0.0, cos(q)) * .5)
+				rig.turn("paw" + k, -.2)
+				rig.turn("fleg" + k, .45 + sin(q + 2.4) * .5)
+				rig.turn("claw" + k, -.8 - maxf(0.0, cos(q + 2.4)) * .7)
+	if wyrm:
+		for i in 5:
+			rig.turn("neck%d" % i, (.08 if i < 2 else -.06) - a * .02 * sin(ph - i * .3), -bank * .10 + sin(t * .37 + i * .3) * .03)
+		for i in 7:
+			rig.turn("tail%d" % i, .02 + a * .03 * sin(ph - i * .5), bank * .06 + sin(t * .9 - i * .5) * .05)
+		rig.turn("jaw", maxf(0.0, sin(t * .37) - .9) * 5.0)
+	else:
+		rig.turn("neck", -.25 + a * .05 * s, sin(t * .3) * .10)
+		rig.turn("head", .12, sin(t * .43) * .16)
+		rig.turn("tail0", -.05 + .08 * sin(t * 1.3), sin(t * .8) * .10)
+		if rig.id.has("tail1"):
+			rig.turn("tail1", .15 * sin(t * 1.3 - .6), sin(t * .8 - .6) * .20)
+
+func _walk(dt: float) -> void:
+	pause -= dt
+	var d := goal - position
+	d.y = 0
+	var sp := 0.0
+	if not sleep:
+		if goal == Vector3.ZERO or d.length() < 3.0:
+			if pause < -0.5:
+				pause = randf_range(5.0, 16.0)
+			elif pause < 0.0:
+				for i in 6:
+					var a := randf() * TAU
+					var q := home + Vector3(cos(a), 0, sin(a)) * rad * sqrt(randf())
+					if g.height(q.x, q.z) > 1.5 and g.normal(q.x, q.z, 6.0).y > .86:
+						goal = Vector3(q.x, 0, q.z)
+						break
+				pause = 999.0
+		elif pause > 100.0 or pause < 0.0:
+			sp = 1.6 * sqrt(size)
+			rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-dt * 1.6))
+	var f := Vector3(-sin(rotation.y), 0, -cos(rotation.y))
+	position += f * sp * dt
+	step += sp * dt * 2.1 / size
+	bank = lerpf(bank, sp, 1.0 - exp(-dt * 4.0))
+	position.y = g.height(position.x, position.z) + (2.42 * size if wyrm else 0.0)
+	var n := g.normal(position.x, position.z, 3.0)
+	rotation.x = lerpf(rotation.x, asin(clampf(-n.dot(f), -1, 1)) * .7, 1.0 - exp(-dt * 3.0))
+
+func _pose_ground() -> void:
+	var m := clampf(bank / 1.4, 0, 1)
+	var br := sin(t * 1.2 + home.x)
+	for b in fold:
+		rig.pose[b] = fold[b]
+	rig.position.y = br * .012 * size - (1.55 * size if sleep else 0.0)
+	for k in ["L", "R"]:
+		var q := step + (0.0 if k == "L" else PI)
+		if wyrm:
+			rig.turn("thigh" + k, sin(q) * .4 * m + (1.05 if sleep else 0.0))
+			rig.turn("shin" + k, -maxf(0.0, cos(q)) * .7 * m - (.55 if sleep else 0.0))
+			rig.turn("foot" + k, maxf(0.0, cos(q)) * .5 * m + (.5 if sleep else 0.0))
+			rig.turn("toe" + k, .6 if sleep else 0.0)
+		elif rig.id.has("fleg" + k):
+			rig.turn("thigh" + k, sin(q) * .42 * m)
+			rig.turn("shin" + k, -maxf(0.0, cos(q)) * .55 * m)
+			rig.turn("paw" + k, maxf(0.0, cos(q)) * .4 * m)
+			rig.turn("fleg" + k, sin(q + PI * .5) * .42 * m)
+			rig.turn("claw" + k, -maxf(0.0, cos(q + PI * .5)) * .7 * m)
+	if wyrm:
+		var low := 1.0 if sleep else 0.0
+		for i in 5:
+			rig.turn("neck%d" % i, lerpf(.10 - i * .05 + br * .012, [-.55, -.30, -.12, .05, .10][i] + br * .02, low), lerpf(sin(t * .21 + i * .2) * .09, .26, low))
+		rig.turn("head", lerpf(-.15, .32, low), lerpf(sin(t * .23) * .2, .1, low))
+		for i in 7:
+			rig.turn("tail%d" % i, -.03, lerpf(sin(t * .5 - i * .45) * .09, .30, low))
+		rig.turn("jaw", 0)
+	else:
+		var eat := smoothstep(.0, .4, sin(t * .21 + home.z)) * (1.0 - m)
+		rig.turn("neck", lerpf(.02, -1.25, eat) + m * sin(step * 2.0) * .05, sin(t * .31) * .18 * (1.0 - eat))
+		rig.turn("head", lerpf(-.05, -.35 + sin(t * 3.1) * .05, eat), sin(t * .43) * .2 * (1.0 - eat))
+		rig.turn("tail0", .02 + br * .05, sin(t * 1.1) * .22)
+		if rig.id.has("tail1"):
+			rig.turn("tail1", .05, sin(t * 1.1 - .8) * .3)

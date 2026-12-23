@@ -37,7 +37,7 @@ static func wyrm(k: String) -> Dictionary:
 	eye.emission_energy_multiplier = 0.7
 	eye.roughness = 0.1
 	return {skin = skin({tone = c[0], under = c[1], accent = c[2], layer = 3.0, size_a = 1.5, size_b = .42, bump = 1.1, rough = .50}),
-		horn = skin({tone = Color(.05, .045, .04), under = Color(.30, .26, .20), accent = Color(.12, .10, .08), layer = 1.0, size_a = 1.0, size_b = .3, rough = .42, belly_uv = 1.0}),
+		horn = skin({tone = Color(.05, .045, .04), under = Color(.30, .26, .20), accent = Color(.12, .10, .08), layer = 1.0, size_a = 1.0, size_b = .3, rough = .42, horn = 1.0}),
 		web = other("web", {tone = c[3], thru = c[4]}), eye = eye}
 
 static func eren() -> Dictionary:
@@ -46,3 +46,13 @@ static func eren() -> Dictionary:
 		face = skin({tone = Color(.50, .33, .24), under = Color(.50, .33, .24), accent = Color(.42, .24, .17), layer = 3.0, size_a = .10, size_b = .04, bump = .25, rough = .55, eye = Vector3(.031, 1.692, -.088), eye_r = .0115}),
 		hair = skin({tone = Color(.33, .32, .31), under = Color(.33, .32, .31), accent = Color(.18, .17, .17), layer = 1.0, size_a = .12, size_b = .05, rough = .8}),
 		cape = other("cape")}
+
+static func beast(k: String) -> Dictionary:
+	if k == "pyraq":
+		return {coat = skin({tone = Color(.56, .53, .50), under = Color(.64, .62, .60), accent = Color(.42, .39, .37), layer = 1.0, size_a = .55, size_b = .22, bump = .35, rough = .68, eye = Vector3(.088, 2.085, -1.30), eye_r = .030}),
+			feather = other("feather", {tone = Color(.60, .58, .56), tip = Color(.30, .29, .31), bar = Color(.76, .74, .72)}), mane = other("feather", {tone = Color(.30, .27, .26), bar = Color(.44, .40, .38), hair = 1.0})}
+	if k == "bird":
+		return {hide = skin({tone = Color(.17, .13, .10), under = Color(.17, .13, .10), accent = Color(.28, .20, .13), layer = 1.0, size_a = .5, size_b = .2, rough = .8, eye = Vector3(.088, .195, -.97), eye_r = .024}), beak = skin({tone = Color(.62, .46, .16), under = Color(.62, .46, .16), accent = Color(.22, .17, .12), layer = 3.0, size_a = .5, bump = .2, rough = .4}),
+			feather = other("feather", {tone = Color(.19, .14, .10), tip = Color(.06, .05, .045), bar = Color(.34, .25, .16)})}
+	return {hide = skin({tone = Color(.23, .17, .11), under = Color(.46, .32, .18), accent = Color(.16, .12, .08), layer = 1.0, size_a = .6, size_b = .22, bump = .7, rough = .85, eye = Vector3(.135, 2.155, -1.30), eye_r = .034}), beak = skin({tone = Color(.60, .45, .18), under = Color(.60, .45, .18), accent = Color(.2, .16, .12), layer = 3.0, size_a = .5, bump = .2, rough = .4}),
+		feather = other("feather", {tone = Color(.27, .20, .13), tip = Color(.08, .065, .055), bar = Color(.44, .33, .21)}), horn = skin({tone = Color(.05, .045, .04), under = Color(.22, .19, .15), accent = Color(.1, .09, .08), layer = 1.0, rough = .5, horn = 1.0})}

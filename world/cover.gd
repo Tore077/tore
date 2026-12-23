@@ -29,8 +29,9 @@ func _multi(mesh: Mesh, n: int, tile: float, mat: Material, seed_: int) -> void:
 		b[i * 12] = 1.0
 		b[i * 12 + 5] = 1.0
 		b[i * 12 + 10] = 1.0
-		b[i * 12 + 3] = (i % k + r.randf()) / k * tile
-		b[i * 12 + 11] = (i / k + r.randf()) / k * tile
+		var o := i * 7919 % n                # ретін араластырамыз: бір бөлігін өшірсе де біркелкі қалады
+		b[i * 12 + 3] = (o % k + r.randf()) / k * tile
+		b[i * 12 + 11] = (o / k + r.randf()) / k * tile
 	mm.buffer = b
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
@@ -149,6 +150,12 @@ func _rock(seed_: int) -> ArrayMesh:
 	st.create_from(m, 0)
 	st.generate_normals()
 	return st.commit()
+
+## Шөптің қанша бөлігі салынады (графика сапасына қарай)
+func share(k: float) -> void:
+	for c in get_children():
+		var mm: MultiMesh = c.multimesh
+		mm.visible_instance_count = int(mm.instance_count * k)
 
 func follow(cam: Camera3D, land: String, dt: float, night: float, press := Vector4(0, -999, 0, 1)) -> void:
 	var p := cam.global_position

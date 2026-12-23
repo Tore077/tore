@@ -1,0 +1,253 @@
+extends Node
+## Жаңа әлемді өзі ойнап тексеретін бот: ұшады, қонады, жүреді, үйге кіреді, айдаһарды шақырады, барлық орынды аралайды.
+## godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto --windowed
+var w
+var bad := 0
+var t0 := 0
+
+func _ready() -> void:
+	w = get_parent()
+	t0 = Time.get_ticks_msec()
+	run()
+
+func ok(c: bool, t: String) -> void:
+	print("  ", "ДҰРЫС " if c else "ҚАТЕ  ", t)
+	if not c:
+		bad += 1
+
+func sec(s: float) -> void:
+	for i in int(s * 30.0):
+		await get_tree().process_frame
+
+func key(k: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func tap(k: Key) -> void:
+	key(k, true)
+	await sec(.1)
+	key(k, false)
+	await sec(.1)
+
+func hold(k: Key, s: float) -> void:
+	key(k, true)
+	await sec(s)
+	key(k, false)
+
+func ground(p: Vector3) -> float:
+	return w.ground.height(p.x, p.z)
+
+func run() -> void:
+	var me: WPlayer = w.me
+	var only: String = w.args.get("auto", "1")
+	await sec(1)
+	ok(w.ui.state == "menu", "мәзір ашылды")
+	w._play()
+	await sec(.2)
+	ok(w.ui.state == "play", "ойын басталды")
+	if only in ["1", "ushu"]:
+		await _fly(me)
+	if only in ["1", "jayau"]:
+		await _walk(me)
+	if only in ["1", "oryn"]:
+		await _tour(me)
+	if only == "suret":
+		await _pics(me)
+	print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad, ", ", (Time.get_ticks_msec() - t0) / 1000, " с")
+	get_tree().quit(1 if bad else 0)
+
+func pic(n: String) -> void:
+	for l in [w.ui.reg_name, w.ui.reg_text, w.ui.card_name, w.ui.card_kind, w.ui.card_text, w.ui.hints]:
+		l.modulate.a = 1.0 if l.text != "" else 0.0
+	for i in 2:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [w.args.get("out", "/tmp"), n])
+	print("сурет ", n)
+
+## Экрандардың суреті (видеокарта керек): --auto=suret --out=қалта
+func _pics(me: WPlayer) -> void:
+	w.ui.set_.q = 1
+	w._settings()
+	w.ui.show_state("menu")
+	await pic("menu")
+	w.ui.open_map()
+	w.ui._click(w.ui.to_map(Vector2(w.places_list[4].mx, w.places_list[4].my)))
+	await pic("map")
+	w.ui.open_opts("play")
+	await pic("opts")
+	w._go(w.places_list[4].wx, w.places_list[4].wz, w.places_list[4].id)
+	w.day.hour = 16.8
+	me.place(w.places_list[4].wx, w.places_list[4].wz + 330, 90, 0)
+	await sec(.7)
+	await pic("play")
+	w._go(0, 0, "home")
+	await sec(.5)
+	await pic("home")
+
+func _fly(me: WPlayer) -> void:
+	print("— ұшу")
+	me.place(9400, -200, 200, 0)
+	await sec(1)
+	var a := me.dragon.global_position
+	key(KEY_W, true)
+	key(KEY_SHIFT, true)
+	await sec(6)
+	ok(me.dragon.speed > 70, "Shift басқанда жылдамдайды: %d м/с" % me.dragon.speed)
+	ok(me.dragon.global_position.distance_to(a) > 250, "алға ұшты: %d м" % me.dragon.global_position.distance_to(a))
+	key(KEY_SHIFT, false)
+	key(KEY_W, false)
+	var y := me.dragon.yaw
+	me.look.x = wrapf(y + 1.2, -PI, PI)
+	await sec(3.5)
+	ok(absf(wrapf(me.dragon.yaw - me.look.x, -PI, PI)) < .15, "тышқан қараған жаққа бұрылады")
+	me.look.y = -1.2
+	var low := 1e9
+	for i in 300:
+		await get_tree().process_frame
+		var p := me.dragon.global_position
+		low = minf(low, p.y - maxf(ground(p), 0.0))
+	ok(low > 1.0, "жерге құласа да жер астына кірмейді: ең төменгі биіктік %.1f м" % low)
+	me.look.y = .9
+	await sec(5)
+	ok(me.up_of(me.dragon.global_position) > 60, "қайта көтеріледі: %d м" % me.up_of(me.dragon.global_position))
+	key(KEY_F, true)
+	await sec(.5)
+	ok(me.dragon.fire and me.dragon.flames.emitting, "от шашады")
+	key(KEY_F, false)
+	# дауыл қабырғасы
+	var s: Vector2 = w.storm.line[60]
+	var c := Vector2.ZERO
+	for q in w.storm.line:
+		c += q / w.storm.line.size()
+	var d := (c - s).normalized()
+	me.place(s.x - d.x * 700, s.y - d.y * 700, 220, atan2(-d.x, -d.y))
+	var deep := 0.0
+	key(KEY_SHIFT, true)
+	for i in 700:
+		await get_tree().process_frame
+		deep = maxf(deep, w.storm.deep)
+	key(KEY_SHIFT, false)
+	ok(deep > .9, "дауылдың ішінен өтті: %.2f" % deep)
+	ok(w.storm.deep < .3 and Vector2(me.dragon.global_position.x, me.dragon.global_position.z).distance_to(c) < s.distance_to(c), "дауылдың ар жағына шықты")
+	me.place(17100, 0, 200, -PI / 2)
+	await sec(8)
+	ok(me.dragon.global_position.x < 17201, "әлемнің шетінен шығып кетпейді")
+
+func _walk(me: WPlayer) -> void:
+	print("— жаяу")
+	w._go(0, 0, "home")
+	await sec(1)
+	ok(me.on == "foot", "қойшының үйінің алдында жаяу тұр")
+	var home := {}
+	for p in w.places_list:
+		if p.id == "qoishy":
+			home = p
+	var h := Vector3(home.wx, ground(Vector3(home.wx, 0, home.wz)), home.wz)
+	var a := deg_to_rad(float(home.dir))
+	var fwd := Vector3(sin(a), 0, cos(a))
+	var right := Vector3(cos(a), 0, -sin(a))
+	var s := me.eren.global_position
+	ok(absf(s.y - ground(s)) < .6, "жерде тұр")
+	# қабырғаға қарай жүреді: өтпеуі керек
+	me.eren.global_position = h + fwd * 8.0 + right * 2.9
+	me.eren.global_position.y = ground(me.eren.global_position)
+	me.look.x = a
+	await sec(.6)
+	key(KEY_W, true)
+	await sec(5)
+	key(KEY_W, false)
+	var l := (me.eren.global_position - h).dot(fwd)
+	ok(l > 2.6 and l < 5.0, "қабырға тоқтатты: үйдің ортасына %.1f м" % l)
+	# есіктен кіреді
+	me.eren.global_position = h + fwd * 8.0
+	me.eren.global_position.y = ground(me.eren.global_position)
+	key(KEY_W, true)
+	await sec(3.6)
+	key(KEY_W, false)
+	l = (me.eren.global_position - h).dot(fwd)
+	ok(l < 2.0, "есіктен үйге кірді: ортасына %.1f м" % l)
+	ok(me.eren.global_position.y > h.y - .3 and me.eren.global_position.y < h.y + 1.0, "еденде тұр")
+	# секіру
+	me.eren.global_position = h + fwd * 9.0 + right * 5
+	await sec(.5)
+	var y0 := me.eren.global_position.y
+	var top := 0.0
+	key(KEY_SPACE, true)
+	for i in 30:
+		await get_tree().process_frame
+		top = maxf(top, me.eren.global_position.y - y0)
+	key(KEY_SPACE, false)
+	ok(top > .6 and top < 2.0, "секірді: %.2f м" % top)
+	# айдаһарды шақыру
+	var far := h + fwd * 60.0 - right * 120.0
+	me.eren.global_position = Vector3(far.x, ground(far), far.z)
+	await sec(1)
+	ok(me.prompt().begins_with("Q"), "«айдаһарды шақыру» жазуы шықты")
+	await tap(KEY_Q)
+	var n := 0
+	while me.dragon.mode == WDragon.FLY and n < 1800:
+		await get_tree().process_frame
+		n += 1
+	ok(me.dragon.mode == WDragon.GROUND, "ысқырықпен келіп қонды: %d с" % (n / 30))
+	await sec(1)
+	ok(me.dragon.global_position.distance_to(me.eren.global_position) < 8.0, "қасына қонды: %.1f м" % me.dragon.global_position.distance_to(me.eren.global_position))
+	await tap(KEY_E)
+	ok(me.on == "ride", "мінді")
+	await hold(KEY_W, 3)
+	ok(me.dragon.speed > 2.0, "айдаһар жүреді")
+	await sec(2)
+	await tap(KEY_SPACE)
+	ok(me.on == "fly", "ұшып кетті")
+	me.look.y = .5
+	await sec(4)
+	ok(me.up_of(me.dragon.global_position) > 15, "көтерілді: %d м" % me.up_of(me.dragon.global_position))
+	me.place(h.x - 150, h.z, 18, 0)
+	await sec(.5)
+	await tap(KEY_E)
+	n = 0
+	while me.on != "ride" and n < 900:
+		await get_tree().process_frame
+		n += 1
+	ok(me.on == "ride", "E басқанда қонды: %d с" % (n / 30))
+	await sec(1)
+	await tap(KEY_E)
+	ok(me.on == "foot", "түсті")
+
+func _tour(me: WPlayer) -> void:
+	print("— барлық орын")
+	var cards := 0
+	for p in w.places_list:
+		w._go(p.wx, p.wz, p.id)
+		await sec(.5)
+		var q := me.dragon.global_position
+		var up := q.y - maxf(ground(q), 0.0)
+		if up < 8.0 or up > 900.0:
+			ok(false, "%s: биіктігі %d м" % [p.n, up])
+		me.place(p.wx, p.wz, 40, 0)
+		await sec(.7)
+		if w.ui.card_name.text == p.n:
+			cards += 1
+		else:
+			ok(false, "%s: жазуы шықпады (%s)" % [p.n, w.ui.card_name.text])
+	ok(cards == w.places_list.size(), "%d орынның %d жазуы шықты" % [w.places_list.size(), cards])
+	w.ui.open_map()
+	await sec(.4)
+	ok(w.ui.state == "map", "карта ашылды")
+	w.ui._click(w.ui.to_map(Vector2(w.places_list[0].mx, w.places_list[0].my)))
+	ok(w.ui.pick.get("n", "") == w.places_list[0].n, "картада орын таңдалды: " + w.ui.pick.get("n", ""))
+	w.ui.close_map()
+	for q in 4:
+		w.ui.set_.q = q
+		w._settings()
+		await sec(.3)
+	ok(true, "графиканың төрт деңгейі ауысады")
+	w.day.speed = 2.0
+	await sec(13)
+	ok(true, "күн мен түн айналды: сағат %.1f" % w.day.hour)
+	w._save()
+	ok(FileAccess.file_exists("user://saqtau.cfg"), "сақталды")

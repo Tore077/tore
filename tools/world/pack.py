@@ -1,6 +1,9 @@
 """6-қадам: Godot-қа арналған файлдар (world/data)."""
 from common import *
 from PIL import Image
+def storm(r=64):
+    """Дауыл қабырғасы: Тылсымның жағасынан ~640 м қашықтықтағы тұйық сызық."""
+    m = np.isin(cv2.resize(load("reg"), (W, H), interpolation=cv2.INTER_NEAREST), [R[k] for k in MAGIC]) & (cv2.resize(load("land").astype("u1"), (W, H), interpolation=cv2.INTER_NEAREST) > 0); p = 120; m = np.pad(m, p); d = cv2.GaussianBlur(cv2.distanceTransform((~m).astype("u1"), cv2.DIST_L2, 5), (0, 0), 14); c = max(cv2.findContours((d < r).astype("u1"), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=len)[:, 0].astype(float) - p; L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]); n = 260; t = np.linspace(0, L[-1], n, endpoint=False); q = np.stack([np.interp(t, L, c[:, i]) for i in (0, 1)], 1); k = np.hanning(9)[1:-1]; k /= k.sum(); q = np.stack([np.convolve(np.r_[q[-3:, i], q[:, i], q[:3, i]], k, "valid") for i in (0, 1)], 1); return np.round(q, 1).tolist()
 def main():
     h = load("h"); land, do, water, rv, reg, ice, cliff = (load(n) for n in ("land2", "do2", "water", "rv", "reg", "ice", "cliff")); info = json.loads((CACHE / "info.json").read_text()); w = world()
     q = np.clip(np.round((h + 256) * 32), 0, 65535).astype("<u2"); Image.fromarray(np.dstack([(q & 255).astype("u1"), (q >> 8).astype("u1")]), "LA").save(DATA / "height.dat", "PNG", compress_level=9); say("биіктік", round((DATA / "height.dat").stat().st_size / 1e6, 1), "МБ")
@@ -17,7 +20,7 @@ def main():
     lakes = []
     for l in info["lakes"]: x0, y0, x1, y1 = l["box"]; s = water[y0:y1, x0:x1] > -50; m = np.zeros(water.shape, bool); m[y0:y1, x0:x1] = s; g = cv2.resize(m[y0:y1, x0:x1].astype("u1"), None, fx=.5, fy=.5, interpolation=cv2.INTER_NEAREST); ys, xs = np.nonzero(g); lakes.append(dict(n=l["n"], level=round(l["level"], 2), at=[x0 / K, y0 / K], cells=np.stack([xs, ys], 1).ravel().tolist()))
     pl = [dict(id=p["id"], n=p["n"], t=p["t"], land=p["r"], x=p["x"], k=p.get("k"), **info["places"][p["id"]]) for p in w["PLACES"]]
-    (DATA / "world.json").write_text(json.dumps(dict(places=pl, regions={k: dict(n=v["name"], trait=v["trait"], text=v["text"]) for k, v in w["REGIONS"].items()}, rid=RID, rivers=info["rivers"], lakes=lakes, roads=info["roads"], bridges=info["bridges"], craters=info["craters"], lava=info["lava"], pillars=info["pillars"], creatures=w["CREATURES"], times=w["TIMES"], friends=w["FRIENDS"]), ensure_ascii=False, separators=(",", ":")))
+    (DATA / "world.json").write_text(json.dumps(dict(places=pl, regions={k: dict(n=v["name"], trait=v["trait"], text=v["text"]) for k, v in w["REGIONS"].items()}, rid=RID, rivers=info["rivers"], lakes=lakes, roads=info["roads"], bridges=info["bridges"], craters=info["craters"], lava=info["lava"], storm=storm(), pillars=info["pillars"], creatures=w["CREATURES"], times=w["TIMES"], friends=w["FRIENDS"]), ensure_ascii=False, separators=(",", ":")))
     for f in sorted(DATA.iterdir()): print("  ", f.name, round(f.stat().st_size / 1e6, 2), "МБ")
     say("дайын")
 if __name__ == "__main__": main()

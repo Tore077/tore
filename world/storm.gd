@@ -1,0 +1,50 @@
+class_name WStorm extends MeshInstance3D
+## Дауыл қабырғасы Тылсымды айнала қоршап тұр. Тек айдаһармен өтуге болады.
+var line := PackedVector2Array()
+var deep := 0.0                     # 0 сыртта не ішкі жақта, 1 дауылдың дәл ортасында
+
+func setup(d: Dictionary, cloud: ImageTexture3D) -> void:
+	for p in d.storm:
+		line.append(Vector2(p[0] * 10.0 - 16500.0, p[1] * 10.0 - 8000.0))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := line.size()
+	var base := 0
+	for l in [3, 2, 1, 0]:
+		var run := 0.0
+		for i in n + 1:
+			var a := line[i % n]
+			var tg := (line[(i + 1) % n] - line[(i - 1 + n) % n]).normalized()
+			var nr := Vector2(tg.y, -tg.x)
+			var p: Vector2 = a + nr * (l - 1.5) * 95.0
+			if i:
+				run += a.distance_to(line[(i - 1) % n]) / 1000.0
+			for j in 7:
+				var y := j / 6.0
+				st.set_normal(Vector3(nr.x, 0, nr.y))
+				st.set_uv(Vector2(run, y))
+				st.set_uv2(Vector2(l, 0))
+				st.add_vertex(Vector3(p.x, -8.0 + y * (1250.0 + 120.0 * l), p.y))
+		for i in n:
+			for j in 6:
+				var a := base + i * 7 + j
+				for q in [a, a + 7, a + 1, a + 1, a + 7, a + 8]:
+					st.add_index(q)
+		base += (n + 1) * 7
+	mesh = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/storm.gdshader")
+	m.set_shader_parameter("shape_map", cloud)
+	m.render_priority = 2
+	material_override = m
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Камера дауылға қаншалық жақын
+func near(p: Vector3) -> float:
+	var v := Vector2(p.x, p.z)
+	var best := 1e12
+	var n := line.size()
+	for i in n:
+		best = minf(best, v.distance_squared_to(Geometry2D.get_closest_point_to_segment(v, line[i], line[(i + 1) % n])))
+	deep = smoothstep(420.0, 60.0, sqrt(best)) * smoothstep(1500.0, 1000.0, p.y)
+	return deep
