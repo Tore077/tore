@@ -6,6 +6,7 @@ var g
 var kind := ""
 var move := Vector3.ZERO
 var aim := false
+var run := true
 var hold := 0.0
 var beat := 0.0
 var shots := ""

@@ -1,0 +1,65 @@
+extends Node
+## Жаңа әлемдердің кез келген нүктесін суретке түсіреді.
+## godot --path . res://tests/view.tscn -- --out=ҚАЛТА "--v=аты|әлем|x,y,z|x,y,z|fov" ...
+var m
+var lite := false
+var t0 := Time.get_ticks_msec()
+func say(x: String) -> void: printerr("VIEW %s %.1f" % [x, (Time.get_ticks_msec() - t0) / 1000.0])
+func v3(s: String) -> Vector3:
+	var a := s.split_floats(",")
+	return Vector3(a[0], a[1], a[2])
+func _ready() -> void:
+	RenderingServer.render_loop_enabled = false
+	var out := ""
+	var views := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="): out = a.trim_prefix("--out=")
+		if a == "--lite": lite = true
+		if a.begins_with("--thin="): Land.thin = float(a.trim_prefix("--thin="))
+		if a.begins_with("--v="): views.append(a.trim_prefix("--v=").split("|"))
+	m = load("res://main.tscn").instantiate()
+	add_child(m)
+	if lite: m.opts.high = false
+	for i in 4: await get_tree().process_frame
+	say("ready")
+	m.in_menu = false
+	for c in m.ui.root.get_children(): c.hide()
+	for v in views:
+		m.part.clear()
+		m.place(v[1])
+		var p := v3(v[2])
+		var q := v3(v[3])
+		if v[1] == "den":
+			m.world.stoke(0.9 if "night" in v[0] else 0.0)
+			m.world.light("night" in v[0])
+		if v[1] == "coast" and "night" in v[0]:
+			m.world.evening(1.0); m.world.fire.show()
+		if v[1] == "storm":
+			m.world.calm = 1.0 if "eye" in v[0] else 0.0
+		var who: String = v[5] if v.size() > 5 else ""
+		var at := q
+		var d := Kit.flat(p - q).normalized()
+		m.hero.global_position = Vector3(0, -400, 0)
+		m.hero.hide()
+		if "ulan" in who: m.part.add(Ulan.new(m), "Ұлан", Den.BED, Den.BED + Vector3(0, 0, 5)).want_awake = 1.0
+		if "hero" in who: m.hero.show(); m.put(m.hero, at, p)
+		if "qyrau" in who: m.part.add(Qyrau.new(m), "Қырау", at + d.rotated(Vector3.UP, 1.57) * 1.1, p)
+		if "pyraq" in who:
+			var x = m.part.add(Pyraq.new(m), "Пырақ", at + d.rotated(Vector3.UP, -1.57) * 2.6, p + d.rotated(Vector3.UP, -1.57) * 14.0)
+			if "wings" in who: x.spread = 1.0
+		if "viv" in who:
+			var x = m.part.add(Vivern.new(m, at, 0.0), "Виверн", at - d.rotated(Vector3.UP, -1.57) * 2.6, p)
+		if "baby" in who: m.part.baby("ground"); m.put(m.dragon, at + d * 0.6 - d.rotated(Vector3.UP, 1.57) * 0.5, p); m.dragon.look = m.cam
+		m.cine = {pos = p, look = q, fov = float(v[4])}
+		m.cam.global_position = p + Vector3(0, 200, 0)
+		m.hero.set_process(false)
+		for i in 20: await get_tree().process_frame
+		say("sim")
+		RenderingServer.render_loop_enabled = true
+		for i in 2:
+			await RenderingServer.frame_post_draw
+			say("frame")
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, v[0]])
+		say(v[0])
+		RenderingServer.render_loop_enabled = false
+	get_tree().quit()

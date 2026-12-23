@@ -4,7 +4,11 @@ extends Node3D
 signal frame
 var FIRE_WAIT := 6.0      # әр қабыршақ осы уақытты қысқартады
 const ORDER := ["cave", "valley", "open", "arena", "choice"]
-const SAVE := "user://save.cfg"
+const SAVE := "user://part1.cfg"
+
+var part: Part1            # жаңа сюжеттің бірінші бөлігі
+var old := false           # ескі тарау (--old): қысқы аңғар
+var chase = null           # ұшу кезіндегі камера: {pos, look, fov}
 
 var time := 0.0
 var world
@@ -55,12 +59,16 @@ var was_draw := false
 func _ready() -> void:
 	randomize()
 	Engine.time_scale = 1.0
+	old = "--old" in OS.get_cmdline_user_args() or "--bot=kill" in OS.get_cmdline_user_args() or "--bot=free" in OS.get_cmdline_user_args()
+	Rig.fine = not old
+	part = Part1.new(self)
+	add_child(part)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bot=") and ResourceLoader.exists("res://tests/bot.gd"):
-			bot = load("res://tests/bot.gd").new(self, a.trim_prefix("--bot="))
-	for n in ["wind", "calm", "battle", "draw", "shoot", "hit", "hurt", "dodge", "fire", "metal", "scream", "chirp", "roar", "howl", "step", "ice", "tick"]:
+			bot = load("res://tests/bot.gd" if old else "res://tests/bot1.gd").new(self, a.trim_prefix("--bot="))
+	for n in ["wind", "calm", "battle", "draw", "shoot", "hit", "hurt", "dodge", "fire", "metal", "scream", "chirp", "roar", "howl", "step", "ice", "tick", "rain", "thunder", "whisper", "pebble", "stone", "beat", "purr", "neigh", "slash", "dawn"]:
 		sounds[n] = load("res://sounds/%s.wav" % n)
-	for n in ["wind", "calm", "battle"]:
+	for n in ["wind", "calm", "battle", "rain", "dawn"]:
 		sounds[n].loop_mode = AudioStreamWAV.LOOP_FORWARD
 		sounds[n].loop_end = int(sounds[n].get_length() * sounds[n].mix_rate)
 	for i in 14:
@@ -119,6 +127,10 @@ func store() -> void:
 
 func apply_opts() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(opts.volume, 0.0001)))
+	if world and world.has_method("quality"):
+		world.quality(opts.high)
+	env.ssr_enabled = opts.high and world is Land
+	env.ssr_max_steps = 48
 	var full: bool = not world or world.kind == "valley"
 	env.ssao_enabled = opts.high
 	env.ssao_intensity = 2.0
@@ -128,6 +140,10 @@ func apply_opts() -> void:
 	env.volumetric_fog_albedo = Color("b4c2e6") if full else Color("a48a90")
 	env.volumetric_fog_anisotropy = 0.6
 	env.volumetric_fog_length = 80
+	if world and "murk" in world:
+		env.volumetric_fog_density = world.murk
+		env.volumetric_fog_albedo = Color("c9ccd0")
+		env.volumetric_fog_length = 110
 	env.volumetric_fog_sky_affect = 0.0
 	get_viewport().msaa_3d = Viewport.MSAA_4X if opts.high else Viewport.MSAA_DISABLED
 	get_viewport().scaling_3d_scale = 1.0 if opts.high else 0.75
@@ -189,6 +205,18 @@ func place(kind: String) -> void:
 		life.queue_free()
 		life = null
 	steps.clear()
+	chase = null
+	if kind in Part1.WORLDS:
+		world = part.make(kind)
+		add_child(world)
+		env.glow_enabled = true
+		env.adjustment_enabled = true
+		moon.shadow_enabled = true
+		if not wind.playing:
+			wind.stream = sounds.wind
+			wind.play()
+		apply_opts()
+		return
 	var cave := kind == "cave"
 	world = Cave.new(self) if cave else Valley.new(self)
 	add_child(world)
@@ -278,6 +306,8 @@ func shot(pos: Vector3, look: Vector3, fov := 46.0) -> void:
 
 ## Кейіпкердің беті: сүйектің нақты орны, сондықтан ұшса да, тізерлесе де дәл.
 func focus(n: Node3D) -> Vector3:
+	if n.has_method("face_at"):
+		return n.face_at()
 	if n is Folk.Giant:
 		return n.head.global_position
 	var r: Rig = n.rig
@@ -313,6 +343,7 @@ func shot_of(n: Node3D) -> void:
 	elif n is Life.Soul: reach = 2.1
 	elif n is Wolf: reach = 3.4
 	elif n is Folk.Gnome or n is Goblin: reach = 2.3
+	if n.has_method("reach"): reach = n.reach()
 	# Камера мен сөйлеушінің арасында ешкім тұрмайтын бұрышты таңдаймыз
 	var p := f
 	var room := -99.0
@@ -322,6 +353,7 @@ func shot_of(n: Node3D) -> void:
 		var crowd: Array = [hero, dragon, boss, wolf]
 		if life:
 			crowd += life.souls
+		crowd += part.cast.values()
 		for o: Node3D in crowd:
 			if o != n and o.visible:
 				var near := Geometry3D.get_closest_point_to_segment(o.global_position, Kit.flat(c) + Vector3(0, o.global_position.y, 0), Kit.flat(f) + Vector3(0, o.global_position.y, 0))
@@ -341,7 +373,12 @@ func _camera(dt: float) -> void:
 		pos = cine.pos
 		look = cine.look
 		fov = cine.fov
-		rate = 3.2
+		rate = cine.get("rate", 3.2)
+	elif chase != null:
+		pos = chase.pos
+		look = chase.look
+		fov = chase.fov
+		rate = 7.0
 	else:
 		var aim := hero.draw > 0
 		var b := Basis.from_euler(Vector3(pitch, yaw, 0))
@@ -354,11 +391,11 @@ func _camera(dt: float) -> void:
 		pos = world.camera(piv.lerp(pos, boom))
 		look = piv + b * Vector3(0.62, 0.12, -20)
 		fov = 52.0 if aim else 66.0
-	var far := cam.global_position.distance_to(pos) > (7.0 if cine != null else 14.0)
+	var far := cam.global_position.distance_to(pos) > (7.0 if cine != null else (40.0 if chase != null else 14.0))
 	var k := 1.0 if far else 1.0 - exp(-rate * dt)
 	var q := Transform3D(Basis(), pos).looking_at(look).basis if pos.distance_to(look) > 0.05 else cam.global_basis
 	cam.global_position = cam.global_position.lerp(pos, k)
-	cam.global_basis = Basis(cam.global_basis.orthonormalized().get_rotation_quaternion().slerp(q.get_rotation_quaternion(), 1.0 if cine == null else k))
+	cam.global_basis = Basis(cam.global_basis.orthonormalized().get_rotation_quaternion().slerp(q.get_rotation_quaternion(), 1.0 if cine == null and chase == null else k))
 	var eye := cam.attributes as CameraAttributesPractical
 	eye.dof_blur_far_enabled = opts.high and cine != null and pos.distance_to(look) < 14.0
 	eye.dof_blur_far_distance = pos.distance_to(look) + 2.2
@@ -380,7 +417,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		if ui.talking:
 			ui.advance()
 		elif e.button_index == MOUSE_BUTTON_RIGHT and control:
-			breathe()
+			if not part.throw():
+				breathe()
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_F11:
@@ -393,7 +431,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				if ui.talking: ui.advance()
 				elif control: hero.dodge(wish())
 			KEY_F:
-				if control: breathe()
+				if control and not part.active: breathe()
 			KEY_1, KEY_2, KEY_3:
 				if not in_menu: ui.choose(e.physical_keycode - KEY_1)
 
@@ -426,8 +464,11 @@ func _process(dt: float) -> void:
 	if aim and not was_draw:
 		sfx("draw")
 	was_draw = aim
-	var run: bool = bot != null or Input.is_physical_key_pressed(KEY_SHIFT)
-	hero.tick(dt, wish() if control else Vector3.ZERO, run, aim, (cam.global_position + fwd * 30.0 - hero.global_position - Vector3(0, 1.42, 0)) if aim else fwd)
+	var run: bool = bot.run if bot else Input.is_physical_key_pressed(KEY_SHIFT)
+	if part.busy_hands():
+		aim = false
+		was_draw = false
+	hero.tick(dt, wish() if control else part.auto, run, aim, (cam.global_position + fwd * 30.0 - hero.global_position - Vector3(0, 1.42, 0)) if aim else fwd)
 	_missiles(dt)
 	beam.visible = target != null
 	if target != null:
@@ -536,7 +577,7 @@ func calm() -> void:
 				a.node.queue_free()
 		l.clear()
 	for f in foes:
-		if f is Goblin and is_instance_valid(f):
+		if is_instance_valid(f) and (f is Goblin or f is Vivern):
 			f.queue_free()
 	if life:
 		life.raid.clear()
@@ -564,6 +605,8 @@ func actor(n: String) -> Node3D:
 		"Гоблин":
 			var l := living()
 			return l[0] if l.size() else null
+	if part.cast.has(n):
+		return part.cast[n]
 	if life:
 		for q in life.souls:
 			if q.called == n:
@@ -654,6 +697,9 @@ func goblins(at: Array) -> void:
 
 # ---------------------------------------------------------------- Тарау
 func play() -> void:
+	if not old:
+		part.play()
+		return
 	while true:
 		in_menu = true
 		control = false

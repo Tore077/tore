@@ -21,16 +21,29 @@ var arm_b := {}      # садақ ұстаған қол
 var arm_s := {}      # адырнаны тартқан қол
 var aim_dir := Vector3.FORWARD
 var side := 1.0
+var mount: Node3D        # атқа мінгенде: отыратын жері
+var down := false        # шөпке жату
+var slow := false        # тек жай жүру (қолы бос емес)
+var hush := 0.0          # балапанды сипау, 0..1
+var lamp: Node3D         # қолындағы шамшырақ
+var egg: Node3D          # қойнындағы жұмыртқа
+var low := 0.0
+var touch = null         # қол тигізетін нүкте
 
 func _init(game) -> void:
 	g = game
+	var felt := Color("4f1d1b") if g.old else Color("3b352e")
+	var under := Color("6e5034") if g.old else Color("5c5142")
 	rig = Rig.new("adventurer", 1.0, {
-		"Adventurer_Body/Skin": [Color("33241d")], "Green": [Color("4f1d1b")], "LightGreen": [Color("6e5034")],
+		"Adventurer_Body/Skin": [Color("33241d")], "Green": [felt], "LightGreen": [under],
 		"Skin": [Color("c08a66")], "Hair": [Color("6d6259")], "Eyebrows": [Color("574c44")], "Brown": [Color("2a2530")], "Brown2": [Color("1f1b25")],
 		"Black": [Color("2b1d17")], "Grey": [Color("4a3324")]}, ["Backpack"])
 	add_child(rig)
-	var cloth := Kit.mat(Color("4f1d1b"), 0.0, 0.25)
-	var trim := Kit.mat(Color("8f672f"), 0.03, 0.3)
+	if not g.old:
+		for m in rig.mats:
+			m.set_shader_parameter("rim", 0.1)
+	var cloth := Kit.mat(felt, 0.0, 0.25)
+	var trim := Kit.mat(Color("8f672f") if g.old else Color("6f5f45"), 0.03 if g.old else 0.0, 0.3)
 	var wood := Kit.mat(Color("5e3b22"), 0.0, 0.3)
 	var skin := Kit.mat(Color("33241d"), 0.0, 0.3)
 	Garb.hat(rig, cloth, Garb.fur())
@@ -67,6 +80,14 @@ func tick(dt: float, move: Vector3, run: bool, aiming: bool, look: Vector3) -> v
 	safe = maxf(safe - dt, 0)
 	rest = maxf(rest - dt, 0)
 	aim_dir = look.normalized()
+	if mount:
+		_ride(dt)
+		return
+	if down:
+		move = Vector3.ZERO
+		aiming = false
+	if slow:
+		run = false
 	var speed := 2.1 if aiming else (5.8 if run or g.fighting else 2.6)
 	var want := move * speed
 	if roll > 0:
@@ -99,14 +120,26 @@ func _animate(dt: float, aiming: bool) -> void:
 		rig.play("Walk", sp / 1.7, 0.18)
 	else:
 		rig.play("Idle_Neutral", 1.0, 0.25)
+	low = lerpf(low, 1.0 if down else 0.0, 1.0 - exp(-5.0 * dt))
+	rig.rotation.x = low * 1.42
+	rig.position = Vector3(0, low * 0.2, -low * 0.75)
+	if low > 0.01:
+		rig.pose.turns[rig.bone("Head")] = Quaternion.from_euler(Vector3(-low * 1.05, 0, 0))
+	else:
+		rig.pose.turns.erase(rig.bone("Head"))
 	stride += sp * dt
 	if stride > (1.15 if sp > 3.6 else 0.72) and roll <= 0:
 		stride = 0
 		g.sfx("step", 0.9 + randf() * 0.25)
 		g.footprint(global_position, rotation.y)
+		g.part.step(global_position, sp)
 	var k := 1.0 - exp(-14.0 * dt)
 	arm_b.amount = lerpf(arm_b.amount, 1.0 if aiming else 0.0, k)
 	arm_s.amount = lerpf(arm_s.amount, 1.0 if aiming and draw > 0 else 0.0, k)
+	if not aiming and (touch != null or hush > 0.01 or (lamp and lamp.visible) or (egg and egg.visible)):
+		_busy(dt)
+		Garb.sway(coat, sp, g.time, k)
+		return
 	var chest := global_position + Vector3(0, 1.42, 0)
 	var grip := chest + aim_dir * 0.6
 	arm_b.goal = grip
@@ -148,3 +181,70 @@ func hurt(from: Vector3) -> void:
 	g.sfx("hurt")
 	g.shake = 0.5
 	g.ui.hurt(hp)
+
+## Қолы бос емес: шамшырақ көтеру, жұмыртқа ұстау, балапанды сипау.
+func _busy(_dt: float) -> void:
+	var fwd := global_basis.z
+	var right := -global_basis.x * side
+	var at := global_position
+	arrow.visible = false
+	bow.global_transform = back.global_transform.orthonormalized() * Transform3D(Basis.from_euler(Vector3(0, PI, 0.55)), Vector3(0.05, -0.02, -0.24))
+	if touch != null:
+		arm_s.amount = lerpf(arm_s.amount, 1.0, 1.0 - exp(-3.0 * _dt))
+		arm_s.goal = touch
+		arm_s.pole = Vector3.DOWN
+	elif hush > 0.01 and g.dragon.visible:
+		arm_s.amount = hush
+		arm_s.goal = g.dragon.face_at() + Vector3(0, 0.12, 0)
+		arm_s.pole = Vector3.DOWN
+	elif egg and egg.visible:
+		arm_b.amount = 0.9
+		arm_s.amount = 0.9
+		arm_b.goal = at + Vector3(0, 1.08, 0) + fwd * 0.33 - right * 0.13
+		arm_s.goal = at + Vector3(0, 1.02, 0) + fwd * 0.33 + right * 0.13
+		arm_b.pole = Vector3.DOWN - right
+		arm_s.pole = Vector3.DOWN + right
+	elif lamp and lamp.visible:
+		arm_b.amount = 0.85
+		arm_b.goal = at + Vector3(0, 1.32, 0) + fwd * 0.45 - right * 0.28
+		arm_b.pole = Vector3.DOWN - right * 0.5
+		lamp.global_position = rig.tip("Wrist.L") + fwd * 0.06 - Vector3(0, 0.04, 0)
+
+## Пырақтың үстінде.
+func _ride(dt: float) -> void:
+	vel = Vector3.ZERO
+	draw = 0.0
+	global_transform = Transform3D(mount.global_basis.orthonormalized(), mount.global_position)
+	rig.play("Idle_Neutral", 1.0, 0.2)
+	rig.rotation.x = 0.12
+	rig.position = Vector3(0, -0.92 if not sitting else -0.86, 0)
+	for s: String in ["L", "R"]:
+		var q := side * (1.0 if s == "L" else -1.0)
+		rig.pose.turns[rig.bone("UpperLeg." + s)] = Quaternion.from_euler(Vector3(-1.05 if not sitting else -1.42, 0, q * (0.62 if not sitting else 0.16)))
+		rig.pose.turns[rig.bone("LowerLeg." + s)] = Quaternion.from_euler(Vector3(1.15 if not sitting else 1.35, 0, -q * (0.25 if not sitting else 0.05)))
+	var fwd := global_basis.z
+	for a in [arm_b, arm_s]:
+		a.amount = lerpf(a.amount, 1.0, 1.0 - exp(-6.0 * dt))
+		a.pole = Vector3.DOWN
+	var out := global_basis.x * side * 0.1
+	arm_b.goal = global_position + fwd * 0.52 + global_basis.y * 0.3 + out
+	arm_s.goal = global_position + fwd * 0.52 + global_basis.y * 0.3 - out
+	arrow.visible = false
+	bow.global_transform = back.global_transform.orthonormalized() * Transform3D(Basis.from_euler(Vector3(0, PI, 0.55)), Vector3(0.05, -0.02, -0.24))
+	Garb.sway(coat, 6.0, g.time, 1.0 - exp(-8.0 * dt))
+
+## От басында отыру.
+var sitting := false
+func seat_at(p: Vector3, face_to: Vector3) -> void:
+	mount = Kit.pivot(g.world, p)
+	mount.rotation.y = atan2(face_to.x - p.x, face_to.z - p.z)
+	sitting = true
+
+func dismount() -> void:
+	mount = null
+	sitting = false
+	rig.rotation.x = 0
+	rig.position = Vector3.ZERO
+	rotation = Vector3(0, rotation.y, 0)
+	for s: String in ["UpperLeg.L", "LowerLeg.L", "UpperLeg.R", "LowerLeg.R"]:
+		rig.pose.turns.erase(rig.bone(s))
