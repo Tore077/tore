@@ -39,7 +39,8 @@ func setup() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = s
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_sky_contribution = 0.74         # көлеңке тым көкшіл болмасын
+	env.ambient_light_color = Color(.60, .57, .52)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.0
@@ -108,3 +109,4 @@ func apply(dt: float) -> void:
 	env.fog_light_energy = lerpf(0.10, 0.85, day)
 	env.tonemap_exposure = lerpf(2.5, 1.0, day)
 	env.ambient_light_energy = lerpf(2.7, 1.0, day)
+	env.ambient_light_color = Color(.013, .019, .034).lerp(Color(.60, .57, .52), day)

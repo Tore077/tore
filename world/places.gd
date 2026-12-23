@@ -57,7 +57,7 @@ func setup(ground: WGround) -> void:
 			fires.append_array([1, 0, 0, f[0], 0, 1, 0, f[1], 0, 0, 1, f[2], 1.0, 1.3 * sqrt(f[6]), f[4] / m, f[5] / m])
 		lamps.append_array(raw.slice(int(s.lamps[0]), int(s.lamps[0]) + int(s.lamps[1]) * 28).to_float32_array())
 		for f in _take(s.smokes, 4):
-			smokes.append_array([1, 0, 0, f[0], 0, 1, 0, f[1], 0, 0, 1, f[2], f[3], 0, 0, 0])
+			smokes.append_array([1, 0, 0, f[0], 0, 1, 0, f[1], 0, 0, 1, f[2], f[3], 1 if s.land == "kuldi" else 0, 0, 0])
 		if int(s.leaf[1]):
 			_canopy(_take(s.leaf, 4))
 	_sprites(fires, "fire")

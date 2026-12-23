@@ -61,6 +61,7 @@ func _grass(mesh: Mesh, n: int, tile: float, rg: Vector2, thin: float) -> void:
 func _stone(mesh: Mesh, n: int, tile: float, sc: Vector2) -> void:
 	var m := _base("res://world/stone.gdshader")
 	m.set_shader_parameter("tiles", load("res://world/data/tiles.webp"))
+	m.set_shader_parameter("misc_map", load("res://world/data/misc.png"))
 	m.set_shader_parameter("tile_m", tile)
 	m.set_shader_parameter("range_m", tile * 0.48)
 	m.set_shader_parameter("scale_m", sc)

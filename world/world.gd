@@ -196,6 +196,8 @@ func _save() -> void:
 	c.save("user://saqtau.cfg")
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and ready_ and not shots and not args.has("auto") and ui.state == "play":
+		ui.open_opts("play")
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and ready_ and not shots:
 		_save()
 

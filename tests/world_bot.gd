@@ -141,6 +141,21 @@ func _fly(me: WPlayer) -> void:
 	key(KEY_SHIFT, false)
 	ok(deep > .9, "дауылдың ішінен өтті: %.2f" % deep)
 	ok(w.storm.deep < .3 and Vector2(me.dragon.global_position.x, me.dragon.global_position.z).distance_to(c) < s.distance_to(c), "дауылдың ар жағына шықты")
+	# қамалға соғылса да ішіне кіріп кетпейді
+	for p in w.places_list:
+		if p.id == "ordatas":
+			var k := Vector2(p.wx, p.wz) + Vector2(-sin(deg_to_rad(float(p.dir))), -cos(deg_to_rad(float(p.dir)))) * 29.0
+			me.place(k.x, k.y + 130.0, 34, 0)
+			me.look = Vector2(0, 0)
+			var inside := 1e9
+			key(KEY_SHIFT, true)
+			for i in 200:
+				await get_tree().process_frame
+				var q := me.dragon.global_position
+				if q.y - ground(q) < 38.0:
+					inside = minf(inside, maxf(absf(q.x - k.x), absf(q.z - k.y)))
+			key(KEY_SHIFT, false)
+			ok(inside > 9.0, "қамалдың қабырғасынан өтіп кетпейді: ортасына %.0f м" % inside)
 	me.place(17100, 0, 200, -PI / 2)
 	await sec(8)
 	ok(me.dragon.global_position.x < 17201, "әлемнің шетінен шығып кетпейді")

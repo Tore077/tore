@@ -7,7 +7,8 @@ var sites := []
 var now := ""
 var men := []
 var sets := []
-var most := 70
+var most := 130
+var spots := []
 
 func setup(ground: WGround, places: WPlaces) -> void:
 	g = ground
@@ -25,7 +26,7 @@ func setup(ground: WGround, places: WPlaces) -> void:
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
 			mm.mesh = WMesh.make("folk", "folk%d_%d" % [w, l], {folk = m})
-			mm.instance_count = 90
+			mm.instance_count = 140
 			mm.visible_instance_count = 0
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
@@ -77,6 +78,8 @@ func follow(p: Vector3, dt: float, night: float) -> void:
 			q.yaw = lerp_angle(q.yaw, to, 1.0 - exp(-dt * 5.0))
 			q.ph += dt * v * 4.4 / BODY[q.race].y
 			var l := Vector3(at.x, y, at.y).distance_to(p)
+			if q.near:
+				_near(q, Vector2(p.x, p.z), Vector2(at.x - p.x, at.y - p.z).length())
 			if l > 420.0:
 				continue
 			var j: int = q.sex * 2 + (0 if l < 45.0 else 1)
@@ -88,14 +91,13 @@ func follow(p: Vector3, dt: float, night: float) -> void:
 	for j in 4:
 		sets[j].visible_instance_count = n[j]
 		if n[j]:
-			b[j].resize(90 * 16)
+			b[j].resize(140 * 16)
 			sets[j].buffer = b[j]
 
 func _fill(s: Dictionary) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(s.id)
-	var total := 0.0
-	var W := []
+	spots.clear()
 	for w in s.walk:
 		var p := PackedVector2Array()
 		var cut := PackedFloat32Array([0.0])
@@ -103,15 +105,33 @@ func _fill(s: Dictionary) -> void:
 			p.append(Vector2(w[i], w[i + 1]))
 			if p.size() > 1:
 				cut.append(cut[-1] + p[-1].distance_to(p[-2]))
-		if cut[-1] > 12.0:
-			W.append([p, cut])
-			total += cut[-1]
-	if W.is_empty():
+		if cut[-1] < 12.0:
+			continue
+		var k := 0
+		for t in range(0, int(cut[-1]), 5):
+			while k < p.size() - 2 and t > cut[k + 1]:
+				k += 1
+			spots.append([p[k].lerp(p[k + 1], (t - cut[k]) / maxf(cut[k + 1] - cut[k], .01)), p, cut, float(t)])
+	if spots.is_empty():
 		return
-	for i in mini(most, int(total / 13.0) + 5):
-		var x := r.randf() * total
-		for w in W:
-			if x < w[1][-1]:
-				men.append({path = w[0], cut = w[1], len = w[1][-1], t = x, dir = 1.0 if r.randf() < .5 else -1.0, side = r.randf_range(-2.1, 2.1), v = 0.0 if r.randf() < .22 else r.randf_range(.8, 1.5), yaw = 0.0, face = r.randf() * TAU, ph = r.randf() * 6.0, hue = r.randf(), sex = 1 if r.randf() < .48 else 0, race = RACE.get(s.land, 0), k = r.randf_range(.92, 1.07)})
-				break
-			x -= w[1][-1]
+	for i in mini(most, int(spots.size() / 2.2) + 5):
+		var m := {v = 0.0 if r.randf() < .24 else r.randf_range(.8, 1.5), yaw = 0.0, face = r.randf() * TAU, ph = r.randf() * 6.0, hue = r.randf(), sex = 1 if r.randf() < .48 else 0, race = RACE.get(s.land, 0), k = r.randf_range(.92, 1.07), side = r.randf_range(-2.3, 2.3), dir = 1.0 if r.randf() < .5 else -1.0, near = i < 45}
+		_put(m, spots[r.randi() % spots.size()])
+		men.append(m)
+
+func _put(m: Dictionary, s: Array) -> void:
+	m.path = s[1]
+	m.cut = s[2]
+	m.len = s[2][-1]
+	m.t = s[3]
+
+## Үлкен қалада халықтың бір бөлігі ойыншының маңында жүреді: алыс қалғанын жақын көшеге ауыстырамыз
+func _near(m: Dictionary, p: Vector2, far: float) -> void:
+	if far < 130.0 or spots.size() < 60:
+		return
+	for i in 10:
+		var s: Array = spots[randi() % spots.size()]
+		var d: float = p.distance_to(s[0])
+		if d < 125.0 and d > 48.0:
+			_put(m, s)
+			return

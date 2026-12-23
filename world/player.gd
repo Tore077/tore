@@ -116,6 +116,7 @@ func tick(dt: float) -> void:
 				look.x = wrapf(look.x - auto.x * dt * .8, -PI, PI)
 			dragon.fly(dt, look, Vector3(mv.x, mv.y, up), run)
 			eren.ride(dt, dragon)
+			shake = maxf(shake, dragon.bump * 1.4)
 			if press_e:
 				if up_of(dragon.global_position) < 26.0 and g.height(dragon.global_position.x, dragon.global_position.z) > -1.0:
 					on = "land"

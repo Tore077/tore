@@ -24,6 +24,7 @@ var flames: GPUParticles3D
 var lamp: OmniLight3D
 var hot := 0.0
 var limit := 1500.0
+var bump := 0.0                     # бірдеңеге соғылды
 var shut := {}                       # жиналған қанаттың қалпы
 
 func setup(ground: WGround, kind := "hero") -> void:
@@ -107,6 +108,17 @@ func fly(dt: float, want: Vector2, inp: Vector3, boost: bool) -> void:
 	bank = lerpf(bank, clampf(rate.x * 1.05, -1.05, 1.05), 1.0 - exp(-dt * 3.0))
 	var d := Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
 	var p := global_position + d * speed * dt
+	bump = lerpf(bump, 0.0, 1.0 - exp(-dt * 4.0))
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position, p + d * 6.5, 1))
+	if hit:                                     # қабырға, мұнара, жартас бағана: бойымен сырғып өтеді
+		var n: Vector3 = hit.normal
+		if n.dot(d) > 0.0:
+			n = -n
+		p = global_position + (d - n * d.dot(n)) * speed * dt * .7 + n * dt * 9.0
+		if speed > 24.0:
+			bump = 1.0
+		speed = lerpf(speed, 13.0, 1.0 - exp(-dt * 3.0))
+		pitch = lerpf(pitch, .55, 1.0 - exp(-dt * 2.0))
 	var lo := maxf(g.height(p.x, p.z), 0.0)
 	var ahead := p + d * speed * 0.5
 	lo = maxf(lo, maxf(g.height(ahead.x, ahead.z), 0.0) - 6.0)
