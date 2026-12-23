@@ -75,3 +75,15 @@ m = t(1.5); f = 520 + 420 * np.exp(-((m - .28) / .2) ** 2) - 180 * m + 45 * np.s
 save("neigh", (np.sin(p) + .55 * np.sin(2 * p) + .3 * np.sin(3 * p) + band(1.5, 700, 2600) * .35) * np.minimum(m / .06, 1) * np.exp(-m * 1.5) * (.75 + .25 * np.sin(2 * np.pi * 11 * m)), .4)
 save("slash", band(.4, 1800, 7000) * np.sin(np.pi * np.minimum(t(.4) / .22, 1)) ** 2 + sweep(.4, 2600, 1500) * e(.4, 12) * .12, .5)
 save("dawn", song([(0,6),(None,3),(-2,2),(-5,6),(None,5),(3,4),(2,2),(0,7),(None,5),(-5,3),(-3,2),(-5,7),(None,6)], .62, 73.4, 36), .4)
+
+# --- Сынақ алаңы: айдаһардың қанаты, салмағы, қирау ---
+m = t(.9); save("gust", band(.9, 45, 380) * np.sin(np.pi * np.minimum(m / .62, 1)) ** 2 + band(.9, 300, 1400) * np.sin(np.pi * np.minimum(m / .5, 1)) ** 4 * .25, .75)
+save("thud", np.tanh(2.4 * (sweep(.6, 95, 34) * e(.6, 9) + band(.6, 40, 260) * e(.6, 13) * .8)), .85)
+y = np.zeros(int(R * .8))
+for k0, a in ((0, 1), (.045, .7), (.11, .55), (.2, .4), (.33, .25)):
+    h = t(.16); k = int(k0 * R); y[k:k + len(h)] += (band(.16, 500, 5200) * np.exp(-h * 45) + np.sin(2 * np.pi * rng.uniform(180, 420) * h) * np.exp(-h * 38) * .8) * a
+save("crack", y, .75)
+y = band(1.9, 60, 700) * np.exp(-t(1.9) * 2.0) * .9
+for i in range(34):
+    h = t(.09); k = int(rng.random() ** 1.5 * 1.7 * R); y[k:k + len(h)] += np.sin(2 * np.pi * rng.uniform(160, 900) * h) * np.exp(-h * 55) * rng.uniform(.2, .8)
+save("crumble", y, .75)

@@ -176,6 +176,8 @@ func _animate(dt: float, aiming: bool) -> void:
 	Garb.sway(coat, sp, g.time, k)
 
 func dodge(dir: Vector3) -> void:
+	if mount:
+		return
 	if roll > 0 or rest > 0.25:
 		return
 	roll = 0.45

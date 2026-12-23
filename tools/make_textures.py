@@ -110,6 +110,17 @@ def weave():
     h = norm(np.where(k > 0, np.abs(a), np.abs(b)) * .6 + noise(1.0, 8) * .5 + noise(1.7) * .7)
     save("weave", ramp(h, [(0, "706a62"), (.5, "b9b2a8"), (1, "eee8de")]), h, 6)
 
+def leaves():
+    """Бұтаға керек жапырақ шоғыры."""
+    S = 512; im = Image.new("RGBA", (S, S), (44, 62, 34, 0)); a = ImageDraw.Draw(im)
+    for k in range(230):
+        r = (rng.random() ** .6) * 205; th = rng.random() * 6.283; x, y = 256 + np.cos(th) * r, 256 + np.sin(th) * r
+        t = th + rng.normal() * .7; l = rng.uniform(34, 58); w = l * .36; g = rng.uniform(.62, 1.12) * (.7 + .45 * k / 230)
+        d = np.array([np.cos(t), np.sin(t)]); n = np.array([-d[1], d[0]])
+        pts = [tuple(np.array([x, y]) + d * l * u + n * w * np.sin(np.pi * u ** .8) * s) for s in (1, -1) for u in (np.linspace(0, 1, 9) if s > 0 else np.linspace(1, 0, 9))]
+        a.polygon(pts, (int(66 * g), int(92 * g), int(48 * g), 255)); a.line([(x, y), tuple(np.array([x, y]) + d * l * .92)], (int(88 * g), int(116 * g), int(64 * g), 255), 2)
+    im.save(OUT / "leaves.png", optimize=True)
+
 def puff():
     S = 256; global N; keep, N = N, S; v = norm(noise(1.9) * .75 + noise(1.3, 5) * .25); N = keep
     y, x = np.mgrid[0:S, 0:S] / (S - 1) * 2 - 1; r = np.hypot(x, y)
@@ -123,4 +134,4 @@ def clouds():
 
 if __name__ == "__main__":
     import sys
-    for f in sys.argv[1:] or ["rock", "wood", "soil", "turf", "sand", "scale", "weave", "branch", "puff", "clouds"]: globals()[f]()
+    for f in sys.argv[1:] or ["rock", "wood", "soil", "turf", "sand", "scale", "weave", "branch", "leaves", "puff", "clouds"]: globals()[f]()

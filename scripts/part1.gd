@@ -1,7 +1,7 @@
 class_name Part1 extends Node
 ## Бірінші ойнауға болатын бөлік: үңгірден алғашқы досқа дейін. Жеті көрініс.
 
-const WORLDS := ["jaylau", "den", "storm", "coast"]
+const WORLDS := ["jaylau", "den", "storm", "coast", "yard"]
 const ORDER := ["home", "den", "hatch", "gorge", "pyraq", "storm", "shore"]
 
 var g
@@ -31,6 +31,7 @@ func make(kind: String) -> Node3D:
 		"jaylau": return Jaylau.new(g)
 		"den": return Den.new(g)
 		"storm": return Storm.new(g)
+		"yard": return Yard.new(g)
 	return Coast.new(g)
 
 # ---------------------------------------------------------------- Негізгі ойын сұрайтын нәрселер
@@ -217,13 +218,22 @@ func play() -> void:
 		g.cut = true
 		clear()
 		# Суретке түсіргенде бірден керек әлем ашылады, мәзірдің көлі құрылмайды
-		g.place("jaylau" if not g.bot or g.bot.shots == "" else {"den": "den", "hatch": "den", "storm": "storm", "shore": "coast"}.get(g.save.get("at", ""), "jaylau"))
+		g.place("jaylau" if not g.bot or g.bot.shots == "" else {"den": "den", "hatch": "den", "storm": "storm", "shore": "coast", "yard": "yard"}.get(g.save.get("at", "") if g.bot.kind != "yard" else "yard", "jaylau"))
 		g.put(g.hero, Jaylau.START, Jaylau.LAKE)
 		g.shot(Jaylau.START + Vector3(-7, 7.6, 9), Vector3(20, 4.5, 8), 50)
 		g.tune("dawn")
 		g.ui.fade(0.0, 1.6)
 		g.mark("menu")
 		var r: int = await g.ui.menu(g.save.get("at", "") in ORDER)
+		if g.bot and g.bot.kind == "yard":
+			r = 3
+		if r == 3:
+			await g.ui.fade(1.0, 0.6)
+			g.in_menu = false
+			clear()
+			scene = "yard"
+			await do_yard()
+			return
 		if r == 2:
 			g.get_tree().quit()
 			return
@@ -1012,3 +1022,68 @@ func _camp(w: Coast, q: Qyrau, p: Pyraq) -> void:
 	g.cut = true
 	g.shot(c + Vector3(1.6, 2.4, 9.5), c + Vector3(0, 1.9, 0), 50)
 	await g.wait(3.4)
+
+# ---------------------------------------------------------------- Сынақ алаңы: физикамен ұшатын айдаһар
+var wyrm: Wyrm
+var eye := Vector3.ZERO
+
+func do_yard() -> void:
+	await g.enter("yard")
+	var w: Yard = g.world
+	var h: Hero = g.hero
+	wyrm = Wyrm.new(g)
+	wyrm.position = w.on(Yard.START) + Vector3(0, Wyrm.STAND, 0)
+	wyrm.rotation.y = PI
+	w.add_child(wyrm)
+	w.wyrm = wyrm
+	h.mount = wyrm.seat
+	g.dragon.hide()
+	g.music.stop()
+	g.cut = false
+	g.cine = null
+	g.control = false
+	g.yaw = 0.0
+	g.pitch = -0.12
+	eye = wyrm.global_position
+	g.mouse(true)
+	g.ui.fade(0.0, 1.2)
+	g.mark("yard")
+	var told_i := 0
+	var tips := [[0.5, "Бос орын: секіріп ұшып көтеріл. Тышқан: қайда қарасаң, сонда ұшады"], [9.0, "W: қанат қағып жылдамда. S: тежеу, қону. Shift: қанат жиып шүйілу"], [18.0, "Тышқанның сол жағы: от. Мұнараны жылдам жарып өтіп көр"]]
+	var t := 0.0
+	while true:
+		var dt: float = g.get_process_delta_time()
+		t += dt
+		if told_i < tips.size() and t > tips[told_i][0]:
+			g.ui.toast(tips[told_i][1], 6.5)
+			told_i += 1
+		wyrm.look = -Basis.from_euler(Vector3(g.pitch, g.yaw, 0)).z
+		if g.bot:
+			g.bot.ride(wyrm, w, dt)
+		else:
+			wyrm.thrust = float(Input.is_physical_key_pressed(KEY_W))
+			wyrm.brake = move_toward(wyrm.brake, float(Input.is_physical_key_pressed(KEY_S)), dt * 4.0)
+			wyrm.tuck = float(Input.is_physical_key_pressed(KEY_SHIFT))
+			wyrm.climb = float(Input.is_physical_key_pressed(KEY_SPACE))
+			wyrm.fire = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		if wyrm.fire and fmod(g.time, 0.9) < dt:
+			g.sfx("fire", 0.65)
+		var p := wyrm.vis.origin
+		var v := wyrm.linear_velocity
+		var sp := v.length()
+		eye = eye.lerp(p + v * 0.06, 1.0 - exp(-7.5 * dt))
+		if eye.distance_to(p) > 12.0:
+			eye = p
+		var far := lerpf(11.5, 15.0, clampf(sp / 35.0, 0, 1))
+		var at := eye - wyrm.look * far + Vector3(0, 2.3, 0)
+		if g.bot and g.bot.view != Vector3.ZERO:      # тексеру: айдаһарға бүйірден қарау
+			g.chase = {pos = w.camera(p + wyrm.vis.basis * g.bot.view), look = p + wyrm.vis.basis.z * 0.6, fov = 52.0, rate = 60.0, snap = true}
+			await g.frame
+			continue
+		g.chase = {pos = w.camera(at), look = w.camera(at) + wyrm.look * 20.0, fov = lerpf(64.0, 86.0, smoothstep(8.0, 42.0, sp)), rate = 30.0, snap = true}
+		g.wind.volume_db = lerpf(-26.0, -4.0, clampf(sp / 40.0, 0, 1))
+		# Алаңнан шығып кетсе, көрінбейтін жел қайтарады
+		var out := Vector2(p.x, p.z).length() - 170.0
+		if out > 0:
+			wyrm.apply_central_force(-Kit.flat(p).normalized() * Wyrm.MASS * minf(out, 25.0) * 1.2)
+		await g.frame

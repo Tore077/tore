@@ -67,7 +67,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bot=") and ResourceLoader.exists("res://tests/bot.gd"):
 			bot = load("res://tests/bot.gd" if old else "res://tests/bot1.gd").new(self, a.trim_prefix("--bot="))
-	for n in ["wind", "calm", "battle", "draw", "shoot", "hit", "hurt", "dodge", "fire", "metal", "scream", "chirp", "roar", "howl", "step", "ice", "tick", "rain", "thunder", "whisper", "pebble", "stone", "beat", "purr", "neigh", "slash", "dawn"]:
+	for n in ["wind", "calm", "battle", "draw", "shoot", "hit", "hurt", "dodge", "fire", "metal", "scream", "chirp", "roar", "howl", "step", "ice", "tick", "rain", "thunder", "whisper", "pebble", "stone", "beat", "purr", "neigh", "slash", "dawn", "gust", "thud", "crack", "crumble"]:
 		sounds[n] = load("res://sounds/%s.wav" % n)
 	for n in ["wind", "calm", "battle", "rain", "dawn"]:
 		sounds[n].loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -381,7 +381,7 @@ func _camera(dt: float) -> void:
 		pos = chase.pos
 		look = chase.look
 		fov = chase.fov
-		rate = 7.0
+		rate = chase.get("rate", 7.0)
 	else:
 		var aim := hero.draw > 0
 		var b := Basis.from_euler(Vector3(pitch, yaw, 0))
@@ -398,7 +398,7 @@ func _camera(dt: float) -> void:
 	var k := 1.0 if far else 1.0 - exp(-rate * dt)
 	var q := Transform3D(Basis(), pos).looking_at(look).basis if pos.distance_to(look) > 0.05 else cam.global_basis
 	cam.global_position = cam.global_position.lerp(pos, k)
-	cam.global_basis = Basis(cam.global_basis.orthonormalized().get_rotation_quaternion().slerp(q.get_rotation_quaternion(), 1.0 if cine == null and chase == null else k))
+	cam.global_basis = Basis(cam.global_basis.orthonormalized().get_rotation_quaternion().slerp(q.get_rotation_quaternion(), 1.0 if cine == null and (chase == null or chase.get("snap", false)) else k))
 	var eye := cam.attributes as CameraAttributesPractical
 	eye.dof_blur_far_enabled = opts.high and cine != null and pos.distance_to(look) < 14.0
 	eye.dof_blur_far_distance = pos.distance_to(look) + 2.2
@@ -415,7 +415,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and cine == null:
 		var s: float = 0.0024 * opts.sense * (0.6 if hero.draw > 0 else 1.0)
 		yaw -= e.relative.x * s
-		pitch = clampf(pitch - e.relative.y * s, -1.0, 0.6)
+		pitch = clampf(pitch - e.relative.y * s, -1.0 if part.scene != "yard" else -1.35, 0.6 if part.scene != "yard" else 1.25)
 	elif e is InputEventMouseButton and e.pressed:
 		if ui.talking:
 			ui.advance()

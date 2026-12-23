@@ -678,10 +678,14 @@ func menu(can_continue: bool) -> int:
 	v.get_meta("cover").add_child(_controls())
 	v.add_child(_gap(22))
 	var list := ["Жалғастыру", "Басынан бастау", "Шығу"] if can_continue else ["Бастау", "Шығу"]
+	if not g.old:
+		list.insert(list.size() - 1, "Айдаһармен ұшу (сынақ)")
 	var r := await _ask(v, list)
 	options = 0
 	v.get_meta("cover").queue_free()
-	return r if can_continue else r + 1
+	r = r if can_continue else r + 1
+	# Жаңа ойында: 2 сынақ алаңы, 3 шығу. Сыртқа 3 және 2 болып қайтады
+	return r if g.old or r < 2 else (3 if r == 2 else 2)
 
 func finish(title: String, text: String, done := "Бірінші тарау аяқталды.", list := ["Басқа таңдау жасау", "Басынан ойнау", "Шығу"]) -> int:
 	var v := _cover(title, text, true)
@@ -732,7 +736,7 @@ func toggle_pause() -> void:
 		pause_box.queue_free()
 		pause_box = null
 		get_tree().paused = false
-		g.mouse(g.control)
+		g.mouse(g.control or g.chase != null)
 		g.store()
 		return
 	get_tree().paused = true

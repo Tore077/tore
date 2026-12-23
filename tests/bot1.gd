@@ -27,7 +27,7 @@ func mark(n: String) -> void:
 	if n == "end":
 		ended = true
 		print("BOT DONE ", kind, " game=%.0f real=%.1f" % [g.time, (Time.get_ticks_msec() - started) / 1000.0])
-	if shots != "" and (only.is_empty() or n in only):
+	if shots != "" and (only.is_empty() or n in only) and kind != "yard":
 		_shot(n)
 
 func _pick() -> void:
@@ -194,3 +194,130 @@ func _duel(dt: float) -> void:
 	var close: Vector3 = Kit.flat(foes[0].global_position - h.global_position)
 	if close.length() < 4.0 and foes[0].high < 1.5:
 		move = -close.normalized()
+
+# ---------------------------------------------------------------- Сынақ алаңының автопилоты
+var legs := []
+var ride_t := 0.0
+var worst := 0.0
+var view := Vector3.ZERO
+const SHOTS := [["y1_climb", 6.2, Vector3(13, 3, 5)], ["y2_glide", 11.6, Vector3(-9, 6, 11)], ["y3_back", 12.5, Vector3.ZERO]]
+var shot_i := 0
+func snap(n: String, from: Vector3) -> void:
+	view = from
+	await g.frame
+	await g.frame
+	RenderingServer.render_loop_enabled = true
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	g.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [shots, n])
+	RenderingServer.render_loop_enabled = false
+	print("SNAP ", n, " t=%.1f" % ride_t)
+	view = Vector3.ZERO
+func ride(w: Wyrm, yard: Yard, dt: float) -> void:
+	ride_t += dt
+	var p := w.global_position
+	worst = maxf(worst, w.angular_velocity.length())
+	if is_nan(p.x) or p.y < -20.0 or p.y > 400.0:
+		print("FAIL айдаһар жоғалды ", p)
+		g.get_tree().quit(1)
+	if int(ride_t * 2.0) != int((ride_t - dt) * 2.0) and "--watch" in OS.get_cmdline_user_args():
+		if "--tail" in OS.get_cmdline_user_args():
+			print("T ", w.tail_p.map(func(q): return (w.vis.affine_inverse() * q).snapped(Vector3.ONE * 0.1)))
+		print("R t=%.1f pos=%s v=%.1f vy=%.1f alt=%.1f g=%.2f eff=%.2f spread=%.2f ground=%s up=%.2f broken=%d trees=%d burn=%d" % [ride_t, p.round(), w.linear_velocity.length(), w.linear_velocity.y, w.alt, w.load_g, w.effort, w.spread, w.grounded, w.global_basis.y.y, yard.fort.broken, yard.fallen, yard.fort.burning.size()])
+	var aim := func(to: Vector3) -> void:
+		var d := (to - p).normalized()
+		g.yaw = atan2(-d.x, -d.z)
+		g.pitch = asin(clampf(d.y, -1, 1))
+	if shots != "":
+		if shot_i < SHOTS.size() and ride_t > SHOTS[shot_i][1]:
+			snap(SHOTS[shot_i][0], SHOTS[shot_i][2])
+			shot_i += 1
+	w.thrust = 0; w.brake = 0; w.tuck = 0; w.climb = 0; w.fire = false
+	if ride_t < 2.0:
+		return
+	elif ride_t < 5.0:
+		w.climb = 1.0; w.thrust = 1.0
+		aim.call(p + Vector3(0, 9, -30))
+	elif ride_t < 12.0:                      # шеңбер жасап көтеріледі
+		w.thrust = 1.0
+		if ride_t < 7.0: w.climb = 1.0
+		var a := (ride_t - 5.0) * 0.55
+		aim.call(p + Vector3(sin(a) * 30, 5, -cos(a) * 30))
+	elif ride_t < 13.0:
+		legs = [w.alt, yard.fort.broken]
+		aim.call(p + Vector3(0, 0, -30))
+		w.thrust = 1.0
+	elif not seen.has("ram"):                # мұнараны жарып өту
+		var to := yard.on(Yard.KEEP) + Vector3(0, 5.5, 0)
+		aim.call(to)
+		w.thrust = 1.0
+		w.tuck = 1.0 if Kit.flat(to - p).length() < 60.0 and p.y > to.y + 8.0 else 0.0
+		if yard.fort.broken > legs[1] + 5 or ride_t > 45.0:
+			mark("ram")
+			if shots != "":
+				_late("y4_ram", 0.30, Vector3(12, 5, -9))
+				_late("y5_fall", 1.6, Vector3.ZERO)
+			legs.append(ride_t)
+	elif ride_t < legs[2] + 9.0:
+		w.thrust = 1.0
+		if ride_t < legs[2] + 3.0: w.climb = 1.0
+		aim.call(p + Vector3(25, 8, 25) if ride_t < legs[2] + 5.0 else yard.on(Vector3(14, 0, 6)) + Vector3(0, 14, 0))
+	elif ride_t < legs[2] + 17.0 or (ride_t < legs[2] + 45.0 and yard.fort.burning.is_empty() and not seen.has("fire")):            # үйді өртеу
+		# Ең жақын ағаш бөлікті көздейді
+		var to := yard.on(Vector3(14, 0, 6)) + Vector3(0, 2.5, 0)
+		var near_d := 1e9
+		for x in yard.fort.pieces:
+			if x.wood and not x.free and x.group >= 0:
+				var dd: float = x.box.get_center().distance_to(p + w.global_basis.z * 14.0)
+				if dd < near_d:
+					near_d = dd
+					to = x.box.get_center()
+		aim.call(to)
+		w.fire = true
+		w.thrust = 0.6
+		if shots != "" and not seen.has("f1") and w.gape > 0.5 and ride_t > legs[2] + 10.2:
+			seen.append("f1")
+			_late("y6_fire", 0.0, Vector3(8, 2.5, 7))
+			_late("y7_burn", 5.5, Vector3.ZERO)
+		if Kit.flat(to - p).length() < 14.0:
+			aim.call(p + w.global_basis.z * 20 + Vector3(0, 6, 0))
+	elif not seen.has("landed"):             # қону
+		if not seen.has("fire"): mark("fire")
+		var to := yard.on(Vector3(6, 0, 60))
+		var d := Kit.flat(to - p).length()
+		aim.call(to + Vector3(0, clampf(d * 0.25, 2.0, 16.0), 0))
+		w.thrust = 0.7 if d > 30 else 0.0
+		w.brake = 1.0 if d < 34 else 0.0
+		if d < 16: aim.call(p + Kit.flat(w.global_basis.z) * 20 + Vector3(0, -4, 0))
+		if w.grounded and w.land_t > 1.2:
+			mark("landed")
+			if shots != "":
+				_late("y8_stand", 0.6, Vector3(7, 1.2, 6.5))
+				_late("y9_walk", 3.6, Vector3(9, 1.5, 2))
+			legs.append(ride_t)
+			last = p
+		elif ride_t > legs[2] + 70.0:
+			mark("nolanding")
+			_verdict(w, yard, false)
+	elif ride_t < legs[3] + 6.0:             # жаяу жүру
+		w.thrust = 1.0
+		aim.call(p + Kit.flat(Vector3(6, 0, 95) - p).normalized() * 30.0)
+	else:
+		_verdict(w, yard, true)
+
+func _verdict(w: Wyrm, yard: Yard, landed: bool) -> void:
+	var walked := Kit.flat(w.global_position - last).length()
+	var list := [["көтерілді, м %.1f" % legs[0], legs[0] > 14.0], ["мұнара бөлшегі қирады: %d" % (yard.fort.broken - legs[1]), yard.fort.broken > legs[1] + 25],
+		["ең жоғары жылдамдық %.1f м/с" % w.stats.top, w.stats.top > 18.0 and w.stats.top < 75.0], ["қанат қағу саны %d" % w.stats.flaps, w.stats.flaps > 8],
+		["от тұтанды", yard.fort.pieces.any(func(p): return p.burn >= 0.0 or p.life <= 0.0)], ["қонды", landed], ["тік тұр %.2f" % w.global_basis.y.y, w.global_basis.y.y > 0.85], ["жаяу жүрді, м %.1f" % walked, walked > 8.0], ["айналуы шектен шықпады %.1f" % worst, worst < 9.0]]
+	var bad := 0
+	for it in list:
+		print("PASS " if it[1] else "FAIL ", it[0])
+		bad += 0 if it[1] else 1
+	print("BOT DONE yard game=%.0f bad=%d" % [ride_t, bad])
+	g.get_tree().quit(1 if bad else 0)
+
+func _late(n: String, sec: float, from: Vector3) -> void:
+	if sec > 0:
+		await g.wait(sec)
+	snap(n, from)

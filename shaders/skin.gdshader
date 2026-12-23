@@ -17,6 +17,7 @@ uniform float soft = 0.0;
 uniform float pupil = 0.0;      // қарашық: 0 болса, жоқ
 uniform float slit = 0.4;       // тігінен созылуы
 uniform vec2 gaze = vec2(0.0, 0.0);
+uniform vec3 through = vec3(0.0);      // жарғақтан өтетін жарық
 varying vec3 p;
 varying vec3 pn;
 
@@ -54,5 +55,6 @@ void fragment() {
 	if (shine > 0.0) { ROUGHNESS = 0.12; SPECULAR = 0.7; AO = 1.0; }
 	SSS_STRENGTH = soft;
 	float r = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	BACKLIGHT = c * through;
 	EMISSION = c * glow + rim_tint * r * rim * 0.35 + vec3(flash * 0.6);
 }

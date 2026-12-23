@@ -71,6 +71,28 @@ func _ready() -> void:
 			if "wings" in who: x.spread = 1.0
 		if "closebaby" in who:
 			m.part.baby("ground"); m.put(m.dragon, at, p); m.dragon.look = m.cam
+		if "wyrm" in who:
+			# wyrm-fly, wyrm-up, wyrm-stand, wyrm-fire: айдаһар қатқан қалпында
+			var y := Wyrm.new(m)
+			y.freeze = true
+			y.position = at if not "stand" in who else Vector3(at.x, m.world.height(at) + Wyrm.STAND, at.z)
+			y.rotation = Vector3(-0.06, 0.0, 0.10 if not "stand" in who else 0.0)
+			m.world.add_child(y)
+			m.part.cast["Айдаһар"] = y
+			y.grounded = "stand" in who
+			y.on_ground = 1.0 if y.grounded else 0.0
+			y.spread = 0.0 if y.grounded else 1.0
+			y.effort = 0.0 if y.grounded or "glide" in who else 0.9
+			y.phase = 0.4 if "up" in who else (3.0 if "down" in who else 1.5)
+			y.load_g = 0.0 if y.grounded else 1.2
+			y.look = Vector3(0.25, -0.02, 1).normalized()
+			y.fire = "fire" in who
+			y.reset_pose()
+			m.hero.show()
+			m.hero.mount = y.seat
+			m.hero.set_process(true)
+			if not y.grounded:
+				y.arm_a = [0.5, 0.55, 0.6] if "up" in who else ([-0.35, -0.25, -0.1] if "down" in who else [0.14, 0.18, 0.24])
 		if "viv" in who:
 			var x = m.part.add(Vivern.new(m, at, 0.0), "Виверн", at - d.rotated(Vector3.UP, -1.57) * 2.6, p)
 		if "baby" in who: m.part.baby("ground"); m.put(m.dragon, at + d * 0.6 - d.rotated(Vector3.UP, 1.57) * 0.5, p); m.dragon.look = m.cam
