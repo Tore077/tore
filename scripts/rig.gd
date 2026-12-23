@@ -74,7 +74,7 @@ static func refine(src: Mesh) -> ArrayMesh:
 					n += o
 			n = n.normalized() if n.length() > 0.01 else ns[i]
 			c0.append_array([vs[i].x / span, vs[i].y / span, vs[i].z / span, 0.0])
-			c1.append_array([ns[i].x, ns[i].y, ns[i].z, 0.0])
+			c1.append_array([n.x, n.y, n.z, 0.0])
 			ns[i] = n
 		arr[Mesh.ARRAY_NORMAL] = ns
 		arr[Mesh.ARRAY_TANGENT] = null

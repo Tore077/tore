@@ -6,7 +6,7 @@ const START := Vector3(-58, 0, 66)
 const HOUSE := Vector3(50, 0, 8)
 const DOOR := Vector3(46.2, 0, 8.6)
 const MOUTH := Vector3(26, 0, -50)
-const GORGE := [Vector3(24, 0, -92), Vector3(8, 0, -116), Vector3(27, 0, -142), Vector3(3, 0, -168), Vector3(14, 0, -198), Vector3(10, 0, -216)]
+const GORGE := [Vector3(24, 0, -92), Vector3(8, 0, -116), Vector3(27, 0, -142), Vector3(3, 0, -168), Vector3(14, 0, -198), Vector3(10, 0, -234)]
 const MEADOW := Vector3(8, 0, -262)
 const TRAILS := [[Vector3(-58, 0, 66), Vector3(-30, 0, 78)], [Vector3(-30, 0, 78), Vector3(14, 0, 76)], [Vector3(14, 0, 76), Vector3(46, 0, 48)], [Vector3(46, 0, 48), Vector3(44, 0, 10)], [Vector3(44, 0, 10), Vector3(38, 0, -20)], [Vector3(38, 0, -20), Vector3(26, 0, -46)],
 	[Vector3(12, 0, -216), Vector3(8, 0, -240)]]
@@ -60,9 +60,11 @@ func shape(x: float, z: float) -> float:
 	# Айналаны қоршаған таулар
 	var e := maxf(absf(x) / 104.0, maxf((z - 30.0) / 72.0, (-z - 262.0) / 60.0 if z < -262.0 else 0.0))
 	var peak := (ridge.get_noise_2d(x, z) * 0.5 + 0.5)
-	h += smoothstep(0.86, 1.3, e) * (10.0 + peak * 34.0)
+	# Оңтүстік-батыста таулар ашылады: дауыл қабырғасы сол жақтан көрінеді
+	var gap := smoothstep(0.55, 0.88, Vector2(x, z - 30.0).normalized().dot(Vector2(-0.75, 0.66)))
+	h += smoothstep(0.86, 1.3, e) * (10.0 + peak * 34.0) * (1.0 - gap * 0.93)
 	# Көл мен шатқалдың арасындағы жота
-	var spine := smoothstep(-40.0, -66.0, z) * smoothstep(-232.0, -212.0, z)
+	var spine := smoothstep(-40.0, -66.0, z) * smoothstep(-226.0, -206.0, z)
 	h += spine * (9.0 + peak * 22.0 + small.get_noise_2d(x * 1.7, z * 1.7) * 3.0)
 	for f in FLAT:
 		var d := Vector2(x - f[0].x, z - f[0].z).length()
@@ -70,14 +72,14 @@ func shape(x: float, z: float) -> float:
 		if d < f[1] + soft:
 			h = lerpf(f[2] + small.get_noise_2d(x * 1.6, z * 1.6) * 0.45, h, smoothstep(f[1], f[1] + soft, d))
 	var gd := gorge_at(x, z)
-	if gd < 30.0 and z < -84.0 and z > -226.0:
+	if gd < 30.0 and z < -84.0 and z > -240.0:
 		var floor_h := lerpf(10.0, 13.0, clampf((-z - 92.0) / 120.0, 0.0, 1.0)) + small.get_noise_2d(x * 3.0, z * 3.0) * 0.35
 		var jut := small.get_noise_2d(x * 2.2 + 50.0, z * 2.2) * 2.0
 		var wall := smoothstep(3.6 + jut * 0.7, 9.2 + jut, gd)
 		# Қабырғасы сатылы: виверндер осы кемерлерге қонады
 		var ledge := wall * 3.0
 		wall = lerpf(wall, (floorf(ledge) + smoothstep(0.25, 0.75, ledge - floorf(ledge))) / 3.0, 0.75)
-		var ends := smoothstep(-86.0, -98.0, z) * smoothstep(-222.0, -208.0, z)
+		var ends := smoothstep(-86.0, -98.0, z) * smoothstep(-228.0, -208.0, z)
 		var top := floor_h + 17.0 + peak * 13.0
 		h = lerpf(h, lerpf(floor_h, lerpf(top, maxf(h, top), smoothstep(12.0, 30.0, gd)), wall), ends if gd > 4.0 else 1.0)
 	var lx := (x - LAKE.x) / 1.35
@@ -188,7 +190,7 @@ func _backdrop() -> void:
 			var z := sin(t) * 235.0 * k - 105.0
 			var up := smoothstep(1.0, 1.7, k) * (1.0 - smoothstep(2.3, 3.0, k) * 0.7)
 			# Батыста, дауыл жақта, таулар аласа
-			var low := lerpf(0.4, 1.0, smoothstep(-0.8, 0.4, cos(t) - sin(t) * 0.4))
+			var low := lerpf(0.05, 1.0, smoothstep(-0.95, 0.5, cos(t) - sin(t) * 0.55))
 			vs.append(Vector3(x, 2.0 + up * low * (20.0 + (n.get_noise_2d(x, z) * 0.5 + 0.5) * 125.0), z))
 			if r < nr - 1:
 				var i := r * na + a
@@ -206,7 +208,7 @@ func _backdrop() -> void:
 func _house() -> void:
 	var h := Kit.pivot(self, on(HOUSE), Vector3(0, 0, 0))
 	var stone := Land.surf("rock", Color("aaa294"), 0.7, false, 0.15)
-	var wood := Land.surf("wood", Color("b09a80"), 0.8, true)
+	var wood := Land.surf("wood", Color("aaa498"), 0.8, true)
 	var dark := Land.surf("wood", Color("6d5a48"), 0.8, true)
 	seed(21)
 	# Қалқаланған тас қабырға: батысқа қараған есігі бар
@@ -256,6 +258,7 @@ func _house() -> void:
 	Kit.part(door, Kit.box(0.05, 2.15, 1.15), dark, Vector3(0.62, 1.08, 0.42), Vector3(0, 62, 0))
 	Kit.part(h, Kit.box(6.6, 2.4, 4.8), Kit.mat(Color("0b0908"), 0.0, 0.0), Vector3(0.35, 1.25, 0))
 	notches = Kit.pivot(door, Vector3(-0.122, 0, -0.72))
+	Kit.lamp(door, Color("d5dbe2"), 0.55, 3.2, Vector3(-1.3, 1.9, -0.6))
 	var cut_m := Kit.mat(Color("d9c29a"), 0.05, 0.0)
 	# Баланікі: ұсақ, түзу сызықтар
 	for i in 6:

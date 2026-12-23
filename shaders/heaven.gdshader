@@ -15,7 +15,7 @@ uniform float flash = 0.0;
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 
 float heap(vec2 p) {
-	return texture(clouds, p).r * 0.5 + texture(clouds, p * 3.0 + 0.3).g * 0.3 + texture(clouds, p * 7.0 + 0.7).g * 0.2;
+	return texture(clouds, p).r * 0.62 + texture(clouds, p * 2.0 + 0.3).g * 0.28 + texture(clouds, p * 5.0 + 0.7).g * 0.10;
 }
 
 void sky() {
@@ -47,9 +47,9 @@ void sky() {
 	float in_wall = smoothstep(edge, edge - 0.02 - top * 0.10, d.y);
 	float puffy = heap(w + flow);
 	float side = heap(w + flow + vec2(sign(sin(atan(s.x, s.z) - an)) * 0.010, 0.016));
-	float lit = clamp(0.5 + (puffy - side) * 5.5, 0.0, 1.0);
+	float lit = clamp(0.5 + (puffy - side) * 4.6, 0.0, 1.0);
 	float high = smoothstep(edge - top * 0.8, edge, d.y);
-	vec3 dark = mix(vec3(0.05, 0.06, 0.075), low * 0.42, 0.25 + 0.45 * high);
+	vec3 dark = mix(vec3(0.07, 0.085, 0.105), low * 0.42, 0.25 + 0.45 * high);
 	vec3 bright = mix(low * 0.42 + vec3(0.02, 0.025, 0.03), low * 0.85 + warm * 0.12 + warm * pow(m, 3.0) * 0.4, high);
 	dark = mix(dark, bright, lit * lit * (0.35 + 0.65 * smoothstep(0.35, 0.7, puffy)));
 	dark = mix(dark, low * 0.55, smoothstep(0.05, 0.0, d.y) * 0.6);

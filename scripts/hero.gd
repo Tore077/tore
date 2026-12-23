@@ -29,6 +29,7 @@ var lamp: Node3D         # қолындағы шамшырақ
 var egg: Node3D          # қойнындағы жұмыртқа
 var low := 0.0
 var touch = null         # қол тигізетін нүкте
+var touch_k := 0.0
 
 func _init(game) -> void:
 	g = game
@@ -120,6 +121,8 @@ func _animate(dt: float, aiming: bool) -> void:
 		rig.play("Walk", sp / 1.7, 0.18)
 	else:
 		rig.play("Idle_Neutral", 1.0, 0.25)
+	if touch == null:
+		touch_k = 0.0
 	low = lerpf(low, 1.0 if down else 0.0, 1.0 - exp(-5.0 * dt))
 	rig.rotation.x = low * 1.42
 	rig.position = Vector3(0, low * 0.2, -low * 0.75)
@@ -190,7 +193,8 @@ func _busy(_dt: float) -> void:
 	arrow.visible = false
 	bow.global_transform = back.global_transform.orthonormalized() * Transform3D(Basis.from_euler(Vector3(0, PI, 0.55)), Vector3(0.05, -0.02, -0.24))
 	if touch != null:
-		arm_s.amount = lerpf(arm_s.amount, 1.0, 1.0 - exp(-3.0 * _dt))
+		touch_k = lerpf(touch_k, 1.0, 1.0 - exp(-2.6 * _dt))
+		arm_s.amount = touch_k
 		arm_s.goal = touch
 		arm_s.pole = Vector3.DOWN
 	elif hush > 0.01 and g.dragon.visible:

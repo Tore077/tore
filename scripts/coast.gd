@@ -172,7 +172,7 @@ func _camp() -> void:
 	for i in 10:
 		var a := TAU * i / 10.0
 		Kit.part(fire, Land.crag(720 + i % 5, 8, 10), Land.surf("rock", Color("a39a8c"), 0.8), Vector3(cos(a) * 0.75, 0.04, sin(a) * 0.75), Vector3(randf() * 60, randf() * 360, 0), Vector3.ONE * randf_range(0.14, 0.24))
-	Kit.sparks(fire, Color(1.0, 0.62, 0.22, 0.85), 80, 0.85, 0.12, {speed = 2.3, radius = 0.2, spread = 12.0, pos = Vector3(0, 0.2, 0), to = Color(0.75, 0.1, 0.02)})
+	Land.flame(fire, 1.1)
 	Kit.sparks(fire, Color(1.0, 0.7, 0.3), 16, 2.8, 0.014, {speed = 2.0, radius = 0.3, spread = 28.0, pos = Vector3(0, 0.5, 0), to = Color(1, 0.2, 0.05)})
 	fire_lamp = Kit.lamp(fire, Color("ff9444"), 4.2, 14, Vector3(0, 1.2, 0))
 	fire_lamp.shadow_enabled = true

@@ -310,6 +310,33 @@ static func crag(sd: int, cuts := 9, seg := 26) -> ArrayMesh:
 	arr[Mesh.ARRAY_VERTEX] = vs
 	return Kit.smooth(arr)
 
+## Жұмсақ жалын: бұлт суретінен жасалған жарық түйіндер.
+static func flame(parent: Node3D, big := 1.0) -> CPUParticles3D:
+	var p := Kit.sparks(parent, Color(1.0, 0.55, 0.18, 0.75), 46, 0.85, 0.1, {speed = 2.0 * big, radius = 0.17 * big, spread = 9.0, pos = Vector3(0, 0.22, 0), to = Color(0.7, 0.08, 0.01)})
+	var q := QuadMesh.new()
+	q.size = Vector2(0.62, 0.86) * big
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = pic("puff.png")
+	m.albedo_color = Color(1.5, 1.35, 1.2)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	q.material = m
+	p.mesh = q
+	p.angle_min = -180
+	p.angle_max = 180
+	p.angular_velocity_min = -60
+	p.angular_velocity_max = 60
+	var c := Curve.new()
+	c.add_point(Vector2(0, 0.55))
+	c.add_point(Vector2(0.25, 1.0))
+	c.add_point(Vector2(1, 0.15))
+	p.scale_amount_curve = c
+	return p
+
 ## Көп бөлшекті бір торға біріктіреді: сызуға жеңіл.
 static func fuse(n: Node3D, m: Material) -> void:
 	var st := SurfaceTool.new()

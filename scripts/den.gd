@@ -86,7 +86,7 @@ func _init(game) -> void:
 	var wood := Land.surf("wood", Color("6b5949"), 1.4, true)
 	for i in 5:
 		Kit.part(pit, Kit.cone(0.045, 0.065, 0.85, 7), wood, Vector3(0, 0.14, 0), Vector3(74, i * 72, 0))
-	flame = Kit.sparks(pit, Color(1.0, 0.62, 0.22, 0.85), 80, 0.8, 0.12, {speed = 2.2, radius = 0.2, spread = 12.0, pos = Vector3(0, 0.2, 0), to = Color(0.75, 0.1, 0.02), on = false})
+	flame = Land.flame(pit)
 	sparks = Kit.sparks(pit, Color(1.0, 0.7, 0.3), 14, 2.6, 0.014, {speed = 1.9, radius = 0.3, spread = 28.0, pos = Vector3(0, 0.5, 0), to = Color(1, 0.2, 0.05), on = false})
 	glow = Kit.lamp(pit, Color("ffae70"), 0.0, 15, Vector3(0, 1.1, 0))
 	glow.shadow_enabled = true
@@ -103,7 +103,7 @@ func light(night: bool) -> void:
 	env.background_color = Color("020203")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("4a5668") if not night else Color("3a4158")
-	env.ambient_light_energy = 0.62 if not night else 0.42
+	env.ambient_light_energy = 0.9 if not night else 0.6
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL

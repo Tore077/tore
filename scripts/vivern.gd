@@ -28,10 +28,14 @@ func _init(game, p: Vector3, up: float, hunter := true, k := 0.62) -> void:
 	high = up
 	hunt = hunter
 	size_k = k
-	hp = 26.0 if hunter else 34.0
+	hp = 26.0 if hunter else 28.0
 	rig = Rig.new("wyvern", k, {"Main": [Color("3f3a33")], "Belly": [Color("6d5c46")], "Claws": [Color("191512")], "Dragon/Eyes": [Color("55402f")], "Eyes/Eyes": [Color("c9b06a"), 0.25, 0.6]})
 	for m in rig.mats:
 		m.set_shader_parameter("rim", 0.08)
+		if m.get_shader_parameter("tint") == Color("c9b06a"):
+			m.set_shader_parameter("pupil", 0.4)
+			m.set_shader_parameter("slit", 0.3)
+			m.set_shader_parameter("gaze", Vector2(-0.4, 0.0))
 	add_child(rig)
 	var body := rig.hold("Body")
 	var head := rig.hold("Head")
@@ -122,9 +126,13 @@ func _process(dt: float) -> void:
 		"fly":
 			var d := Kit.flat(at - global_position)
 			goal_y = 1.8 if d.length() > 4.0 else 0.0
-			_move(d.normalized() * minf(8.5, d.length() * 3.0 + 1.0) * dt, true)
+			_move(d.normalized() * minf(12.0, d.length() * 3.0 + 3.0) * dt, true)
 			Kit.face(self, d, dt, 6)
-			if d.length() < 0.8 or t > 6.0:
+			# Жүгіріп бара жатқанды ұшып келе жатып-ақ байқайды
+			if g.part.can_be_eaten() and to.length() < 6.0 and high + drop < 4.0 and Kit.flat(h.vel).length() > 3.6:
+				_go("wind")
+				g.sfx("roar", 1.7)
+			elif d.length() < 0.8 or t > 6.0:
 				_go("search")
 				bites = 0
 		"search":
@@ -138,12 +146,12 @@ func _process(dt: float) -> void:
 				g.sfx("beat", 0.8)
 		"wind":
 			Kit.face(self, to, dt, 8)
-			if t > 0.85:
+			if t > 0.85 or (t > 0.45 and Kit.flat(h.vel).length() > 3.6):
 				_go("lunge")
-				from = to.normalized()
+				from = (to + Kit.flat(h.vel) * 0.4).normalized()
 		"lunge":
-			_move(from * 11.0 * dt)
-			if t < 0.42 and to.length() < 1.0 + size_k * 0.7:
+			_move(from * 13.5 * dt)
+			if t < 0.5 and to.length() < 1.0 + size_k * 0.7:
 				if h.safe <= 0:
 					bites = 9
 				h.hurt(global_position)
@@ -231,7 +239,7 @@ func h_pos() -> Vector3:
 func _fight(dt: float) -> float:
 	if not is_instance_valid(prey) or t < 0.02 and state == "circle":
 		var q: Node3D = g.part.cast.get("Қырау")
-		prey = q if q and randf() < 0.72 else g.hero
+		prey = q if q and randf() < 0.8 else g.hero
 	var to := Kit.flat(prey.global_position - global_position)
 	var d := to.length()
 	match state:
@@ -242,7 +250,7 @@ func _fight(dt: float) -> float:
 			_move(v.normalized() * minf(7.5 * dt, v.length()), true)
 			Kit.face(self, v if v.length() > 1.0 else to, dt, 5)
 			if t > 1.9 and g.time > g.turn and g.fighting:
-				g.turn = g.time + 1.5
+				g.turn = g.time + 1.9
 				_go("dive_w")
 				g.sfx("roar", 1.6)
 			return 3.6 + sin(g.time * 1.3 + phase) * 0.6
@@ -265,7 +273,7 @@ func _fight(dt: float) -> float:
 			if d > 2.4:
 				_move(to.normalized() * 2.6 * dt)
 			elif t > 0.9 and g.time > g.turn:
-				g.turn = g.time + 0.9
+				g.turn = g.time + 1.3
 				_go("wind2")
 			if t > 4.2:
 				_go("circle")

@@ -23,6 +23,7 @@ func _init(game) -> void:
 	g = game
 	rig = Rig.new("deer", 0.5, {"Main": [Color("b9b3a8")], "Main_Light": [Color("d3cdc2")], "Main_Dark": [Color("8d877d")], "Hooves": [Color("2b2723")], "Eye_Lighter": [Color("2a1c12")], "Eye_Black": [Color("0c0806"), 0.0, 0.8], "Eye_White": [Color("4b3a2c")]})
 	add_child(rig)
+	rig.model.scale.x *= 1.24     # жылқыдай кеуделі
 	for m in rig.mats:
 		m.set_shader_parameter("rim", 0.1)
 	# Құлағы қысқарып, мойны мен басы жылқыға ұқсайды
@@ -71,7 +72,7 @@ func _feathers(w: Node3D, s: int, x0: float, x1: float, n: int, l0: float, l1: f
 		var o := Vector3(lerpf(x0, x1, u) * s, up, 0.02)
 		var l := lerpf(l0, l1, sin(u * PI * 0.6 + 0.3))
 		var d := Vector3(sin(fan * u * 1.7) * s, 0, -cos(fan * u * 1.7))
-		var side := Vector3(-d.z, 0, d.x) * 0.075
+		var side := Vector3(-d.z, 0, d.x) * 0.108
 		var pts := [o, o + d * l * 0.5 + Vector3(0, 0.03, 0), o + d * l * 0.86 + Vector3(0, 0.01, 0), o + d * l + Vector3(0, -0.03, 0)]
 		var ws := [0.7, 1.0, 0.8, 0.12]
 		var tri := []

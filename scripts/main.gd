@@ -7,6 +7,7 @@ const ORDER := ["cave", "valley", "open", "arena", "choice"]
 const SAVE := "user://part1.cfg"
 
 var part: Part1            # жаңа сюжеттің бірінші бөлігі
+var idle := false          # тек суретке түсіру: мәзір де, тарау да басталмайды
 var old := false           # ескі тарау (--old): қысқы аңғар
 var chase = null           # ұшу кезіндегі камера: {pos, look, fov}
 
@@ -145,7 +146,7 @@ func apply_opts() -> void:
 		env.volumetric_fog_albedo = Color("c9ccd0")
 		env.volumetric_fog_length = 110
 	env.volumetric_fog_sky_affect = 0.0
-	get_viewport().msaa_3d = Viewport.MSAA_4X if opts.high else Viewport.MSAA_DISABLED
+	get_viewport().msaa_3d = (Viewport.MSAA_4X if old else Viewport.MSAA_2X) if opts.high else Viewport.MSAA_DISABLED
 	get_viewport().scaling_3d_scale = 1.0 if opts.high else 0.75
 
 ## Күн мен түн: жарықтың бағыты, түсі, тұман мен аспан сағатқа қарай өзгереді.
@@ -208,6 +209,7 @@ func place(kind: String) -> void:
 	chase = null
 	if kind in Part1.WORLDS:
 		world = part.make(kind)
+		randomize()     # әлем әрдайым бірдей құрылады, ал ойын барысы кездейсоқ
 		add_child(world)
 		env.glow_enabled = true
 		env.adjustment_enabled = true
@@ -484,6 +486,8 @@ func living() -> Array:
 func loose(k: float) -> void:
 	hero.rest = 0.22
 	sfx("shoot", 0.85 + k * 0.25)
+	if part.scene == "gorge":
+		part.noise(hero.global_position, 13.0)
 	var o := cam.global_position
 	var f := -cam.global_basis.z
 	var hit := o + f * 42.0
@@ -697,6 +701,10 @@ func goblins(at: Array) -> void:
 
 # ---------------------------------------------------------------- Тарау
 func play() -> void:
+	if idle:
+		part.active = true
+		part.props()
+		return
 	if not old:
 		part.play()
 		return

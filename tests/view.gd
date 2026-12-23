@@ -18,9 +18,11 @@ func _ready() -> void:
 		if a.begins_with("--thin="): Land.thin = float(a.trim_prefix("--thin="))
 		if a.begins_with("--v="): views.append(a.trim_prefix("--v=").split("|"))
 	m = load("res://main.tscn").instantiate()
+	m.idle = true
 	add_child(m)
 	if lite: m.opts.high = false
-	for i in 4: await get_tree().process_frame
+	m.ui.veil.hide(); m.wolf.hide(); m.boss.hide()
+	for i in 2: await get_tree().process_frame
 	say("ready")
 	m.in_menu = false
 	for c in m.ui.root.get_children(): c.hide()
@@ -41,12 +43,18 @@ func _ready() -> void:
 		var d := Kit.flat(p - q).normalized()
 		m.hero.global_position = Vector3(0, -400, 0)
 		m.hero.hide()
-		if "ulan" in who: m.part.add(Ulan.new(m), "Ұлан", Den.BED, Den.BED + Vector3(0, 0, 5)).want_awake = 1.0
+		if "ulan" in who:
+			var u: Ulan = m.part.add(Ulan.new(m), "Ұлан", Den.BED, Den.BED + Vector3(0, 0, 5))
+			if not "asleep" in who:
+				u.want_awake = 1.0; u.awake = 1.0; u.wake()
+			if "egg" in who: u.want_lift = 1.0; u.lift = 1.0
 		if "hero" in who: m.hero.show(); m.put(m.hero, at, p)
 		if "qyrau" in who: m.part.add(Qyrau.new(m), "Қырау", at + d.rotated(Vector3.UP, 1.57) * 1.1, p)
 		if "pyraq" in who:
 			var x = m.part.add(Pyraq.new(m), "Пырақ", at + d.rotated(Vector3.UP, -1.57) * 2.6, p + d.rotated(Vector3.UP, -1.57) * 14.0)
 			if "wings" in who: x.spread = 1.0
+		if "closebaby" in who:
+			m.part.baby("ground"); m.put(m.dragon, at, p); m.dragon.look = m.cam
 		if "viv" in who:
 			var x = m.part.add(Vivern.new(m, at, 0.0), "Виверн", at - d.rotated(Vector3.UP, -1.57) * 2.6, p)
 		if "baby" in who: m.part.baby("ground"); m.put(m.dragon, at + d * 0.6 - d.rotated(Vector3.UP, 1.57) * 0.5, p); m.dragon.look = m.cam

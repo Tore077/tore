@@ -41,6 +41,9 @@ func _init(game) -> void:
 			elif c == Color("8a4a22"): m.set_shader_parameter("tint", Color("866140"))
 			elif c == Color("8f3f22"): m.set_shader_parameter("tint", Color("63392a"))
 			m.set_shader_parameter("rim", 0.1)
+		eye_mat.set_shader_parameter("pupil", 0.7)
+		eye_mat.set_shader_parameter("slit", 0.8)
+		eye_mat.set_shader_parameter("gaze", Vector2(-0.35, 0.0))
 	head = rig.hold("Head")
 	# Қарашықтары мен қабақтары: тірі көрінуі үшін
 	belly = Kit.lamp(self, Color("ff9a4a"), 0.5, 3.0, Vector3(0, 0.5, 0.9))
@@ -54,7 +57,7 @@ func reset() -> void:
 	belly.light_energy = 0.5
 	belly.light_color = Color("ff9a4a")
 	belly_mat.set_shader_parameter("glow", 0.04)
-	eye_mat.set_shader_parameter("tint", Color("150b10"))
+	eye_mat.set_shader_parameter("tint", Color("150b10") if g.old else Color("b9762a"))
 	eye_mat.set_shader_parameter("glow", 0.0)
 	cool = 0
 	breath = 0

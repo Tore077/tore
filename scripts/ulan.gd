@@ -20,6 +20,9 @@ func _init(game) -> void:
 		m.set_shader_parameter("rim", 0.05)
 		if m.get_shader_parameter("tint") == Color("e0a24a"):
 			eye = m
+	eye.set_shader_parameter("pupil", 0.62)
+	eye.set_shader_parameter("slit", 0.28)
+	eye.set_shader_parameter("gaze", Vector2(-0.42, 0.0))
 	# Арқасына шаң мен тас қонған, мүйізі сынған
 	var stone := Land.surf("rock", Color("8f8a80"), 0.8, true, 0.3)
 	var horn := Land.surf("wood", Color("a39a8a"), 0.7, true)
@@ -71,16 +74,17 @@ func _process(dt: float) -> void:
 		rig.now = "stand"
 	var br := sin(time * 0.9)
 	# Жерге жатқан қалпы: аяғы астында, денесі алға еңкейген
-	rig.position = Vector3(0, -1.5 + br * 0.03 + awake * 0.12, 0)
-	rig.rotation.x = 0.62 - awake * 0.12
+	rig.position = Vector3(0, -1.75 + br * 0.03 + awake * 0.1, -1.5)
+	rig.rotation.x = 1.02 - awake * 0.10
+	eggs.visible = lift > 0.2
 	var talk: float = (sin(time * 5.0) * 0.05 + sin(time * 8.3) * 0.03) if g.speaking == self else 0.0
 	rig.pose.turns[rig.bone("Body")] = Quaternion.from_euler(Vector3(br * 0.02, 0, 0))
-	rig.pose.turns[rig.bone("Neck")] = Quaternion.from_euler(Vector3(0.75 - awake * 0.85 + br * 0.03, 0.1 * (1.0 - awake), 0))
-	rig.pose.turns[rig.bone("Head")] = Quaternion.from_euler(Vector3(0.1 - awake * 0.42 + talk, sin(time * 0.3) * 0.1 * awake, 0.12 * (1.0 - awake)))
+	rig.pose.turns[rig.bone("Neck")] = Quaternion.from_euler(Vector3(0.1 - awake * 0.72 + br * 0.03, 0.25 * (1.0 - awake), 0))
+	rig.pose.turns[rig.bone("Head")] = Quaternion.from_euler(Vector3(0.05 - awake * 0.42 + talk, sin(time * 0.3) * 0.1 * awake, 0.12 * (1.0 - awake)))
 	for s: String in ["L", "R"]:
 		var q := 1.0 if s == "L" else -1.0
 		var up: float = lift if q * eggs.position.x > 0 else 0.0
-		rig.pose.turns[rig.bone("Wing1." + s)] = Quaternion.from_euler(Vector3(0, 0, q * (up * 0.95 - 0.12)))
+		rig.pose.turns[rig.bone("Wing1." + s)] = Quaternion.from_euler(Vector3(0, 0, q * (up * 0.85 - 0.30)))
 	for i in 4:
 		rig.pose.turns[rig.bone("Tail%d" % (i + 1))] = Quaternion.from_euler(Vector3(-0.18, 0.32, 0))
 	breath.light_energy = awake * (0.5 + 0.25 * br)

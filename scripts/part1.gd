@@ -51,11 +51,11 @@ func step(p: Vector3, sp: float) -> void:
 	var run := sp > 3.6
 	if scree:
 		g.sfx("pebble", 0.9 + randf() * 0.2)
-	noise(p, (27.0 if run else 13.0) if scree else (17.0 if run else 4.0))
+	noise(p, (28.0 if run else 13.0) if scree else (23.0 if run else 4.0))
 
 ## Дыбыс шықты: виверндер естиді, жерде толқын көрінеді.
 func noise(p: Vector3, r: float) -> void:
-	loud = maxf(loud, r / 27.0)
+	loud = maxf(loud, r / 28.0)
 	if g.bot and r > 6.0:
 		print("BOT noise %.0f at %s scree=%s" % [r, p.round(), g.world.on_scree(p)])
 	for v in viverns:
@@ -156,6 +156,7 @@ func clear() -> void:
 	g.ui.hint("")
 
 func add(n: Node3D, called: String, at: Vector3, face = null) -> Node3D:
+	randomize()          # модельдер өз пішіні үшін тұрақты сан қолданады, содан кейін қайта араластырамыз
 	g.add_child(n)
 	cast[called] = n
 	g.put(n, at, face)
@@ -263,7 +264,8 @@ func do_home() -> void:
 	g.put(h, Jaylau.START + Vector3(-7, 0, 3), Jaylau.START)
 	auto = Kit.flat(Jaylau.START - h.global_position).normalized() * 0.62
 	# Артында дауыл қабырғасы, алдында көл
-	g.shot(Jaylau.START + Vector3(9, 1.6, -5.5), h.global_position + Vector3(0, 3.4, 0), 52)
+	var o: Vector3 = g.world.on(Jaylau.START)
+	g.shot(o + Vector3(4.2, 1.25, -3.4), o + Vector3(-7, 3.0, 3.6), 50)
 	g.ui.fade(0.0, 2.2)
 	await g.wait(4.2)
 	auto = Vector3.ZERO
@@ -332,7 +334,7 @@ func do_den() -> void:
 	g.cut = true
 	g.sfx("pebble", 0.6)
 	g.shake = 0.4
-	g.shot(Den.BED + Vector3(3.4, 1.0, 7.4), Den.BED + Vector3(-0.2, 1.5, 1.2), 46)
+	g.shot(Den.BED + Vector3(4.6, 1.5, 9.4), Den.BED + Vector3(-0.2, 1.7, 1.2), 46)
 	await g.wait(1.1)
 	u.wake()
 	g.mark("wake")
@@ -450,7 +452,7 @@ func _born(w: Den, heat: float) -> void:
 	var shell := Land.surf("rock", Color("d9b48a"), 2.0, true, 0.0, 0.5, 0.5)
 	for i in 9:
 		var a := i * 0.7
-		Kit.part(w, Kit.tris([Vector3(-0.07, 0, 0), Vector3(0.07, 0, 0.01), Vector3(0.01, 0.05, 0.11)]), shell, spot + Vector3(cos(a) * randf_range(0.2, 0.42), 0.02, sin(a) * randf_range(0.2, 0.42)), Vector3(randf_range(-20, 20), i * 50, 0))
+		Kit.part(w, Kit.tris([Vector3(-0.04, 0, 0), Vector3(0.04, 0, 0.01), Vector3(0.01, 0.035, 0.065)]), shell, spot + Vector3(cos(a) * randf_range(0.2, 0.42), 0.02, sin(a) * randf_range(0.2, 0.42)), Vector3(randf_range(-20, 20), i * 50, 0))
 	baby("ground")
 	d.size = 0.15
 	# Алдымен Еренге емес, отқа қарайды
@@ -579,7 +581,7 @@ func do_pyraq() -> void:
 	var w: Jaylau = g.world
 	baby("shoulder")
 	g.tune("dawn")
-	g.put(h, Vector3(11, 0, -221), Jaylau.MEADOW)
+	g.put(h, Vector3(11, 0, -224), Jaylau.MEADOW)
 	var p: Pyraq = add(Pyraq.new(g), "Пырақ", Jaylau.MEADOW + Vector3(2, 0, -8), Vector3(30, 0, -262))
 	g.cut = true
 	g.shot(p.global_position + Vector3(6.5, 1.5, 6.0), p.global_position + Vector3(0, 1.3, 0), 44)

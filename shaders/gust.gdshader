@@ -17,5 +17,5 @@ void fragment() {
 	float w = smoothstep(0.35, 0.0, abs(along - p * 1.7 + 0.35));
 	float side = smoothstep(0.5, 0.0, abs(UV.x - 0.5));
 	ALBEDO = mix(vec3(0.55, 0.78, 0.92), vec3(0.95, 0.98, 1.0), seed);
-	ALPHA = w * side * (0.3 + 0.5 * seed) * strong * smoothstep(3.0, 14.0, dist) * smoothstep(240.0, 90.0, dist);
+	ALPHA = (0.10 + w) * side * (0.45 + 0.55 * seed) * strong * smoothstep(3.0, 12.0, dist) * smoothstep(260.0, 110.0, dist);
 }

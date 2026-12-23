@@ -7,6 +7,7 @@ uniform vec3 lit : source_color = vec3(0.34, 0.38, 0.43);
 uniform vec3 haze : source_color = vec3(0.12, 0.14, 0.17);
 uniform float reach = 330.0;
 uniform float flash = 0.0;
+uniform float thick = 1.0;
 uniform vec3 bolt = vec3(0.0);
 varying float seed;
 varying float dist;
@@ -33,5 +34,5 @@ void fragment() {
 	c += vec3(0.62, 0.72, 1.0) * flash * near * t.r * 1.6;
 	c = mix(c, haze, smoothstep(reach * 0.2, reach, dist));
 	ALBEDO = c;
-	ALPHA = t.a * smoothstep(8.0, 30.0, dist) * smoothstep(reach, reach * 0.75, dist);
+	ALPHA = t.a * thick * smoothstep(8.0, 30.0, dist) * smoothstep(reach, reach * 0.75, dist);
 }

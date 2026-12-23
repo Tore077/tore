@@ -60,7 +60,7 @@ func _init(game) -> void:
 	gusts = ShaderMaterial.new()
 	gusts.shader = preload("res://shaders/gust.gdshader")
 	var ribbon := QuadMesh.new()
-	ribbon.size = Vector2(0.13, 26.0)
+	ribbon.size = Vector2(0.24, 26.0)
 	ribbon.orientation = PlaneMesh.FACE_Y
 	var gs := []
 	for i in 2600:
@@ -217,17 +217,19 @@ func _process(dt: float) -> void:
 	gusts.set_shader_parameter("strong", 1.0 - calm)
 	# Дауылдың ортасы: бұлт ашылып, күн түседі
 	var env: Environment = g.env
-	env.ambient_light_energy = lerpf(0.75, 1.25, calm)
+	env.ambient_light_energy = lerpf(1.1, 1.3, calm)
 	env.fog_density = lerpf(0.0045, 0.0014, calm)
 	env.fog_light_color = Color("2b333a").lerp(Color("9aa7ad"), calm)
 	g.moon.light_energy = lerpf(0.65, 2.1, calm)
 	g.moon.light_color = Color("c4d2de").lerp(Color("ffe6c4"), calm)
 	for it in [["zenith", Color("2b343d"), Color("6b93b8")], ["low", Color("3a444c"), Color("b9c2c4")], ["warm", Color("8b8f8c"), Color("ffe2b8")]]:
 		sky.set_shader_parameter(it[0], it[1].lerp(it[2], calm))
-	sky.set_shader_parameter("cover", lerpf(0.95, 0.12, calm))
-	clouds.set_shader_parameter("dark", Color("0d1014").lerp(Color("6d7883"), calm))
-	clouds.set_shader_parameter("lit", Color("58626d").lerp(Color("f1ece2"), calm))
-	clouds.set_shader_parameter("haze", Color("1f252b").lerp(Color("aeb9be"), calm))
+	sky.set_shader_parameter("cover", lerpf(0.95, 0.10, calm))
+	sky.set_shader_parameter("storm", lerpf(2.2, 0.75, calm))
+	clouds.set_shader_parameter("thick", lerpf(1.0, 0.5, calm))
+	clouds.set_shader_parameter("dark", Color("161b21").lerp(Color("5f6b77"), calm))
+	clouds.set_shader_parameter("lit", Color("76828e").lerp(Color("e2dccf"), calm))
+	clouds.set_shader_parameter("haze", Color("2a323a").lerp(Color("a9b6bd"), calm))
 
 func clear_at(_p: Vector3) -> bool: return true
 func height(_p: Vector3) -> float: return SEA
