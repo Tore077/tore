@@ -1,0 +1,27 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://bjtkp752m6mmx"
+path.bptc="res://.godot/imported/bark_n.webp-42ab6e53937ddb1639048143a38731ff.bptc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://world/data/bark_n.webp"
+dest_files=["res://.godot/imported/bark_n.webp-42ab6e53937ddb1639048143a38731ff.bptc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=1
+slices/vertical=4

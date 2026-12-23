@@ -46,8 +46,10 @@ def curve(pts, n=60, wob=3., seed=0):
     e = np.sin(np.linspace(0, np.pi, n)) ** .5 * wob; q[:, 0] += e * perlin(q[:, 0] * .05, q[:, 1] * .05, 300 + seed) * 2; q[:, 1] += e * perlin(q[:, 0] * .05 + 9, q[:, 1] * .05, 301 + seed) * 2; return q
 RIVERS = {"Ұзынсу": [(1130, 600), (1090, 660), (1120, 730), (1130, 800), (1080, 870), (1030, 930), (1000, 1000)], "Қарасу": [(930, 670), (1010, 725), (1080, 760), (1130, 800)], "Жапырақты": [(380, 730), (300, 775), (240, 830), (170, 880), (90, 910)], "Желсу": [(1880, 690), (1840, 775), (1800, 830), (1825, 920), (1800, 1010)], "Мұзарық": sh(280, 40, [(760, 235), (720, 160), (740, 70), (735, 0)]), "Кері өзен": sh(470, 170, [(2335, 440), (2290, 500), (2245, 590), (2190, 660), (2215, 740), (2160, 790), (2090, 800), (1990, 850), (1930, 870)]), "Шағала": sh(0, 430, [(430, 700), (400, 760), (330, 800), (240, 830)]), "Ұйқысу": [(905, 1130), (860, 1200), (830, 1270), (850, 1380)]}
 ROADS = [["aqjar", "tasqaqpa", "ordatas"], ["ordatas", "eskikopir", "qaqpatau"], ["ordatas", "jelqala"], ["ordatas", "tuzaqala"], ["tuzaqala", "aqjar"], ["jelqala", "oshaq"], ["ordatas", "sarqyt"], ["sarqyt", "shynyqala"], ["jelqala", "iyq"], ["qaqpatau", "qyraukent"], ["aqjar", "shamqorgan"], ["tasqaqpa", "atagash"], ["sarqyt", "tuiyqport"], ["eskikopir", "ushyrau"], ["shynyqala", "atbazar"], ["kesh", "jetikapitan"], ["qyraukent", "algashqy"], ["algashqy", "aiazana"], ["shynyqala", "shaiqas"], ["atbazar", "tottemir"], ["iyq", "alaqan"], ["qaqpatau", "korikti"]]
-def main():
-    global POOL
+def shape(k=None):
+    """Жағалау мен өлкелер. 3D әлем де осыны пайдаланады (tools/world), сондықтан жер картамен дәл келеді."""
+    global POOL, K, PW, PH
+    if k: K = k; PW, PH = int(W * K), int(H * K)
     POOL = multiprocessing.get_context("fork").Pool(os.cpu_count()); y, x = np.mgrid[0:PH, 0:PW].astype("f4") / K
     n1, n2, n3 = field(.006, 6, 11), field(.03, 5, 21), field(.004, 3, 31); wx, wy = x + n1 * 70 + n2 * 16, y + field(.006, 6, 41) * 70 + n2 * 14
     ks = list(LAND); L = np.full((PH, PW), -1e3, "f4"); L2 = L.copy(); reg = np.zeros((PH, PW), "u1")
@@ -67,6 +69,9 @@ def main():
     vx, vy = x + n1 * 60 + n2 * 18, y + n3 * 50 + n2 * 18; best = np.full((PH, PW), 1e9, "f4"); ty = np.zeros((PH, PW), "u1")
     for k, a, b in SEEDS: d = np.hypot(vx - a, vy - b); m = d < best; best[m] = d[m]; ty[m] = RID.index(k)
     m = reg == RID.index("tylsym"); reg[m] = ty[m]; m = isl | (~land & (do < 9) & (I > -.4)); reg[m] = ir[m]
+    return x, y, n1, n2, n3, wx, wy, land, main_, isl, reg, di, do
+def main():
+    x, y, n1, n2, n3, wx, wy, land, main_, isl, reg, di, do = shape()
     # бедер
     n5_ = field(.05, 3, 151); mt = np.zeros((PH, PW), "f4"); rd = field(.018, 6, 61, True) * .5 + .5; rd2 = field(.05, 4, 71, True) * .5 + .5
     for pts, w, k in RANGES:

@@ -1,0 +1,181 @@
+class_name WFlora extends Node3D
+## Орман. Алыста суреттер (320 м шаршымен жүктеледі), жақында нағыз модельдер.
+const CELL := 320.0
+const CW := 104
+const CH := 50
+const KINDS := ["oak", "ash", "aspen", "pine", "giant", "dead"]
+var g: WGround
+var head: PackedInt32Array
+var blob: PackedByteArray
+var base := 0
+var live := {}                      # шаршы -> MultiMeshInstance3D
+var data := {}                      # шаршы -> PackedFloat32Array
+var far_mat: ShaderMaterial
+var quad: ArrayMesh
+var radius := 2700.0
+var mid := 135.0
+var close := 56.0
+var near_sets := {}                 # "oak0_0" -> MultiMeshInstance3D
+var _at := Vector3(1e9, 0, 0)
+var _job := -1
+var _out := {}
+
+func setup(ground: WGround) -> void:
+	g = ground
+	blob = FileAccess.get_file_as_bytes("res://world/data/forest.dat")
+	base = CW * CH * 12
+	head = blob.slice(0, base).to_int32_array()
+	var info := WMesh.info("trees")
+	far_mat = ShaderMaterial.new()
+	far_mat.shader = preload("res://world/far.gdshader")
+	far_mat.set_shader_parameter("far_map", load("res://world/data/far.webp"))
+	far_mat.set_shader_parameter("far_nrm", load("res://world/data/far_n.webp"))
+	far_mat.set_shader_parameter("light_map", load("res://world/data/light.png"))
+	var sz := []
+	for k in KINDS:
+		sz.append(Vector4(info[k + "0_0"].rad, info[k + "0_0"].cy, 0, 0))
+	far_mat.set_shader_parameter("size", sz)
+	far_mat.set_shader_parameter("near", mid)
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, 1, 0), Vector3(1, 1, 0), Vector3(-1, -1, 0), Vector3(1, -1, 0)])
+	a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)])
+	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 1, 3, 2])
+	quad = ArrayMesh.new()
+	quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	for k in KINDS.size():
+		for v in 2:
+			for lod in 2:
+				var n := "%s%d_%d" % [KINDS[k], v, lod]
+				if not info.has(n):
+					continue
+				var big := 2.6 if KINDS[k] == "giant" else 1.0
+				var fade := Vector2(0.0, close * big) if lod == 0 else Vector2(close * big, mid * big)
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_custom_data = true
+				mm.mesh = WMesh.make("trees", n, {bark = _mat("bark", info[n].bark, fade), leaf = _mat("leaf", info[n].leaf, fade)})
+				var mi := MultiMeshInstance3D.new()
+				mi.multimesh = mm
+				mi.custom_aabb = AABB(Vector3(-20000, -100, -10000), Vector3(40000, 2000, 20000))
+				if lod:
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				add_child(mi)
+				near_sets[n] = mi
+
+func _mat(kind: String, layer: float, fade: Vector2) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/%s.gdshader" % kind)
+	m.set_shader_parameter("layer", layer)
+	m.set_shader_parameter("fade", fade)
+	m.set_shader_parameter("light_map", load("res://world/data/light.png"))
+	if kind == "leaf":
+		m.set_shader_parameter("leaves", load("res://world/data/leaves.webp"))
+	else:
+		m.set_shader_parameter("bark", load("res://world/data/bark.webp"))
+		m.set_shader_parameter("bark_n", load("res://world/data/bark_n.webp"))
+	return m
+
+func _load(c: int) -> PackedFloat32Array:
+	if not data.has(c):
+		var o := head[c * 3]
+		var n := head[c * 3 + 2]
+		data[c] = blob.slice(base + o, base + o + head[c * 3 + 1]).decompress(n * 64, FileAccess.COMPRESSION_DEFLATE).to_float32_array() if n else PackedFloat32Array()
+	return data[c]
+
+## budget: бір кадрда неше шаршы жүктеуге болады
+func follow(p: Vector3, budget := 5) -> void:
+	var cx := int((p.x + 16500.0) / CELL)
+	var cz := int((p.z + 8000.0) / CELL)
+	var r := ceili(radius * 1.7 / CELL)
+	var todo := []
+	for j in range(maxi(0, cz - r), mini(CH, cz + r + 1)):
+		for i in range(maxi(0, cx - r), mini(CW, cx + r + 1)):
+			var c := j * CW + i
+			if head[c * 3 + 2] == 0 or live.has(c):
+				continue
+			var d := Vector2((i + 0.5) * CELL - 16500.0 - p.x, (j + 0.5) * CELL - 8000.0 - p.z).length()
+			if d < radius + CELL * 0.75:
+				todo.append([d, c])
+	if todo.size() > budget:
+		todo.sort_custom(func(a, b): return a[0] < b[0])
+	for k in mini(budget, todo.size()):
+		_spawn(todo[k][1])
+	for c in live.keys():
+		var q := Vector2((c % CW + 0.5) * CELL - 16500.0 - p.x, (c / CW + 0.5) * CELL - 8000.0 - p.z).length()
+		if q > radius + CELL * 2.0:
+			live[c].queue_free()
+			live.erase(c)
+			data.erase(c)
+	if _job >= 0 and WorkerThreadPool.is_task_completed(_job):
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
+		for n in near_sets:
+			var b: PackedFloat32Array = _out.get(n, PackedFloat32Array())
+			var mm: MultiMesh = near_sets[n].multimesh
+			var cnt := b.size() / 16
+			if mm.instance_count < cnt:
+				mm.instance_count = cnt + 64
+			mm.visible_instance_count = cnt
+			if cnt:
+				b.resize(mm.instance_count * 16)
+				mm.buffer = b
+	if _job < 0 and p.distance_to(_at) > 9.0:
+		_at = p
+		var src := []
+		var rr := ceili(mid * 2.6 / CELL)
+		for j in range(maxi(0, cz - rr), mini(CH, cz + rr + 1)):
+			for i in range(maxi(0, cx - rr), mini(CW, cx + rr + 1)):
+				if head[(j * CW + i) * 3 + 2]:
+					src.append(_load(j * CW + i))
+		_job = WorkerThreadPool.add_task(_near.bind(src, p))
+
+func _near(src: Array, p: Vector3) -> void:
+	var o := {}
+	for n in near_sets:
+		o[n] = PackedFloat32Array()
+	var c0 := close + 10.0
+	var m0 := mid + 12.0
+	for a: PackedFloat32Array in src:
+		for i in range(0, a.size(), 16):
+			var dx := a[i + 3] - p.x
+			var dz := a[i + 11] - p.z
+			var k := int(a[i + 12])
+			var big := 2.6 if k == 4 else 1.0
+			var lim := m0 * big
+			if dx > lim or dx < -lim or dz > lim or dz < -lim:
+				continue
+			var dy := a[i + 7] - p.y
+			var d := sqrt(dx * dx + dy * dy + dz * dz)
+			if d > lim:
+				continue
+			var v := int(a[i + 15]) if k != 4 else 0
+			var s := a[i]
+			var co := cos(a[i + 13]) * s
+			var si := sin(a[i + 13]) * s
+			var row := PackedFloat32Array([co, 0.0, si, a[i + 3], 0.0, s, 0.0, a[i + 7], -si, 0.0, co, a[i + 11], a[i + 12], a[i + 13], a[i + 14], a[i + 15]])
+			if d < c0 * big:
+				o["%s%d_0" % [KINDS[k], v]].append_array(row)
+			if d > (close - 24.0) * big:
+				o["%s%d_1" % [KINDS[k], v]].append_array(row)
+	_out = o
+
+func _spawn(c: int) -> void:
+	var b := _load(c)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = b.size() / 16
+	mm.buffer = b
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = far_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var x := (c % CW) * CELL - 16500.0
+	var z := (c / CW) * CELL - 8000.0
+	var bb := g.bounds(x, z, CELL)
+	mi.custom_aabb = AABB(Vector3(x - 40, bb.x - 10, z - 40), Vector3(CELL + 80, bb.y - bb.x + 130, CELL + 80))
+	add_child(mi)
+	live[c] = mi

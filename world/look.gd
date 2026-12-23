@@ -1,0 +1,48 @@
+class_name WLook
+## Денелердің материалдары.
+static func skin(p: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/skin.gdshader")
+	m.set_shader_parameter("skins", load("res://world/data/skins.webp"))
+	for k in p:
+		m.set_shader_parameter(k, p[k])
+	return m
+
+static func other(shader: String, p := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/%s.gdshader" % shader)
+	if shader != "feather":
+		m.set_shader_parameter("skins", load("res://world/data/skins.webp"))
+	for k in p:
+		m.set_shader_parameter(k, p[k])
+	return m
+
+#                терісі, бауыры, реңкі, жарғағы, жарғақтан өтетін жарық, көзі
+const WYRM := {
+	hero = [Color(.085, .080, .085), Color(.34, .19, .11), Color(.30, .09, .05), Color(.20, .050, .038), Color(1.0, .27, .10), Color(1.0, .62, .12)],
+	ulan = [Color(.17, .19, .17), Color(.42, .40, .33), Color(.10, .26, .22), Color(.12, .17, .15), Color(.45, .85, .65), Color(.35, 1.0, .75)],
+	ice = [Color(.42, .52, .60), Color(.72, .80, .85), Color(.18, .30, .42), Color(.30, .44, .55), Color(.55, .85, 1.0), Color(.5, .9, 1.0)],
+	stone = [Color(.23, .22, .20), Color(.36, .34, .30), Color(.16, .18, .12), Color(.20, .18, .16), Color(.8, .65, .45), Color(1.0, .75, .3)],
+	fire = [Color(.16, .045, .03), Color(.40, .15, .06), Color(.03, .025, .025), Color(.28, .05, .02), Color(1.0, .30, .05), Color(1.0, .45, .05)],
+	wood = [Color(.10, .15, .07), Color(.28, .29, .15), Color(.20, .13, .06), Color(.13, .17, .07), Color(.65, .95, .25), Color(.9, .9, .3)],
+	steppe = [Color(.36, .25, .10), Color(.60, .47, .26), Color(.20, .12, .05), Color(.40, .24, .08), Color(1.0, .72, .25), Color(1.0, .8, .3)],
+	wyvern = [Color(.24, .10, .055), Color(.42, .25, .14), Color(.08, .05, .045), Color(.30, .10, .045), Color(1.0, .42, .15), Color(1.0, .7, .2)],
+}
+static func wyrm(k: String) -> Dictionary:
+	var c: Array = WYRM[k]
+	var eye := StandardMaterial3D.new()
+	eye.albedo_color = c[5]
+	eye.emission_enabled = true
+	eye.emission = c[5]
+	eye.emission_energy_multiplier = 0.7
+	eye.roughness = 0.1
+	return {skin = skin({tone = c[0], under = c[1], accent = c[2], layer = 3.0, size_a = 1.5, size_b = .42, bump = 1.1, rough = .50}),
+		horn = skin({tone = Color(.05, .045, .04), under = Color(.30, .26, .20), accent = Color(.12, .10, .08), layer = 1.0, size_a = 1.0, size_b = .3, rough = .42, belly_uv = 1.0}),
+		web = other("web", {tone = c[3], thru = c[4]}), eye = eye}
+
+static func eren() -> Dictionary:
+	return {cloth = skin({tone = Color(.15, .12, .095), under = Color(.15, .12, .095), accent = Color(.10, .08, .07), layer = 2.0, size_a = .35, size_b = .9, rough = .95, gloss = .15}),
+		leather = skin({tone = Color(.13, .075, .042), under = Color(.13, .075, .042), accent = Color(.07, .04, .025), layer = 3.0, size_a = .30, size_b = .11, bump = .6, rough = .62}),
+		face = skin({tone = Color(.50, .33, .24), under = Color(.50, .33, .24), accent = Color(.42, .24, .17), layer = 3.0, size_a = .10, size_b = .04, bump = .25, rough = .55, eye = Vector3(.031, 1.692, -.088), eye_r = .0115}),
+		hair = skin({tone = Color(.33, .32, .31), under = Color(.33, .32, .31), accent = Color(.18, .17, .17), layer = 1.0, size_a = .12, size_b = .05, rough = .8}),
+		cape = other("cape")}

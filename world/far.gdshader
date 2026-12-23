@@ -1,0 +1,26 @@
+shader_type spatial;
+render_mode cull_disabled, depth_draw_opaque;
+#include "res://world/common.gdshaderinc"
+#include "res://world/tint.gdshaderinc"
+// Алыстағы ағаш: камераға қараған бір төртбұрыш, суреті қай бұрыштан көрінсе, сол бұрыштан түсірілген.
+uniform sampler2DArray far_map : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2DArray far_nrm : filter_linear_mipmap, repeat_disable;
+uniform sampler2D light_map : filter_linear, repeat_disable;
+uniform vec4 size[6]; uniform float near = 200.; uniform float far = 2700.;
+varying flat vec4 cu; varying flat vec2 fr; varying vec3 kp; varying float sh_; varying float dd; varying flat float rnd; varying flat float yaw;
+void vertex() {
+	cu = INSTANCE_CUSTOM; vec3 o = MODEL_MATRIX[3].xyz; float s = MODEL_MATRIX[0][0]; int k = int(cu.x + .5); vec4 z = size[k]; vec3 c = o + vec3(0., z.y * s, 0.); vec3 v = CAMERA_POSITION_WORLD - c; dd = distance(CAMERA_POSITION_WORLD, o); float n = k == 4 ? near * 2.6 : near;
+	if (dd < n - 16. || dd > far * (k == 4 ? 1.7 : 1.)) { VERTEX = vec3(0., -1e4, 0.) ; fr = vec2(0.); }
+	else {
+		v = normalize(v); vec3 up = abs(v.y) < .98 ? vec3(0., 1., 0.) : vec3(0., 0., -1.); vec3 x = normalize(cross(up, v)), y = cross(v, x); vec3 w = c + (x * VERTEX.x + y * VERTEX.y) * z.x * s; float t = wind.w; w.xz += wind.xy * (sin(t * .9 + o.x * .06 + o.z * .05) * .5 + .3) * (.3 + wind.z) * max(0., VERTEX.y) * .25;
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; yaw = cu.y; float ca = cos(cu.y), sa = sin(cu.y); vec3 l = vec3(v.x * ca - v.z * sa, max(v.y, .001), v.x * sa + v.z * ca); l /= abs(l.x) + abs(l.y) + abs(l.z); vec2 e = vec2(l.x + l.z, l.x - l.z) * .5 + .5; fr = clamp(floor(e * 8.), 0., 7.);
+	}
+	rnd = fract(o.x * .37 + o.z * .73); kp.xy = world_uv(o.xz); NORMAL = normalize(VERTEX);
+}
+void fragment() {
+	int k = int(cu.x + .5); vec2 q = (fr + vec2(UV.x, UV.y) * .984 + .008) / 8.; vec4 c = texture(far_map, vec3(q, float(k))); float n = k == 4 ? near * 2.6 : near; float h = hash12(FRAGCOORD.xy); if (dd < n && h > (dd - n + 16.) / 16.) discard; float f = far * (k == 4 ? 1.7 : 1.); if (h < (dd - f * .86) / (f * .14)) discard;
+	if (c.a < mix(.46, .30, smoothstep(300., 1500., dd))) discard; vec3 m = texture(far_nrm, vec3(q, float(k))).rgb * 2. - 1.; float ca = cos(yaw), sa = sin(yaw); m = normalize(vec3(m.x * ca + m.z * sa, m.y, -m.x * sa + m.z * ca) + vec3(0., .12, 0.));
+	vec3 a = leaf_tint(c.rgb, cu.z, rnd) * mix(.52, 1.04, clamp(m.y * .5 + .62, 0., 1.)); int t = int(cu.z + .5); if (t == 7) a = mix(a, vec3(.84, .88, .93), smoothstep(.1, .7, m.y + c.g * .5)); if (k == 5) a = c.rgb * (t == 8 ? .16 : .8);
+	ALBEDO = a; NORMAL = normalize((VIEW_MATRIX * vec4(m, 0.)).xyz); ROUGHNESS = .85; SPECULAR = .1; vec4 lm = texture(light_map, kp.xy); AO = mix(.6, 1., clamp(m.y + .4, 0., 1.)); AO_LIGHT_AFFECT = .3; sh_ = sun_open(lm.rg) * cloud_shade((kp.xy - .5) * WORLD);
+}
+void light() { float nl = dot(NORMAL, LIGHT), s = LIGHT_IS_DIRECTIONAL ? sh_ : 1.; float back = pow(clamp(dot(-VIEW, LIGHT), 0., 1.), 5.); DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * s * (clamp(nl * .75 + .25, 0., 1.) + vec3(.65, .85, .25) * back * .3) / PI; }

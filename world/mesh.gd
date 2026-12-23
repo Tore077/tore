@@ -1,0 +1,42 @@
+class_name WMesh
+## world/data/<жинақ>.dat ішіндегі модельдерді оқиды (tools/world/meshio.py шығарады).
+static var _idx := {}
+static var _raw := {}
+
+static func info(pack: String) -> Dictionary:
+	if not _idx.has(pack):
+		_idx[pack] = JSON.parse_string(FileAccess.get_file_as_string("res://world/data/%s.json" % pack))
+		_raw[pack] = FileAccess.get_file_as_bytes("res://world/data/%s.dat" % pack)
+	return _idx[pack]
+
+## Шикі байттарды бірден вектор тізіміне айналдырады (Godot-тың өз жазу пішімі арқылы, циклсыз)
+static func _cast(type: int, b: PackedByteArray, n: int) -> Variant:
+	var h := PackedByteArray()
+	h.resize(8)
+	h.encode_s32(0, type)
+	h.encode_s32(4, n)
+	h.append_array(b)
+	return bytes_to_var(h)
+
+## mats: материал аты -> Material
+static func make(pack: String, name: String, mats: Dictionary) -> ArrayMesh:
+	var d: Dictionary = info(pack)[name]
+	var b: PackedByteArray = _raw[pack]
+	var m := ArrayMesh.new()
+	for s in d.s:
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		var v := int(s.v)
+		a[Mesh.ARRAY_VERTEX] = _cast(TYPE_PACKED_VECTOR3_ARRAY, b.slice(int(s.p), int(s.p) + v * 12), v)
+		a[Mesh.ARRAY_NORMAL] = _cast(TYPE_PACKED_VECTOR3_ARRAY, b.slice(int(s.n), int(s.n) + v * 12), v)
+		a[Mesh.ARRAY_TEX_UV] = _cast(TYPE_PACKED_VECTOR2_ARRAY, b.slice(int(s.u), int(s.u) + v * 8), v)
+		if s.has("c"):
+			a[Mesh.ARRAY_COLOR] = _cast(TYPE_PACKED_COLOR_ARRAY, b.slice(int(s.c), int(s.c) + v * 16), v)
+		if s.has("b"):
+			a[Mesh.ARRAY_BONES] = b.slice(int(s.b), int(s.b) + v * 16).to_int32_array()
+			a[Mesh.ARRAY_WEIGHTS] = b.slice(int(s.w), int(s.w) + v * 16).to_float32_array()
+		a[Mesh.ARRAY_INDEX] = b.slice(int(s.i), int(s.i) + int(s.ni) * 4).to_int32_array()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		if mats.has(s.m):
+			m.surface_set_material(m.get_surface_count() - 1, mats[s.m])
+	return m
