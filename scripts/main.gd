@@ -364,7 +364,8 @@ func shot_of(n: Node3D) -> void:
 		if gap > room + 0.05:
 			room = gap
 			p = c
-	shot(p - Vector3(0, 0.3, 0) if n == boss and boss.state == "down" else p, f - Vector3(0, reach * 0.13, 0), 42)
+	var drop := reach * 0.13 if not n is Ulan else -0.15      # Ұланның басы үлкен: кадрға толық сияды
+	shot(p - Vector3(0, 0.3, 0) if n == boss and boss.state == "down" else p, f - Vector3(0, drop, 0), 42)
 
 func _camera(dt: float) -> void:
 	var pos: Vector3

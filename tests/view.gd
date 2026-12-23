@@ -43,10 +43,17 @@ func _ready() -> void:
 		var d := Kit.flat(p - q).normalized()
 		m.hero.global_position = Vector3(0, -400, 0)
 		m.hero.hide()
+		if "posts" in who:
+			m.part._posts()
+			for x in m.part.viverns: x.turn = 0.0
 		if "ulan" in who:
 			var u: Ulan = m.part.add(Ulan.new(m), "Ұлан", Den.BED, Den.BED + Vector3(0, 0, 5))
 			if not "asleep" in who:
 				u.want_awake = 1.0; u.awake = 1.0; u.wake()
+			if "talk" in who:
+				m.put(m.hero, Den.BED + Vector3(1.6, 0, 7.6), Den.BED); m.hero.show()
+				for i in 30: await get_tree().process_frame
+				m.shot_of(u); p = m.cine.pos; q = m.cine.look; v[4] = "42"
 			if "egg" in who: u.want_lift = 1.0; u.lift = 1.0
 		if "hero" in who: m.hero.show(); m.put(m.hero, at, p)
 		if "qyrau" in who: m.part.add(Qyrau.new(m), "Қырау", at + d.rotated(Vector3.UP, 1.57) * 1.1, p)
@@ -64,9 +71,8 @@ func _ready() -> void:
 		for i in 20: await get_tree().process_frame
 		say("sim")
 		RenderingServer.render_loop_enabled = true
-		for i in 2:
+		for i in (40 if "long" in who else 2):
 			await RenderingServer.frame_post_draw
-			say("frame")
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, v[0]])
 		say(v[0])
 		RenderingServer.render_loop_enabled = false

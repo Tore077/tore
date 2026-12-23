@@ -41,6 +41,9 @@ func tick(dt: float) -> void:
 	run = false
 	if int(g.time / 20.0) != int((g.time - dt) / 20.0):
 		print("BOT .. t=%.0f %s hp=%d pos=%s way=%s viv=%s meter=%s %.2f" % [g.time, part.scene, g.hero.hp, g.hero.global_position.round(), part.way, part.viverns.filter(func(v): return is_instance_valid(v)).map(func(v): return v.state), g.ui.meter_text, g.ui.meter_k])
+	if part.scene == "gorge" and not seen.has("posts") and part.viverns.size():
+		seen.append("posts")
+		print("BOT posts ", part.viverns.map(func(v): return "%s up=%.1f" % [v.global_position.round(), v.global_position.y - g.world.ground(Jaylau.trail_at(v.global_position.z).x, v.global_position.z)]))
 	if "--watch" in OS.get_cmdline_user_args() and part.scene == "gorge" and int(g.time * 2.0) != int((g.time - dt) * 2.0):
 		print("W t=%.1f hp=%d z=%.0f sp=%.1f loud=%.2f run=%s %s" % [g.time, g.hero.hp, g.hero.global_position.z, Kit.flat(g.hero.vel).length(), part.loud, g.hero.slow, part.viverns.map(func(v): return "%s d=%.0f h=%.1f" % [v.state, Kit.flat(v.global_position - g.hero.global_position).length(), v.high + v.drop])])
 	if g.time > 1100:

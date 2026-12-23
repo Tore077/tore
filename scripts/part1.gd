@@ -3,8 +3,6 @@ class_name Part1 extends Node
 
 const WORLDS := ["jaylau", "den", "storm", "coast"]
 const ORDER := ["home", "den", "hatch", "gorge", "pyraq", "storm", "shore"]
-# Шатқалдағы виверндердің жартасы
-const POSTS := [Vector3(19, 0, -121), Vector3(9, 0, -141), Vector3(24, 0, -163), Vector3(-5, 0, -188)]
 
 var g
 var active := false
@@ -336,6 +334,7 @@ func do_den() -> void:
 	g.shake = 0.4
 	g.shot(Den.BED + Vector3(4.6, 1.5, 9.4), Den.BED + Vector3(-0.2, 1.7, 1.2), 46)
 	await g.wait(1.1)
+	g.put(h, Den.BED + Vector3(1.6, 0, 7.6), Den.BED + Vector3(0, 0, 2))
 	u.wake()
 	g.mark("wake")
 	await g.wait(2.8)
@@ -488,7 +487,7 @@ func _posts() -> void:
 		if is_instance_valid(v):
 			v.queue_free()
 	viverns.clear()
-	for p: Vector3 in POSTS:
+	for p: Vector3 in g.world.posts:
 		var v := Vivern.new(g, p, 0.0)
 		g.add_child(v)
 		g.put(v, p, Vector3(p.x * 0.5 + 6.0, 0, p.z + 8.0))
@@ -506,7 +505,8 @@ func do_gorge() -> void:
 	g.put(h, start, Jaylau.GORGE[1])
 	g.cut = true
 	var first: Vector3 = viverns[0].global_position
-	g.shot(first + Vector3(3.6, 1.8, 6.0), first + Vector3(0, 1.4, 0), 46)
+	var eye: Vector3 = g.world.on(Jaylau.trail_at(-107.0))
+	g.shot(eye + Vector3(0, 1.5, 0), first + Vector3(0, 0.6, 0), 34)
 	g.ui.fade(0.0, 1.2)
 	await g.wait(2.9)
 	g.release()

@@ -39,7 +39,7 @@ func _init(game) -> void:
 	for i in 5:
 		for s in [-1, 1]:
 			Kit.part(head, Kit.tube([Vector3(0.12 * s, -0.12, 0.25 - i * 0.09) * K, Vector3(0.15 * s, -0.3 - (i % 2) * 0.07, 0.2 - i * 0.1) * K], 0.022 * K, 0.002, 5), horn)
-	breath = Kit.lamp(self, Color("ff9a55"), 0.0, 7.0, Vector3(0, 1.0, 2.6))
+	breath = Kit.lamp(self, Color("ffc08a"), 0.0, 9.0, Vector3(0.6, 1.7, 5.2))
 	eggs = Kit.pivot(self, Vector3(1.75, 0.1, 1.5))
 	for i in 2:
 		egg_mesh(eggs, Vector3(i * 0.62 - 0.2, 0.28, i * 0.12), i)
@@ -54,7 +54,7 @@ func face_at() -> Vector3:
 	return rig.tip("Head") + Vector3(0, 0.1, 0.0)
 
 func reach() -> float:
-	return 4.6
+	return 6.6
 
 func height() -> float:
 	return 3.0
@@ -87,4 +87,4 @@ func _process(dt: float) -> void:
 		rig.pose.turns[rig.bone("Wing1." + s)] = Quaternion.from_euler(Vector3(0, 0, q * (up * 0.85 - 0.30)))
 	for i in 4:
 		rig.pose.turns[rig.bone("Tail%d" % (i + 1))] = Quaternion.from_euler(Vector3(-0.18, 0.32, 0))
-	breath.light_energy = awake * (0.5 + 0.25 * br)
+	breath.light_energy = awake * (1.5 + 0.2 * br)

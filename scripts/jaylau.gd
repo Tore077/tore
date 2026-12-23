@@ -15,16 +15,20 @@ const SCREE := [Vector3(14.6, 0, -110), Vector3(17.0, 0, -131.6), Vector3(16.8, 
 const FLAT := [[START, 7.0, 3.2], [HOUSE, 11.0, 3.4], [MOUTH, 7.0, 9.5], [MEADOW, 34.0, 13.0], [Vector3(24, 0, -92), 9.0, 10.0]]
 var notches: Node3D
 var cave_glow: OmniLight3D
+var posts := []          # виверндер отыратын кемерлер
 
 func _init(game) -> void:
 	kind = "jaylau"
 	g = game
 	ox = -130.0
 	oz = -330.0
-	nx = 131
-	nz = 226
+	S = 1.25
+	nx = 209
+	nz = 361
 	_noise(31)
 	build()
+	for it in [[-120.0, 1.0], [-141.0, -1.0], [-162.0, 1.0], [-186.0, -1.0]]:
+		posts.append(_ledge(it[0], it[1]))
 	seed(4)
 	pool(Vector3(LAKE.x, 0, LAKE.z), Vector2(130, 100), {chop = 0.22, foam = 0.18, shallow = Color("4d5a48"), deep = Color("0a1a20")}, 4)
 	_woods()
@@ -97,7 +101,7 @@ func paint(x: float, z: float, h: float, steep: float) -> Color:
 	var gd := gorge_at(x, z)
 	var deep := 0.0
 	if z < -90.0 and z > -220.0:
-		deep = 1.0 - smoothstep(5.0, 13.0, gd)
+		deep = 1.0 - smoothstep(3.6, 6.5, gd)
 	path = maxf(path, deep * 0.85)
 	var sand := 1.0 - smoothstep(0.4, 1.3, h) if z > -40.0 else 0.0
 	var rock := maxf(steep, smoothstep(30.0, 44.0, h) * 0.6)
@@ -303,6 +307,41 @@ func _mouth() -> void:
 	block(MOUTH + Vector3(0, 0, -7.6), 3.4)
 
 # ---------------------------------------------------------------- Шатқал
+## Қабырғадағы тегіс кемер: жолдан көрінетін биіктікте.
+func _ledge(z: float, side: float) -> Vector3:
+	var mid := trail_at(z)
+	var floor_y: float = ground(mid.x, z)
+	var best := mid + Vector3(side * 9.0, 0, 0)
+	var score := 99.0
+	for dz in range(-6, 7, 2):
+		var m := trail_at(z + dz)
+		for i in 44:
+			var p := m + Vector3(side * (4.5 + i * 0.25), 0, 0)
+			var up: float = ground(p.x, p.z) - floor_y
+			if up < 4.0 or up > 12.0:
+				continue
+			var slope := absf(ground(p.x + 0.9, p.z) - ground(p.x - 0.9, p.z)) + absf(up - 7.0) * 0.12
+			if slope < score:
+				score = slope
+				best = p
+	return best
+
+static func trail_at(z: float) -> Vector3:
+	for i in range(1, GORGE.size()):
+		var a: Vector3 = GORGE[i - 1]
+		var b: Vector3 = GORGE[i]
+		if z <= a.z and z >= b.z:
+			return a.lerp(b, (a.z - z) / (a.z - b.z))
+	return GORGE[0]
+
+## Кемердің алды ашық тұруы керек: виверн жолдан көрінсін.
+func _hides_post(p: Vector3, k: float) -> bool:
+	for q: Vector3 in posts:
+		var m := trail_at(q.z)
+		if p.distance_to(Vector3(q.x, p.y, q.z)) < k + 2.6 or Geometry3D.get_closest_point_to_segment(Vector3(p.x, 0, p.z), Kit.flat(m) + Vector3(0, 0, 9), Kit.flat(q)).distance_to(Vector3(p.x, 0, p.z)) < k + 1.2:
+			return true
+	return false
+
 func _gorge() -> void:
 	seed(17)
 	var big_r := [[], [], []]
@@ -315,6 +354,8 @@ func _gorge() -> void:
 		if gd < 4.9 or gd > 7.6 or p.z > -90.0 or p.z < -214.0:
 			continue
 		var k := randf_range(0.6, 2.4) * (0.7 if gd < 6.0 else 1.25)
+		if _hides_post(p, k):
+			continue
 		big_r[i % 3].append(Transform3D(Basis.from_euler(Vector3(randf_range(-0.5, 0.5), randf() * 6, randf_range(-0.5, 0.5))).scaled(Vector3(k, k * randf_range(0.8, 1.7), k)), Vector3(p.x, minf(ground(p.x, p.z), ground(a.x, a.z) + 2.5) + k * 0.05, p.z)))
 		if gd < 8.0:
 			block(p, k * 0.85)
@@ -327,6 +368,8 @@ func _gorge() -> void:
 		if p.z > -96.0 or p.z < -212.0 or gorge_at(p.x, p.z) < 6.8:
 			continue
 		var k := randf_range(1.5, 3.4)
+		if _hides_post(p, k):
+			continue
 		var y := lerpf(ground(a.x, a.z), ground(p.x, p.z), randf_range(0.15, 1.0))
 		big_r[i % 3].append(Transform3D(Basis.from_euler(Vector3(randf_range(-0.4, 0.4), randf() * 6, randf_range(-0.4, 0.4))).scaled(Vector3(k, k * randf_range(1.0, 1.9), k)), Vector3(p.x, y - k * 0.4, p.z)))
 	for i in 3:

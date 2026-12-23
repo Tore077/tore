@@ -27,7 +27,7 @@ def ramp(h, stops):
     return np.stack([np.interp(h, ks, cs[:, c]) for c in range(3)], -1)
 
 def save(name, rgb, h, bump):
-    Image.fromarray(np.clip(rgb, 0, 255).astype("u1")).save(OUT / f"{name}_c.jpg", quality=90)
+    Image.fromarray(np.clip(rgb, 0, 255).astype("u1")).save(OUT / f"{name}_c.jpg", quality=90, subsampling=0)
     gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * bump; gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * bump
     n = np.stack([-gx, gy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
     # Көк арнада тегістік емес, биіктік тұрады: шейдер z-ті өзі есептейді
@@ -68,7 +68,9 @@ def turf():
                 if -40 < x + ox < N + 40 and -40 < y + oy < N + 40:
                     p = [tuple(v + [ox, oy]) for v in q]; a.line(p, tuple(int(v) for v in col), 2); b.line(p, int(60 + 195 * z), 2)
     h = np.asarray(hm.filter(ImageFilter.GaussianBlur(.8)), float) / 255
-    c = np.asarray(im, float) * (.78 + .44 * noise(1.8))[..., None]
+    c = np.asarray(im, float); lum = c.mean(-1, keepdims=True)
+    hue = np.asarray(im.filter(ImageFilter.GaussianBlur(5)), float); hue /= hue.mean(-1, keepdims=True)
+    c = lum * hue * (.78 + .44 * noise(1.8))[..., None]     # тал-талдың жарығы бөлек, түсі ортақ
     save("turf", c, h, 5)
 
 def sand():

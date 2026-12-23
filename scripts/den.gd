@@ -16,6 +16,7 @@ var sparks: CPUParticles3D
 var glow: OmniLight3D
 var logs := []
 var pit: Node3D
+var beam: ShaderMaterial
 
 func _init(game) -> void:
 	g = game
@@ -66,15 +67,22 @@ func _init(game) -> void:
 			continue
 		Kit.part(self, Land.crag(620 + i % 7, 9, 14), rock, p, Vector3(randf() * 60, randf() * 360, 0), Vector3.ONE * randf_range(0.3, 0.8))
 	# Төбедегі саңылау
-	Kit.part(self, Kit.ball(1.3, 16, 8), Kit.mat(Color("dfe9f2"), 2.4, 0.0), Vector3(2.2, 12.0, -4.6), Vector3.ZERO, Vector3(1.1, 0.25, 0.8)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Kit.part(self, Land.crag(650, 9, 16), Kit.mat(Color("cfdbe6"), 0.7, 0.0), Vector3(2.5, 9.9, -3.5), Vector3.ZERO, Vector3(1.0, 0.25, 0.6)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam = ShaderMaterial.new()
+	beam.shader = preload("res://shaders/beam.gdshader")
+	beam.set_shader_parameter("clouds", Land.pic("clouds.png"))
+	var tube := Kit.cone(0.55, 2.1, 10.0, 40)
+	tube.cap_top = false
+	tube.cap_bottom = false
+	Kit.part(self, tube, beam, Vector3(2.45, 4.9, -3.1), Vector3(5, 0, 1)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shaft = SpotLight3D.new()
-	shaft.position = Vector3(2.2, 11.4, -4.6)
+	shaft.position = Vector3(2.4, 8.6, -3.4)
 	shaft.rotation_degrees = Vector3(-83, 20, 0)
-	shaft.spot_range = 17
+	shaft.spot_range = 13
 	shaft.spot_angle = 17
 	shaft.spot_angle_attenuation = 0.6
 	shaft.shadow_enabled = true
-	shaft.light_volumetric_fog_energy = 5.0
+	shaft.light_volumetric_fog_energy = 1.0
 	add_child(shaft)
 	pool = Kit.lamp(self, Color("b8c8d8"), 0.5, 13, Vector3(2.4, 3.4, -2.6))
 	Kit.sparks(self, Color(0.9, 0.93, 1.0, 0.35), 60, 7.0, 0.012, {speed = 0.12, area = Vector3(1.6, 4.5, 1.6), pos = Vector3(2.0, 5.0, -4.6), spread = 180.0}).preprocess = 7.0
@@ -103,7 +111,7 @@ func light(night: bool) -> void:
 	env.background_color = Color("020203")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("4a5668") if not night else Color("3a4158")
-	env.ambient_light_energy = 0.9 if not night else 0.6
+	env.ambient_light_energy = 1.3 if not night else 0.8
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
@@ -112,7 +120,7 @@ func light(night: bool) -> void:
 	env.fog_height_density = 0.0
 	env.fog_sun_scatter = 0.0
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.5
+	env.tonemap_exposure = 1.85
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = 1.0
 	env.glow_intensity = 0.6
@@ -121,6 +129,8 @@ func light(night: bool) -> void:
 	shaft.light_color = Color("dfe6ea") if not night else Color("93a9d6")
 	shaft.light_energy = 34.0 if not night else 9.0
 	pool.light_energy = 2.6 if not night else 0.7
+	beam.set_shader_parameter("strong", 0.17 if not night else 0.06)
+	beam.set_shader_parameter("tint", Color("d9e2e8") if not night else Color("8da4d6"))
 
 func stoke(v: float) -> void:
 	heat = clampf(v, 0.0, 1.1)
