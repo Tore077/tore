@@ -30,6 +30,7 @@ var eye_mat: ShaderMaterial
 var throat: OmniLight3D
 var flame: CPUParticles3D
 var smoke: CPUParticles3D
+var blaze: CPUParticles3D
 
 # Басқару: сырттан беріледі
 var look := Vector3.FORWARD   # ойыншы қарап тұрған бағыт
@@ -111,10 +112,11 @@ func _init(game) -> void:
 	seat = Kit.pivot(self)
 	seat.top_level = true
 	throat = Kit.lamp(skel, Color("ff8a3c"), 0.0, 16.0)
-	flame = _jet(Color(1.0, 0.62, 0.22, 0.8), Color(0.8, 0.12, 0.02), 150, 0.75, 30.0, 0.9)
-	smoke = _jet(Color(0.16, 0.14, 0.13, 0.35), Color(0.1, 0.1, 0.1), 40, 1.6, 17.0, 1.9, false)
+	flame = _jet(Color(1.0, 0.80, 0.42, 0.95), Color(0.95, 0.16, 0.02), 230, 0.80, 29.0, 1.25, false, 2.6)
+	blaze = _jet(Color(1.0, 0.55, 0.16, 0.55), Color(0.7, 0.08, 0.01), 90, 0.60, 33.0, 0.8, true, 1.6)
+	smoke = _jet(Color(0.13, 0.11, 0.10, 0.45), Color(0.1, 0.1, 0.1), 46, 1.7, 18.0, 2.2, false, 1.0)
 
-func _jet(c: Color, to: Color, n: int, life: float, speed: float, big: float, add := true) -> CPUParticles3D:
+func _jet(c: Color, to: Color, n: int, life: float, speed: float, big: float, add: bool, hot: float) -> CPUParticles3D:
 	var p := Kit.sparks(skel, c, n, life, 0.1, {speed = speed, radius = 0.12, spread = 5.5, dir = Vector3(0, 0, 1), to = to, on = false, add = add, gravity = Vector3(0, 3.0, 0)})
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * big * 2.0
@@ -125,6 +127,7 @@ func _jet(c: Color, to: Color, n: int, life: float, speed: float, big: float, ad
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = Land.pic("puff.png")
+	m.albedo_color = Color(hot, hot, hot)
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
 	q.material = m
@@ -190,14 +193,14 @@ var _b := PackedInt32Array()
 var _w := PackedFloat32Array()
 var _i := PackedInt32Array()
 
-const BACK := Color(0.36, 0.17, 0.115)
-const BELLY := Color(0.86, 0.60, 0.36)
-const HORN := Color(0.62, 0.55, 0.45)
+const BACK := Color(0.58, 0.245, 0.15)
+const BELLY := Color(0.90, 0.66, 0.40)
+const HORN := Color(0.80, 0.72, 0.58)
 
 func _put(p: Vector3, c: Color, w: Array) -> int:
 	_v.append(p)
 	_n.append(Vector3.ZERO)
-	_c.append(c)
+	_c.append(Color(clampf(c.r, 0, 1), clampf(c.g, 0, 1), clampf(c.b, 0, 1)).srgb_to_linear())
 	for k in 4:
 		_b.append(w[k][0] if k < w.size() else 0)
 		_w.append(w[k][1] if k < w.size() else 0.0)
@@ -435,11 +438,11 @@ func _head_mesh() -> void:
 	_loft(rings)
 	for s in [-1.0, 1.0]:
 		# Қабақ, мүйіз, щека тікені
-		_tube([o + Vector3(0.17 * s, 0.37, 0.28), o + Vector3(0.31 * s, 0.33, 0.52), o + Vector3(0.30 * s, 0.295, 0.70), o + Vector3(0.20 * s, 0.24, 0.92)], 0.075, 0.03, BACK * 0.75, w, 8)
+		_tube([o + Vector3(0.15 * s, 0.345, 0.24), o + Vector3(0.27 * s, 0.325, 0.44), o + Vector3(0.29 * s, 0.285, 0.64), o + Vector3(0.235 * s, 0.23, 0.82), o + Vector3(0.17 * s, 0.185, 1.0)], 0.06, 0.02, BACK * 0.62, w, 9, 1.35)
 		_tube([o + Vector3(0.2 * s, 0.31, 0.2), o + Vector3(0.33 * s, 0.50, -0.12), o + Vector3(0.45 * s, 0.60, -0.50), o + Vector3(0.52 * s, 0.60, -0.92), o + Vector3(0.53 * s, 0.52, -1.30)], 0.115, 0.012, HORN, w, 10)
 		_tube([o + Vector3(0.31 * s, 0.10, 0.16), o + Vector3(0.46 * s, 0.14, -0.10), o + Vector3(0.56 * s, 0.12, -0.42)], 0.07, 0.008, HORN * 0.9, w, 8)
 		_tube([o + Vector3(0.29 * s, -0.10, 0.2), o + Vector3(0.40 * s, -0.16, -0.02), o + Vector3(0.46 * s, -0.18, -0.24)], 0.055, 0.006, HORN * 0.85, j, 7)
-		_tube([o + Vector3(0.09 * s, 0.185, 1.40), o + Vector3(0.105 * s, 0.24, 1.46), o + Vector3(0.10 * s, 0.215, 1.54)], 0.045, 0.03, BACK * 0.6, w, 7)
+		_tube([o + Vector3(0.085 * s, 0.165, 1.36), o + Vector3(0.10 * s, 0.205, 1.44), o + Vector3(0.095 * s, 0.175, 1.53)], 0.03, 0.02, BACK * 0.55, w, 8, 1.3)
 		for i in 8:
 			var z := 0.72 + i * 0.112
 			var k := _key(skull, z)
@@ -946,7 +949,7 @@ func _membranes(pose: Dictionary) -> void:
 					x += Vector3(0, (belly * v + flut) * bow * a.distance_to(b), 0)
 					vs.append(x)
 					var vein := 0.70 + 0.30 * bow
-					cs.append(Color(0.56, 0.21, 0.12) * vein * lerpf(1.0, 0.78, v))
+					cs.append((Color(0.76, 0.30, 0.17) * vein * lerpf(1.0, 0.78, v)).srgb_to_linear())
 					c0.append_array([(p + t) * 0.35, v * 0.8, s * 0.3, 0.0])
 			for u in UN:
 				for q in VN - 1:
@@ -961,7 +964,7 @@ func _membranes(pose: Dictionary) -> void:
 			var bone_p := arm.origin.lerp(elbow, v * 2.0) if v < 0.5 else elbow.lerp(wrist, v * 2.0 - 1.0)
 			for x in [bone_p, bone_p.lerp(edge + (edge - bone_p) * -0.1, 0.85)]:
 				vs.append(x)
-				cs.append(Color(0.48, 0.19, 0.12))
+				cs.append(Color(0.66, 0.26, 0.16).srgb_to_linear())
 				c0.append_array([v, 0.4, s * 0.3, 0.0])
 		for q in 5:
 			var i0 := base + q * 2
@@ -995,7 +998,7 @@ func mouth() -> Transform3D:
 
 func _mouth(dt: float, pose: Dictionary) -> void:
 	var m: Transform3D = pose.head * Transform3D(Basis(), Vector3(0, -0.08, 1.55))
-	for p: CPUParticles3D in [flame, smoke]:
+	for p: CPUParticles3D in [flame, blaze, smoke]:
 		p.transform = m
 		p.emitting = fire and gape > 0.35
 	throat.position = m * Vector3(0, 0, 2.5)

@@ -22,6 +22,9 @@ func _ready() -> void:
 	m.save = {at = at, name = "Шоқ"}
 	add_child(m)
 	m.opts.high = false
+	if at == "yard":
+		await _yard()
+		return
 	await start(at)
 	if at == "storm":
 		check("дауыл басталды", await upto(func(): return not m.part.flight.is_empty(), 40))
@@ -82,4 +85,50 @@ func _ready() -> void:
 		pass
 	check("Esc үзіліс ашады", get_tree().paused)
 	print("НӘТИЖЕ %s: %d дұрыс, %d қате" % [at, ok, bad])
+	get_tree().quit(0 if bad == 0 else 1)
+
+func _yard() -> void:
+	m.save = {}
+	await upto(func(): return m.in_menu and m.ui.options >= 3, 30)
+	check("мәзірде алаң таңдауы бар (%d жол)" % m.ui.options, m.ui.options in [3, 4])
+	m.ui.picked.emit(m.ui.options - 2)
+	check("сынақ алаңы ашылды", await upto(func(): return m.part.scene == "yard" and is_instance_valid(m.part.wyrm) and m.chase != null, 40))
+	var w: Wyrm = m.part.wyrm
+	check("тышқан ұсталды", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+	await sec(1.2)
+	check("айдаһар жерде тұр", w.grounded)
+	var yaw: float = m.yaw
+	var e := InputEventMouseMotion.new()
+	e.relative = Vector2(-120, -40)
+	Input.parse_input_event(e)
+	await sec(0.1)
+	check("тышқан бағытты өзгертеді", absf(m.yaw - yaw) > 0.1)
+	key(KEY_SPACE, true)
+	key(KEY_W, true)
+	await sec(2.5)
+	key(KEY_SPACE, false)
+	check("бос орын: көтерілді (%.1f м)" % w.alt, not w.grounded and w.alt > 5.0)
+	await sec(1.5)
+	key(KEY_W, false)
+	var fast := w.linear_velocity.length()
+	check("W: жылдамдады (%.1f м/с)" % fast, fast > 11.0)
+	click(true)
+	await sec(0.7)
+	check("тышқанның сол жағы: от", w.fire and w.flame.emitting)
+	click(false)
+	key(KEY_SHIFT, true)
+	await sec(0.7)
+	check("Shift: қанатын жияды", w.spread < 0.6)
+	key(KEY_SHIFT, false)
+	key(KEY_S, true)
+	await sec(1.6)
+	check("S: тежейді (%.1f м/с)" % w.linear_velocity.length(), w.brake > 0.9 and w.linear_velocity.length() < fast + 4.0)
+	key(KEY_S, false)
+	await tap(KEY_ESCAPE)
+	await sec(0.2)
+	check("Esc: үзіліс", get_tree().paused)
+	await tap(KEY_ESCAPE)
+	await sec(0.2)
+	check("қайта оралғанда тышқан ұсталады", not get_tree().paused and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+	print("НӘТИЖЕ yard: %d дұрыс, %d қате" % [ok, bad])
 	get_tree().quit(0 if bad == 0 else 1)

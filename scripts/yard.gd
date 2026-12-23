@@ -244,7 +244,7 @@ func _physics_process(dt: float) -> void:
 		# Тіреліп тұрса, салмағымен итеріп қиратады
 		if sp < 1.5 and w.land_t > 0.6:
 			shove += dt
-			if shove > 0.35 and fort.smash(t * Vector3(0, -0.3, 2.4), 1.7, t.basis.z * 5.0, 0.5 + shove) > 0.0:
+			if shove > 0.35 and (fort.smash(t * Vector3(0, -0.3, 2.4), 1.7, t.basis.z * 5.0, 0.5 + shove) > 0.0 or fort.plough(t * Vector3(0, -0.6, 2.2), 2.8, t.basis.z) > 0):
 				shove = 0.0
 				g.shake = maxf(g.shake, 0.3)
 		else:

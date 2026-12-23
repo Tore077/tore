@@ -71,6 +71,14 @@ func _ready() -> void:
 			if "wings" in who: x.spread = 1.0
 		if "closebaby" in who:
 			m.part.baby("ground"); m.put(m.dragon, at, p); m.dragon.look = m.cam
+		if "ruin" in who:
+			# Мұнараны бүйірден соғып, құлап жатқан сәтін түсіреміз
+			var k: Vector3 = m.world.on(Yard.KEEP)
+			m.world.fort.smash(k + Vector3(2.6, 4.0, 1.5), 2.6, Vector3(-9, 1, -9), 4.0)
+			m.world.fort.smash(k + Vector3(2.8, 1.5, 0.5), 2.2, Vector3(-7, 1, -6), 4.0)
+			for x in m.world.fort.pieces:
+				if x.wood and x.group == 7: m.world.fort.warm(x, 1.0 if randf() < 0.4 else 0.1)
+			for i in 40: await get_tree().physics_frame
 		if "wyrm" in who:
 			# wyrm-fly, wyrm-up, wyrm-stand, wyrm-fire: айдаһар қатқан қалпында
 			var y := Wyrm.new(m)
@@ -99,7 +107,7 @@ func _ready() -> void:
 		m.cine = {pos = p, look = q, fov = float(v[4])}
 		m.cam.global_position = p + Vector3(0, 200, 0)
 		m.hero.set_process(false)
-		for i in 20: await get_tree().process_frame
+		for i in (30 if "fire" in who else 8): await get_tree().process_frame
 		say("sim")
 		RenderingServer.render_loop_enabled = true
 		for i in (40 if "long" in who else 2):

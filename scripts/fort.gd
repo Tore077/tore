@@ -39,7 +39,7 @@ func _init(game) -> void:
 		blocks.append(_block(i, 0.075))
 	for i in 3:
 		beams.append(_block(20 + i, 0.05))
-	for c in [Color("b9b3a4"), Color("a8a598"), Color("c7bda6")]:
+	for c in [Color("ddd6c4") * 1.15, Color("cbc7b8") * 1.15, Color("e6dabf") * 1.15]:
 		stone_m.append(Land.surf("rock", c, 0.55, true, 0.0, 0.8))
 	for c in [Color("c08a5a"), Color("a87548"), Color("cf9c6a")]:
 		wood_m.append(Land.surf("wood", c, 0.7, true, 0.0, 0.9))
@@ -294,18 +294,35 @@ func loosen(p: Piece, v: Vector3, spin := 3.0) -> void:
 	b.sleeping = false
 	b.linear_velocity = v + Vector3(randf_range(-1, 1), randf_range(-0.5, 1.2), randf_range(-1, 1)) * (0.5 + v.length() * 0.08)
 	b.angular_velocity = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * spin
-	# Соққан сәтте айдаһар бөлшекке тіреліп қалмайды, жарып өтеді
-	if g.part.wyrm and is_instance_valid(g.part.wyrm) and b.global_position.distance_to(g.part.wyrm.global_position) < 9.0:
-		b.add_collision_exception_with(g.part.wyrm)
-		get_tree().create_timer(0.7, false).timeout.connect(func():
-			if is_instance_valid(b) and is_instance_valid(g.part.wyrm):
-				b.remove_collision_exception_with(g.part.wyrm))
+	_ghost(b, 0.7)
 	b.contact_monitor = true
 	b.max_contacts_reported = 2
 	b.body_entered.connect(_knock.bind(p))
 	if p.group >= 0:
 		groups[p.group].dirty = 0.07
 	_sound("crack" if p.wood else "crumble", b.global_position)
+
+## Соққан сәтте айдаһар бөлшекке тіреліп қалмайды: жарып өтеді.
+func _ghost(b: RigidBody3D, sec: float) -> void:
+	var w: Wyrm = g.part.wyrm
+	if not is_instance_valid(w) or b.global_position.distance_to(w.global_position) > 9.0:
+		return
+	b.add_collision_exception_with(w)
+	get_tree().create_timer(sec, false).timeout.connect(func():
+		if is_instance_valid(b) and is_instance_valid(w):
+			b.remove_collision_exception_with(w))
+
+## Үйіндіні кеудесімен ысырып, жол ашады.
+func plough(c: Vector3, r: float, dir: Vector3) -> int:
+	var n := 0
+	for p: Piece in pieces:
+		if p.free and p.body.global_position.distance_to(c) < r:
+			var side := Kit.flat(p.body.global_position - c)
+			p.body.sleeping = false
+			p.body.linear_velocity = dir * 3.5 + side.normalized() * 2.5 + Vector3(0, 2.2, 0)
+			_ghost(p.body, 1.2)
+			n += 1
+	return n
 
 ## Құлаған бөлік тұрған бөлікке соғылды.
 func _knock(o: Node, p: Piece) -> void:

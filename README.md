@@ -18,6 +18,19 @@
 | Бос орын | жалтару |
 | Esc, F11 | үзіліс, толық экран |
 
+## Сынақ алаңы: физикамен ұшатын айдаһар
+
+Бас мәзірдегі «Айдаһармен ұшу (сынақ)». Негізгі сюжетке кірмейді: графика мен физиканың жаңа бағытын байқап көруге арналған.
+
+| Перне | Әрекет |
+|---|---|
+| Бос орын | жерден секіріп көтерілу, ауада күшті қағу |
+| Тышқан | қайда қарасаң, айдаһар сонда бұрылады |
+| W | қанат қағып жылдамдау; жерде: жүру (Shift: жүгіру) |
+| S | тежеу, жерге жақын жерде: қону |
+| Shift | қанат жиып шүйілу |
+| Тышқанның сол жағы | от |
+
 ## Іске қосу
 
 [Godot 4.4.1](https://godotengine.org/download/archive/4.4.1-stable/) бағдарламасымен `project.godot` файлын ашып, F5 бас.
@@ -33,6 +46,8 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 - `scripts/land.gd`: ашық жердің негізі (рельеф, шөп, шырша, су). `jaylau.gd`, `coast.gd` осыдан шығады.
 - `scripts/den.gd`: Ұланның үңгірі. `scripts/storm.gd`: дауыл.
 - `scripts/ulan.gd`, `pyraq.gd`, `qyrau.gd`, `vivern.gd`, `dragon.gd`, `hero.gd`: кейіпкерлер.
+- `scripts/wyrm.gd`: ересек айдаһар. Мүсіні де, қозғалысы да кодпен: көтеру күші, қанат соғысы, құйрық, аяқ (дайын анимациясы жоқ).
+- `scripts/yard.gd`, `scripts/fort.gd`: сынақ алаңы, қирайтын құрылыстар мен от. Физика: Godot-қа кірістірілген Jolt.
 - `scripts/rig.gd`, `scripts/garb.gd`: модельдердің анимациясы, бедері, киімі.
 - `models/`: Quaternius модельдері (CC0). `tools/make_textures.py`, `tools/make_sounds.py`: текстура мен дыбысты есептеп шығарады.
 - Ескі тарау: `story.gd`, `valley.gd`, `cave.gd`, `life.gd`, `boss.gd`, `drake.gd`, `goblin.gd`, `wolf.gd`, `compass.gd`.
@@ -42,6 +57,7 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 ```
 godot --headless --path . --fixed-fps 30 -- --bot=part1         # бот бірінші бөлікті таза өтеді
 godot --headless --path . --fixed-fps 30 -- --bot=loud          # қателесіп ойнайды: өлім мен қайта тұруды тексереді
+godot --headless --path . --fixed-fps 60 -- --bot=yard          # автопилот: ұшу, соғу, от, қону, жүру
 godot --headless --path . --fixed-fps 30 -- --bot=kill          # ескі тарау
 godot --headless --path . -s tests/walk.gd                       # ойыншы тұрып қалатын жер бар ма
 xvfb-run godot --path . --rendering-method gl_compatibility res://tests/input1.tscn -- --at=gorge   # нақты пернелер мен тышқан

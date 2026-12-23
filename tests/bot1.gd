@@ -199,6 +199,8 @@ func _duel(dt: float) -> void:
 var legs := []
 var ride_t := 0.0
 var worst := 0.0
+var cost := []
+var was_tick := 0
 var view := Vector3.ZERO
 const SHOTS := [["y1_climb", 6.2, Vector3(13, 3, 5)], ["y2_glide", 11.6, Vector3(-9, 6, 11)], ["y3_back", 12.5, Vector3.ZERO]]
 var shot_i := 0
@@ -217,6 +219,12 @@ func ride(w: Wyrm, yard: Yard, dt: float) -> void:
 	ride_t += dt
 	var p := w.global_position
 	worst = maxf(worst, w.angular_velocity.length())
+	var tick := Time.get_ticks_usec()
+	if was_tick > 0:
+		cost.append((tick - was_tick) / 1000.0)
+		if cost[-1] > 25.0 and "--watch" in OS.get_cmdline_user_args():
+			print("SLOW t=%.2f %.1f мс broken=%d burn=%d" % [ride_t, cost[-1], yard.fort.broken, yard.fort.burning.size()])
+	was_tick = tick
 	if is_nan(p.x) or p.y < -20.0 or p.y > 400.0:
 		print("FAIL айдаһар жоғалды ", p)
 		g.get_tree().quit(1)
@@ -314,6 +322,8 @@ func _verdict(w: Wyrm, yard: Yard, landed: bool) -> void:
 	for it in list:
 		print("PASS " if it[1] else "FAIL ", it[0])
 		bad += 0 if it[1] else 1
+	cost.sort()
+	print("CPU мс: орташа %.1f, 95%% кадр %.1f, ең көбі %.1f" % [cost.reduce(func(a, b): return a + b, 0.0) / cost.size(), cost[int(cost.size() * 0.95)], cost[-1]])
 	print("BOT DONE yard game=%.0f bad=%d" % [ride_t, bad])
 	g.get_tree().quit(1 if bad else 0)
 
