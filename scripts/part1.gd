@@ -216,7 +216,8 @@ func play() -> void:
 		g.control = false
 		g.cut = true
 		clear()
-		g.place("jaylau")
+		# Суретке түсіргенде бірден керек әлем ашылады, мәзірдің көлі құрылмайды
+		g.place("jaylau" if not g.bot or g.bot.shots == "" else {"den": "den", "hatch": "den", "storm": "storm", "shore": "coast"}.get(g.save.get("at", ""), "jaylau"))
 		g.put(g.hero, Jaylau.START, Jaylau.LAKE)
 		g.shot(Jaylau.START + Vector3(-7, 7.6, 9), Vector3(20, 4.5, 8), 50)
 		g.tune("dawn")
@@ -900,16 +901,26 @@ func do_shore() -> void:
 	var q: Qyrau = add(Qyrau.new(g), "Қырау", Coast.FIGHT, Coast.FIGHT + Vector3(-4, 0, 2))
 	g.put(h, Coast.LAND_AT, Coast.FIGHT)
 	_attackers()
-	q.fight = true
+	q.guard = true
 	g.cut = true
 	g.fighting = false
 	var c := w.on(Coast.FIGHT)
-	g.shot(c + Vector3(-9.5, 2.0, -5.5), c + Vector3(1.5, 1.6, 1.0), 50)
+	g.shot(c + Vector3(-7.0, 1.5, -3.2), c + Vector3(1.0, 1.7, 0.6), 50)
 	g.ui.fade(0.0, 1.2)
 	g.tune("battle")
 	await g.wait(3.2)
 	g.mark("qyrau")
 	await g.say(Story1.T.shore)
+	q.guard = false
+	# Біреуі шынымен сол жақтан шүйіледі
+	var first: Vivern = viverns[0]
+	for v: Vivern in viverns:
+		v.prey = q          # қалған екеуін Қырау ұстап тұр
+	first.prey = h
+	g.put(first, h.global_position + g.cam.global_basis.x * -8.0 + Vector3(0, 0, 0), h.global_position)
+	first.high = 3.4
+	first._go("dive_w")
+	first.t = -0.5
 	var won := false
 	while not won:
 		g.ui.toast("Тышқанның сол жағын ұстап садақ тарт. Бос орын: жалтару", 5.0)

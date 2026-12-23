@@ -14,6 +14,7 @@ var staggered := 0.0
 var foe: Node3D
 var ready_t := 0.0
 var fight := false
+var guard := false       # орнында тұрып қорғану (кино кезінде)
 var sat := false
 
 func _init(game) -> void:
@@ -84,7 +85,19 @@ func _process(dt: float) -> void:
 	ready_t -= dt
 	var want := Vector3.ZERO
 	var turn_to := Vector3.ZERO
-	if fight:
+	if guard:
+		var near := 99.0
+		for e in g.living():
+			var d := Kit.flat(e.global_position - global_position)
+			if d.length() < near:
+				near = d.length()
+				turn_to = d
+		if act <= 0 and ready_t <= 0 and near < 9.5:
+			ready_t = 1.9
+			act = 0.62
+			rig.play("Sword_Slash", 1.5, 0.06, true)
+			g.sfx("slash")
+	elif fight:
 		if not is_instance_valid(foe) or not foe.alive() or randf() < dt * 0.5:
 			foe = null
 			var best := 99.0
@@ -126,7 +139,7 @@ func _process(dt: float) -> void:
 	elif sp > 0.3:
 		rig.play("Walk", sp / 1.6, 0.2)
 	else:
-		rig.play("Idle_Sword" if fight else "Idle_Neutral", 1.0, 0.25)
+		rig.play("Idle_Sword" if fight or guard else "Idle_Neutral", 1.0, 0.25)
 	for i in braid.size():
 		braid[i].rotation.x = -minf(sp * 0.045, 0.22) * (1.0 if i < 5 else 0.2) + sin(g.time * 2.0 - i * 0.5) * 0.025
 		braid[i].rotation.z = sin(g.time * 1.4 - i * 0.6) * 0.03

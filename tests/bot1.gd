@@ -4,6 +4,7 @@ extends "res://tests/bot.gd"
 var pet := false
 var clumsy := false
 var part
+var was_hp := 0
 
 func _init(game, k: String) -> void:
 	super(game, k)
@@ -35,6 +36,9 @@ func wrong() -> bool:
 
 func tick(dt: float) -> void:
 	beat += dt
+	if g.hero.hp < was_hp and "--watch" in OS.get_cmdline_user_args():
+		print("HURT t=%.1f hp=%d draw=%.1f rest=%.1f %s" % [g.time, g.hero.hp, g.hero.draw, g.hero.rest, g.living().map(func(v): return "%s %s d=%.1f t=%.2f h=%.1f" % [v.state, "E" if v.prey == g.hero else "Q", Kit.flat(v.global_position - g.hero.global_position).length(), v.t, v.high])])
+	was_hp = g.hero.hp
 	move = Vector3.ZERO
 	aim = false
 	pet = false
@@ -67,9 +71,13 @@ func tick(dt: float) -> void:
 		still = 0
 		return
 	if g.fighting and g.living().size():
+		if shots != "":
+			for v in g.living():
+				v.damage(99.0)
+			return
 		if wrong():
 			return
-		_fight(dt, g.living())
+		_duel(dt)
 		return
 	if g.ui.hint_l.text != "" and g.ui.hint_key:
 		var h: String = g.ui.hint_l.text
@@ -158,3 +166,20 @@ func _path(to: Vector3) -> Vector3:
 	while path.size() > 1 and path[0].distance_to(me) < 1.5:
 		path.remove_at(0)
 	return to if path.size() < 2 else Vector3(path[0].x, 0, path[0].y)
+
+## Адамша шайқасу: шүйілген сәтте ғана жалтарады, қалған уақытта садақ тартады.
+func _duel(dt: float) -> void:
+	var h: Hero = g.hero
+	var foes: Array = g.living()
+	for e in foes:
+		var to := Kit.flat(e.global_position - h.global_position)
+		if (e.state == "dive" and to.length() < 5.0 and e.prey == h) or (e.state == "wind2" and e.t > 0.5 and to.length() < 3.0 and e.prey == h):
+			var side := to.normalized().cross(Vector3.UP)
+			h.dodge(side if g.world.clear_at(h.global_position + side * 4) else -side)
+			hold = 0
+			return
+	_fight(dt, foes)
+	# Жақындап қалғаннан шегінеді
+	var close: Vector3 = Kit.flat(foes[0].global_position - h.global_position)
+	if close.length() < 4.0 and foes[0].high < 1.5:
+		move = -close.normalized()

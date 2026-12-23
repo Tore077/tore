@@ -28,7 +28,7 @@ func _init(game, p: Vector3, up: float, hunter := true, k := 0.62) -> void:
 	high = up
 	hunt = hunter
 	size_k = k
-	hp = 26.0 if hunter else 28.0
+	hp = 26.0 if hunter else 24.0
 	rig = Rig.new("wyvern", k, {"Main": [Color("3f3a33")], "Belly": [Color("6d5c46")], "Claws": [Color("191512")], "Dragon/Eyes": [Color("55402f")], "Eyes/Eyes": [Color("c9b06a"), 0.25, 0.6]})
 	for m in rig.mats:
 		m.set_shader_parameter("rim", 0.08)
@@ -60,6 +60,8 @@ func height() -> float:
 func _go(s: String) -> void:
 	state = s
 	t = 0.0
+	if s == "circle":
+		prey = null       # әр айналымда жемін қайта таңдайды
 
 func hear(p: Vector3, loud: float) -> void:
 	if not hunt or state in ["dead", "gone", "wind", "lunge"]:
@@ -237,9 +239,11 @@ func h_pos() -> Vector3:
 
 # ---------------------------------------------------------------- Жағадағы шайқас
 func _fight(dt: float) -> float:
-	if not is_instance_valid(prey) or t < 0.02 and state == "circle":
+	if not is_instance_valid(prey):
 		var q: Node3D = g.part.cast.get("Қырау")
-		prey = q if q and randf() < 0.8 else g.hero
+		# Еренге бір мезгілде бір ғана виверн тиіседі, қалғанын Қырау өзіне тартады
+		var taken: bool = g.living().any(func(v): return v != self and v.prey == g.hero)
+		prey = q if q and (taken or randf() < 0.6) else g.hero
 	var to := Kit.flat(prey.global_position - global_position)
 	var d := to.length()
 	match state:
@@ -283,12 +287,12 @@ func _fight(dt: float) -> float:
 			Kit.face(self, to, dt, 8)
 			if t > 0.8:
 				rig.play("Dragon_Attack", 1.6, 0.08, true)
-				if d < 2.6:
+				if d < 2.0 and to.normalized().dot(global_basis.z) > 0.4:
 					prey.hurt(global_position)
 				_go("rest")
 			return 0.0
 		"rest":
-			if t > 1.0:
+			if t > 1.5:
 				_go("circle" if randf() < 0.6 else "ground")
 				g.sfx("beat", 0.85)
 			return 0.0
