@@ -248,6 +248,8 @@ func _process(dt: float) -> void:
 		else:
 			_drift(dt)
 		ui.tick(dt)
+	if not shots:
+		me.dragon.hold(not playing and me.on != "fly")
 	day.apply(dt if ready_ else 0.0)
 	var p := cam.global_position
 	_weather(p, 99.0 if shots else dt)
@@ -354,6 +356,8 @@ func _pace(dt: float) -> void:
 ## Сынақ: --shots=аты:x,z,биіктік,бағыт,еңіс,сағат;... --out=қалта (x,z карта бірлігімен, биіктік жерден, м)
 func _shots() -> void:
 	day.env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	for n in args.get("hide", "").split(",", false):          # сынақ: --hide=storm,fall
+		get(n).visible = false
 	var out: String = args.get("out", "/tmp/shots")
 	DirAccess.make_dir_recursive_absolute(out)
 	for s in args.shots.split(";"):
@@ -366,8 +370,10 @@ func _shots() -> void:
 		day.hour = v[5]
 		var l := ground.land(x, z)
 		land = data.rid[l - 1] if l else ""
-		me.visible = v.size() > 6
-		if v.size() > 6:                    # 7-сан: не көрсету керек (1 ұшу, 2 жерде, 3 жаяу Ерен, 4.. жаратылыстар)
+		if v.size() < 7:                    # жасырсақ, қайта көрсеткенде денесі сызылмай қалады: алысқа қоямыз
+			me.dragon.put(Vector3(x, 1400, z + 3000), 0.0, 0.0)
+			me.eren.visible = false
+		else:                    # 7-сан: не көрсету керек (1 ұшу, 2 жерде, 3 жаяу Ерен, 4.. жаратылыстар)
 			_pose(int(v[6]), v[7] if v.size() > 7 else 0.0)
 		if args.has("life"):
 			for i in 40:
@@ -402,7 +408,7 @@ func _pose(kind: int, ph: float) -> void:
 		p = cam.global_position + f * q[3]
 		_zoo.home = Vector3(p.x, 0, p.z)
 		_zoo.position = Vector3(p.x, ground.height(p.x, p.z), p.z) if _zoo.ground else p
-		_zoo.rotation.y = d.yaw
+		_zoo.rotation.y = cam.rotation.y + deg_to_rad(ph)
 		_zoo.t = 2.0
 		if _zoo.ground:
 			_zoo.position.y += 2.42 * _zoo.size if _zoo.wyrm else 0.0
@@ -412,27 +418,15 @@ func _pose(kind: int, ph: float) -> void:
 			_zoo._pose_air()
 		_zoo.rig.flush(1.0)
 	elif kind == 1:
-		d.global_position = p - Vector3(0, 3.5, 0)
-		d.speed = 45.0
-		d.flap = 1.0
-		d.bank = .35
-		d.body.rotation = Vector3(.05, 0, .35)
-		d.rotation = Vector3(0, d.yaw, 0)
-		for i in 3:
-			d._pose_fly(1.0 if i == 0 else 0.0)
-		d.phase = ph
-		d._pose_fly(0.0)
-		d.rig.flush(1.0)
+		d.still(p - Vector3(0, 3.5, 0), d.yaw, true, ph)
 		me.eren.ride(1.0, d)
 		me.eren.rig.flush(1.0)
 	elif kind == 2:
-		d.global_position = Vector3(p.x, ground.height(p.x, p.z) + 2.42, p.z)
-		for i in 60:
-			d.ground_step(.1, Vector3.ZERO, false)
+		d.still(Vector3(p.x, ground.height(p.x, p.z), p.z), d.yaw, false)
 		me.eren.ride(1.0, d)
 		me.eren.rig.flush(1.0)
 	else:
-		d.global_position = Vector3(p.x + 300, 500, p.z)
+		d.put(Vector3(p.x + 300, 500, p.z), 0.0, 0.0)
 		me.eren.global_position = Vector3(p.x, ground.height(p.x, p.z), p.z)
 		me.eren.yaw = d.yaw
 		me.eren.vel = Vector3(-sin(d.yaw), 0, -cos(d.yaw)) * 5.8

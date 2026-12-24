@@ -27,20 +27,22 @@ func _init(game) -> void:
 	nz = 361
 	_noise(31)
 	build()
+	ground_mat.set_shader_parameter("turf_tint", Vector3(0.82, 1.45, 0.62))      # қанық стиль
+	ground_mat.set_shader_parameter("dry_tint", Vector3(1.45, 1.55, 0.58))
 	for it in [[-120.0, 1.0], [-141.0, -1.0], [-162.0, 1.0], [-186.0, -1.0]]:
 		posts.append(_ledge(it[0], it[1]))
 	seed(4)
-	pool(Vector3(LAKE.x, 0, LAKE.z), Vector2(130, 100), {chop = 0.22, foam = 0.18, shallow = Color("4d5a48"), deep = Color("0a1a20")}, 4)
+	pool(Vector3(LAKE.x, 0, LAKE.z), Vector2(130, 100), {chop = 0.22, foam = 0.18, shallow = Color("45806e"), deep = Color("0b3442")}, 4)
 	_woods()
 	_house()
 	_mouth()
 	_gorge()
-	sow(36000, 78.0, Land.tuft(8, 0.16, 0.42, 0.013, 0.22), {tall = 1.0, root = Color("2c3216"), tip = Color("8d9450"), dry = Color("b7a566")})
-	sow(5200, 78.0, Land.tuft(12, 0.55, 1.0, 0.009, 0.16), {tall = 0.9, root = Color("3a3a1c"), tip = Color("a39a58"), dry = Color("c9b577"), wind = 1.4})
+	sow(36000, 78.0, Land.tuft(8, 0.16, 0.42, 0.013, 0.22), {tall = 1.0, root = Color("23461f"), tip = Color("7fae48"), dry = Color("bcbf58")})
+	sow(5200, 78.0, Land.tuft(12, 0.55, 1.0, 0.009, 0.16), {tall = 0.9, root = Color("2f4a22"), tip = Color("9fb552"), dry = Color("d3c766"), wind = 1.4})
 	_flowers()
 	_backdrop()
-	light({sun = Vector3(0.78, 0.30, 0.20), tint = Color("ffd2a4"), power = 2.1, ambient = 1.15, fog = Color("a3a6a4"), thick = 0.0022, mist = 0.07, mist_y = 1.2, exposure = 1.2, color = 1.04,
-		sky = {zenith = Color("5d7a94"), low = Color("c9bfb2"), warm = Color("ffb277"), cover = 0.42, storm = 1.15, storm_from = Vector3(-0.75, 0, 0.55), ring = 0.3}})
+	light({sun = Vector3(0.78, 0.30, 0.20), tint = Color("ffd6a6"), power = 2.25, ambient = 1.1, fog = Color("93b2bc"), thick = 0.0024, mist = 0.06, mist_y = 1.2, exposure = 1.16, color = 1.24,
+		sky = {zenith = Color("3f79b4"), low = Color("c6d0d2"), warm = Color("ffb277"), cover = 0.42, storm = 1.15, storm_from = Vector3(-0.75, 0, 0.55), ring = 0.3}})
 
 static func gorge_at(x: float, z: float) -> float:
 	var d := 999.0

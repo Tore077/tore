@@ -6,6 +6,7 @@ var me: WPlayer
 var cam := Camera3D.new()
 var bad := 0
 var worst := 0.0
+var cost := [0.0, 0]
 
 func _initialize() -> void:
 	g = WGround.new()
@@ -18,7 +19,7 @@ func _initialize() -> void:
 	root.add_child(me)
 	me.setup(g, cam)
 	await run()
-	print("НӘТИЖЕ ұшу: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad, ", кадрға ең көп %.1f мс" % worst)
+	print("НӘТИЖЕ ұшу: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad, ", кадрға орташа %.2f мс, ең көп %.1f мс" % [cost[0] / cost[1], worst])
 	quit(1 if bad else 0)
 
 func ok(c: bool, t: String) -> void:
@@ -30,7 +31,10 @@ func go(s: float, each := Callable()) -> void:
 		await process_frame
 		var t := Time.get_ticks_usec()
 		me.tick(1.0 / 60.0)
-		worst = maxf(worst, (Time.get_ticks_usec() - t) / 1000.0)
+		var ms := (Time.get_ticks_usec() - t) / 1000.0
+		worst = maxf(worst, ms)
+		cost[0] += ms
+		cost[1] += 1
 		if each.is_valid():
 			each.call()
 
@@ -121,6 +125,14 @@ func run() -> void:
 			t += .25
 		await go(1)
 		ok(d.mode == WDragon.GROUND and d.global_position.distance_to(me.eren.global_position) < 8.0, "%d м жерден шақырғанда келді: %.0f с, Еренге %.1f м" % [far, t, d.global_position.distance_to(me.eren.global_position)])
+	# Мәзір: жерде тұрғанда қатады, жалғастырғанда орнында
+	var spot: Vector3 = d.global_position
+	d.hold(true)
+	for i in 90:
+		await process_frame
+	d.hold(false)
+	await go(.5)
+	ok(d.global_position.distance_to(spot) < .3, "мәзірден қайтқанда орнында: %.2f м" % d.global_position.distance_to(spot))
 	# Су үсті
 	me.place(12000, 7600, 14, 0)
 	me.look.y = -.5

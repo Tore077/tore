@@ -6,10 +6,12 @@ var deep := 0.0                     # 0 сыртта не ішкі жақта, 1
 func setup(d: Dictionary, cloud: ImageTexture3D) -> void:
 	for p in d.storm:
 		line.append(Vector2(p[0] * 10.0 - 16500.0, p[1] * 10.0 - 8000.0))
+	line = _round(line, 5)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := line.size()
 	var base := 0
+	var rounds := Vector4.ZERO          # әр қабаттың ұзындығы, км
 	for l in [3, 2, 1, 0]:
 		var run := 0.0
 		for i in n + 1:
@@ -25,6 +27,7 @@ func setup(d: Dictionary, cloud: ImageTexture3D) -> void:
 				st.set_uv(Vector2(run, y))
 				st.set_uv2(Vector2(l, 0))
 				st.add_vertex(Vector3(p.x, -8.0 + y * (1250.0 + 120.0 * l), p.y))
+		rounds[l] = run
 		for i in n:
 			for j in 6:
 				var a := base + i * 7 + j
@@ -35,9 +38,24 @@ func setup(d: Dictionary, cloud: ImageTexture3D) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/storm.gdshader")
 	m.set_shader_parameter("shape_map", cloud)
+	m.set_shader_parameter("rounds", rounds)
 	m.render_priority = 2
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Өткір бұрыштарды дөңгелектейді: әйтпесе перденің қыры аспанда тік кесілгендей көрінеді
+static func _round(src: PackedVector2Array, r: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := src.size()
+	for i in n:
+		var p := Vector2.ZERO
+		var s := 0.0
+		for k in range(-3 * r, 3 * r + 1):
+			var w := exp(-pow(float(k) / r, 2.0) * .5)
+			p += src[posmod(i + k, n)] * w
+			s += w
+		out.append(p / s)
+	return out
 
 ## Камера дауылға қаншалық жақын
 func near(p: Vector3) -> float:

@@ -17,24 +17,24 @@ func _init(game) -> void:
 	nz = 121
 	_noise(77)
 	build()
-	ground_mat.set_shader_parameter("turf_tint", Vector3(1.75, 1.45, 0.85))
-	ground_mat.set_shader_parameter("dry_tint", Vector3(2.3, 1.85, 1.1))
+	ground_mat.set_shader_parameter("turf_tint", Vector3(1.80, 1.50, 0.62))
+	ground_mat.set_shader_parameter("dry_tint", Vector3(2.45, 1.90, 0.78))
 	seed(3)
-	pool(Vector3(0, 0, 170), Vector2(900, 420), {swell = 0.16, chop = 0.5, foam = 1.0, shallow = Color("52675f"), deep = Color("0c2029")}, 150)
+	pool(Vector3(0, 0, 170), Vector2(900, 420), {swell = 0.16, chop = 0.5, foam = 1.0, shallow = Color("3f8a82"), deep = Color("0b3446")}, 150)
 	_rocks()
 	_wreck()
 	_camp()
-	sow(36000, 78.0, Land.tuft(8, 0.2, 0.55, 0.011, 0.22), {tall = 1.0, root = Color("4a4022"), tip = Color("b39f5c"), dry = Color("d9c488"), wind = 1.5})
-	sow(6000, 78.0, Land.tuft(12, 0.6, 1.0, 0.007, 0.15), {tall = 1.0, root = Color("6b5a34"), tip = Color("d8c794"), dry = Color("efe4c2"), wind = 2.0})
+	sow(36000, 78.0, Land.tuft(8, 0.2, 0.55, 0.011, 0.22), {tall = 1.0, root = Color("574416"), tip = Color("cfa740"), dry = Color("ecca68"), wind = 1.5})
+	sow(6000, 78.0, Land.tuft(12, 0.6, 1.0, 0.007, 0.15), {tall = 1.0, root = Color("7a5c24"), tip = Color("e6c868"), dry = Color("f6e2a0"), wind = 2.0})
 	evening(0.0)
 
 ## 0: түстен кейін, 1: күн батқаннан кейінгі от.
 func evening(k: float) -> void:
 	if k < 0.5:
-		light({sun = Vector3(-0.8, 0.3, 0.35), tint = Color("ffd9ab"), power = 1.9, ambient = 0.9, fog = Color("b7b0a2"), thick = 0.0024, mist = 0.05, exposure = 1.1, color = 1.02,
-			sky = {zenith = Color("6d8ba2"), low = Color("d2c6b2"), warm = Color("ffc184"), cover = 0.46, storm = 1.0, storm_from = Vector3(0.1, 0, 1), ring = 0.0}})
+		light({sun = Vector3(-0.8, 0.3, 0.35), tint = Color("ffd9ab"), power = 2.1, ambient = 0.95, fog = Color("a3b8bc"), thick = 0.0024, mist = 0.05, exposure = 1.1, color = 1.22,
+			sky = {zenith = Color("437fb6"), low = Color("ccd4d0"), warm = Color("ffc47e"), cover = 0.46, storm = 1.0, storm_from = Vector3(0.1, 0, 1), ring = 0.0}})
 	else:
-		light({sun = Vector3(-0.9, 0.045, 0.25), tint = Color("ff8f5a"), power = 0.55, ambient = 0.5, fog = Color("5b5560"), thick = 0.003, mist = 0.08, exposure = 1.35, color = 1.0,
+		light({sun = Vector3(-0.9, 0.045, 0.25), tint = Color("ff8f5a"), power = 0.55, ambient = 0.5, fog = Color("5b5560"), thick = 0.003, mist = 0.08, exposure = 1.35, color = 1.12,
 			sky = {zenith = Color("1d2a42"), low = Color("6d5f68"), warm = Color("ff8a55"), cover = 0.4, storm = 1.0, storm_from = Vector3(0.1, 0, 1), ring = 0.0, stars = 0.8}})
 
 func shape(x: float, z: float) -> float:

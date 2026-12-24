@@ -111,6 +111,14 @@ func saddle() -> Transform3D:
 func burning() -> bool:
 	return flames.emitting
 
+## Мәзір ашылғанда қатып тұру (физикалық айдаһарға керек)
+func hold(_on: bool) -> void:
+	pass
+
+## Осы кадрда шыққан дыбыстар: [аты, жиілігі]
+func heard() -> Array:
+	return []
+
 func take_off() -> void:
 	mode = FLY
 	speed = 16.0

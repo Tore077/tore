@@ -46,7 +46,7 @@ void fragment() {
 		float lit = step(.34, hash12(floor(op.xz * .55 + op.y * 2.7) + seed * 71.)) * smoothstep(.01, .05, dot(tint, vec3(1.))); vec2 e = abs(UV * 2. - 1.); c = vec3(.010, .012, .016) + c * .02; rough = .09; spec = .75; ao = 1.; em = pow(tint * .5, vec3(1.6)) * lit * night * (2.6 + 1.3 * sin(op.x * 3. + seed * 30.)) * mix(1., .55, smoothstep(.4, 1., length(e))) * (.75 + .5 * vnoise(UV * 5. + seed * 9.)); if (dot(tint, vec3(1.)) < .001) em = vec3(0.);
 	} else if (id == 17) { c = vec3(.01); em = pow(tint * .5 * 1.0, vec3(1.7)) * mix(1.6, 5., night) * (1. + .18 * sin(wind.w * 9. + op.y * 3. + seed * 20.)); }
 	if (top.a > 0. && id != 16 && id != 17 && id != 26 && id != 27 && id != 24) { float g = smoothstep(.45, .80, wn.y + (mac - .5) * .7 + (t.z - .5) * .25) * top.a; c = mix(c, pow(top.rgb, vec3(2.2)) * mix(.8, 1.15, t.w), g); rough = mix(rough, .9, g); met *= 1. - g; spec *= 1. - g * .5; }
-	ALBEDO = c; NORMAL = N; ROUGHNESS = clamp(rough, .05, 1.); SPECULAR = spec; METALLIC = met; EMISSION = em; BACKLIGHT = back; AO = ao; AO_LIGHT_AFFECT = .25;
+	ALBEDO = vivid(c, 1.28); NORMAL = N; ROUGHNESS = clamp(rough, .05, 1.); SPECULAR = spec; METALLIC = met; EMISSION = em; BACKLIGHT = back; AO = ao; AO_LIGHT_AFFECT = .25;
 }
 void light() {
 	float s = LIGHT_IS_DIRECTIONAL ? sun_open(texture(light_map, lu).rg) * sh_ : 1.; vec3 l = LIGHT_COLOR * ATTENUATION * s; float nl = dot(NORMAL, LIGHT); DIFFUSE_LIGHT += l * (clamp(nl, 0., 1.) + BACKLIGHT * clamp(-nl * .8 + .15, 0., 1.)) / PI;

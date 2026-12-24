@@ -31,6 +31,7 @@ float dens(vec3 p, bool fine) {
 void sky() {
 	vec3 d = EYEDIR, tr, trs; vec3 sc = air(d, sun, tr); vec3 night = vec3(.0035, .0055, .011) * (1. + .8 * (1. - clamp(d.y, 0., 1.)));
 	float dn = clamp(sun.y * 6. + .5, 0., 1.), ml = clamp(moon.y * 4., 0., 1.) * (1. - dn);
+	sc = mix(sc, vivid(sc, 1.42) * vec3(.94, 1.02, 1.06), clamp(sun.y * 4., 0., 1.));
 	vec3 col = sc + night + vec3(.010, .014, .024) * ml;
 	if (AT_HALF_RES_PASS) {
 		vec4 c = vec4(0., 0., 0., 1.);

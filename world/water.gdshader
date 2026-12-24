@@ -6,8 +6,8 @@ uniform sampler2D light_map : filter_linear, repeat_disable;
 uniform sampler2D misc_map : filter_linear, repeat_disable;
 uniform sampler2D waves : filter_linear_mipmap_anisotropic, repeat_enable, hint_normal;
 uniform int kind = 0;               // 0 теңіз, 1 көл, 2 өзен
-uniform vec3 deep : source_color = vec3(.010, .052, .085);
-uniform vec3 shallow : source_color = vec3(.07, .30, .30);
+uniform vec3 deep : source_color = vec3(.006, .072, .125);
+uniform vec3 shallow : source_color = vec3(.045, .40, .38);
 uniform float murk = 9.;
 varying vec3 wp; varying float dist; varying float shine;
 float texel(ivec2 p) { vec4 t = texelFetch(height_map, clamp(p, ivec2(0), ivec2(6599, 3199)), 0); return (t.r + t.a * 256.) * 255. / 32. - 256.; }

@@ -149,7 +149,7 @@ func _hud() -> void:
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(toast, 0, .72, 1, .72, 0, 0, 0, 34)
 	hints = label(hud, 19, INK)
-	hints.text = "Тышқан: бағыт      W S: жылдам, баяу      A D: бұрылу      Shift: екпін      Бос орын, C: жоғары, төмен\nСол жақ батырма: от      E: қону, түсу, міну      Q: айдаһарды шақыру      M: карта      T: уақыт      H: пернелер      Esc: мәзір"
+	hints.text = "Тышқан: бағыт      W S: жылдам, баяу      A D: бұрылу      Shift: екпін, төмен қарасаң шүйілу      Бос орын, C: жоғары, төмен\nСол жақ батырма: от      E: қону, түсу, міну      Q: айдаһарды шақыру      M: карта      T: уақыт      H: пернелер      Esc: мәзір"
 	hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(hints, 0, 1, 1, 1, 0, -176, 0, -110)
 	hints.modulate.a = 0

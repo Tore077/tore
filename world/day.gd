@@ -57,8 +57,8 @@ func setup() -> void:
 	env.ssao_radius = 1.6
 	env.ssao_intensity = 1.6
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 1.22                    # қанық стиль
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -93,7 +93,7 @@ func apply(dt: float) -> void:
 	var warm := Color(1.0, 0.94, 0.86).lerp(Color(1.0, 0.52, 0.22), clampf(1.0 - up * 3.2, 0.0, 1.0))
 	if is_sun:
 		sun.light_color = warm
-		sun.light_energy = 2.5 * air * (1.0 - gloom * 0.85)
+		sun.light_energy = 2.65 * air * (1.0 - gloom * 0.85)
 	else:
 		sun.light_color = Color(.55, .68, 1.0)
 		sun.light_energy = 0.30 * clampf(m.y * 4.0, 0.0, 1.0) * (1.0 - gloom * 0.7)
@@ -104,7 +104,7 @@ func apply(dt: float) -> void:
 	sky.set_shader_parameter("gloom", gloom)
 	sky.set_shader_parameter("gloom_col", haze_col)
 	env.fog_density = 0.000052 * haze
-	var fc := Color(.50, .62, .80).lerp(Color(.95, .60, .40), clampf(1.0 - absf(up) * 4.5, 0.0, 1.0) * .65).lerp(haze_col, gloom)
+	var fc := Color(.42, .64, .84).lerp(Color(.98, .58, .36), clampf(1.0 - absf(up) * 4.5, 0.0, 1.0) * .65).lerp(haze_col, gloom)
 	env.fog_light_color = fc.lerp(Color(.06, .09, .16), 1.0 - day)
 	env.fog_light_energy = lerpf(0.10, 0.85, day)
 	env.tonemap_exposure = lerpf(2.5, 1.0, day)

@@ -22,6 +22,7 @@ var _wet_t := 0.0
 var _rise := 0.0                    # көтерілген соң біраз күшті қағады
 var _site = null
 var _still := false
+var _held := [Vector3.ZERO, Vector3.ZERO]
 
 func setup(ground: WGround, _kind := "hero") -> void:
 	g = ground
@@ -74,6 +75,22 @@ func burning() -> bool:
 
 func mouth() -> Vector3:
 	return w.mouth().origin
+
+func hold(on: bool) -> void:
+	if on == w.freeze or _still:
+		return
+	if on:
+		_held = [w.linear_velocity, w.angular_velocity]
+		w.freeze = true
+	else:
+		w.freeze = false
+		w.linear_velocity = _held[0]
+		w.angular_velocity = _held[1]
+
+func heard() -> Array:
+	var h := host.heard
+	host.heard = []
+	return h
 
 func take_off() -> void:
 	if mode == GROUND:

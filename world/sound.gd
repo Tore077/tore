@@ -61,7 +61,14 @@ func tick(w, dt: float) -> void:
 	_to("storm", w.storm.deep * .95, dt)
 	_to("flame", me.dragon.hot * .8, dt)
 	_to("calm", .16 if w.ui.state != "play" else .055, dt)
-	if fly:
+	for e in me.dragon.heard():                    # физикалық айдаһар: қанаты мен аяғы қашан соқса, дыбысы сонда
+		if e[0] == "gust" and me.on != "foot":
+			hit("res://world/data/flap.wav", linear_to_db(.25 + .55 * me.dragon.flap), e[1] * randf_range(1.1, 1.35))
+		elif e[0] == "thud":
+			hit("res://sounds/thud.wav", -5.0 if e[1] <= 1.0 else -17.0, e[1])
+	if fly and me.dragon is WMount:
+		pass
+	elif fly:
 		var k := floorf((me.dragon.phase - 1.0) / TAU)
 		if k > _flap and me.dragon.flap > .3:
 			hit("res://world/data/flap.wav", linear_to_db(.25 + .55 * me.dragon.flap), randf_range(.85, 1.1))
