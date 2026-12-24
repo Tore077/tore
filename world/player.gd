@@ -2,7 +2,7 @@ class_name WPlayer extends Node3D
 ## Басқару мен камера. Тышқан қарайды, айдаһар сол жаққа бұрылады.
 signal note(text: String)
 var g: WGround
-var dragon := WDragon.new()
+var dragon: WDragon = WDragon.new() if "--old-dragon" in OS.get_cmdline_user_args() else WMount.new()      # екіншісі физикамен ұшады
 var eren := WEren.new()
 var cam: Camera3D
 var look := Vector2(0, -0.08)       # yaw, pitch
@@ -30,12 +30,7 @@ func setup(ground: WGround, camera: Camera3D) -> void:
 
 func place(x: float, z: float, up: float, yaw: float) -> void:
 	on = "fly"
-	dragon.mode = WDragon.FLY
-	dragon.global_position = Vector3(x, maxf(g.height(x, z), 0.0) + up, z)
-	dragon.yaw = yaw
-	dragon.pitch = 0.0
-	dragon.speed = 40.0
-	dragon.rate = Vector2.ZERO
+	dragon.put(Vector3(x, maxf(g.height(x, z), 0.0) + up, z), yaw, 40.0)
 	look = Vector2(yaw, -.08)
 	_cam = Vector3.ZERO
 
@@ -47,12 +42,7 @@ func walk_at(p: Vector3, yaw: float) -> void:
 	eren.yaw = yaw
 	eren.grounded = true
 	var q := p + Vector3(cos(yaw), 0, -sin(yaw)) * 17.0 + Vector3(sin(yaw), 0, cos(yaw)) * 7.0
-	dragon.mode = WDragon.GROUND
-	dragon.global_position = Vector3(q.x, g.height(q.x, q.z) + 2.42, q.z)
-	dragon.yaw = yaw + 2.4
-	dragon.speed = 0.0
-	dragon.pitch = 0.0
-	dragon.bank = 0.0
+	dragon.put(Vector3(q.x, g.height(q.x, q.z), q.z), yaw + 2.4, 0.0, true)
 	look = Vector2(yaw, -.06)
 	_cam = Vector3.ZERO
 	_dist = 4.0
@@ -117,37 +107,28 @@ func tick(dt: float) -> void:
 			dragon.fly(dt, look, Vector3(mv.x, mv.y, up), run)
 			eren.ride(dt, dragon)
 			shake = maxf(shake, dragon.bump * 1.4)
-			if press_e:
+			if dragon.mode == WDragon.GROUND:          # өзі жерге тиді
+				on = "ride"
+			elif press_e:
 				if up_of(dragon.global_position) < 26.0 and g.height(dragon.global_position.x, dragon.global_position.z) > -1.0:
 					on = "land"
 				else:
 					note.emit("Қону үшін жерге жақында")
 		"land":
-			var p := dragon.global_position
-			var h := maxf(g.height(p.x, p.z), -1.0) + 2.42
-			dragon.speed = lerpf(dragon.speed, 0.0, 1.0 - exp(-dt * 1.7))
-			dragon.flap = lerpf(dragon.flap, 1.0, 1.0 - exp(-dt * 3.0))
-			dragon.fold = lerpf(dragon.fold, 0.0, 1.0 - exp(-dt * 3.0))
-			dragon.pitch = lerpf(dragon.pitch, .42 if p.y > h + 2.0 else .1, 1.0 - exp(-dt * 2.5))
-			dragon.bank = lerpf(dragon.bank, 0.0, 1.0 - exp(-dt * 3.0))
-			dragon.rate = dragon.rate.lerp(Vector2.ZERO, 1.0 - exp(-dt * 3.0))
-			p += Vector3(-sin(dragon.yaw), 0, -cos(dragon.yaw)) * dragon.speed * dt
-			p.y = move_toward(p.y, h, dt * clampf((p.y - h) * 1.1 + 1.2, 1.2, 11.0))
-			dragon.global_position = p
-			dragon.rotation = Vector3(0, dragon.yaw, 0)
-			dragon.body.rotation = Vector3(dragon.pitch, 0, dragon.bank)
-			dragon._pose_fly(dt)
+			var down := dragon.land_step(dt)
 			eren.ride(dt, dragon)
-			if p.y < h + .15:
+			if down:
 				on = "ride"
-				dragon.mode = WDragon.GROUND
-				dragon.speed = 2.0
 				shake = .5
 		"ride":
 			dragon.ground_step(dt, dir, run)
 			eren.ride(dt, dragon)
-			if up > .5:
-				_take_off()
+			shake = maxf(shake, dragon.bump * 1.4)
+			if dragon.mode == WDragon.FLY:             # жардан секірді не серпіліп көтерілді
+				on = "fly"
+				look.y = maxf(look.y, .16)
+			elif up > .5:
+				dragon.take_off()
 			elif press_e:
 				on = "foot"
 				var s := Vector3(cos(dragon.yaw), 0, -sin(dragon.yaw)) * -2.6
@@ -164,52 +145,22 @@ func tick(dt: float) -> void:
 			if press_q and far > 9.0:
 				_come(far)
 			if dragon.mode == WDragon.FLY:
-				_fetch(dt)
+				dragon.fetch_step(dt, eren.global_position + Vector3(cos(eren.yaw), 0, -sin(eren.yaw)) * 5.5)
 			else:
 				dragon.ground_step(dt, Vector3.ZERO, false)
 				if press_e and far < 7.5:
 					on = "ride"
 	_camera(dt, run)
 
-func _take_off() -> void:
-	on = "fly"
-	dragon.mode = WDragon.FLY
-	dragon.speed = 16.0
-	dragon.flap = 1.0
-	dragon.global_position.y += .6
-	look.y = maxf(look.y, .28)
-	shake = .35
-
 func _come(far: float) -> void:
 	note.emit("Айдаһар ысқырығыңды естіді")
-	if dragon.mode == WDragon.GROUND:
-		dragon.mode = WDragon.FLY
-		dragon.speed = 14.0
 	if far > 420.0:
 		var a := look.x + PI + .5
 		var p := eren.global_position + Vector3(-sin(a), 0, -cos(a)) * 260.0
-		dragon.global_position = Vector3(p.x, maxf(g.height(p.x, p.z), 0.0) + 90.0, p.z)
-
-func _fetch(dt: float) -> void:
-	var t := eren.global_position + Vector3(cos(eren.yaw), 0, -sin(eren.yaw)) * 5.5
-	var d := t - dragon.global_position
-	var f := Vector2(d.x, d.z).length()
-	if f > 26.0:
-		dragon.fly(dt, Vector2(atan2(-d.x, -d.z), clampf((d.y + 12.0 + f * .16) / maxf(f, 1.0), -.7, .6)), Vector3(0, -.2 if f < 90.0 else .6, 0), f > 150.0)
-	else:
-		var h := g.height(t.x, t.z) + 2.42
-		var p := dragon.global_position.move_toward(Vector3(t.x, h if f < 2.0 else maxf(dragon.global_position.y - dt * 3.0, h + f * .35), t.z), dt * clampf(f * .7 + 3.0, 3.0, 15.0))
-		dragon.global_position = p
-		dragon.speed = lerpf(dragon.speed, 6.0, dt)
-		dragon.flap = 1.0
-		dragon.fold = 0.0
-		dragon.pitch = lerpf(dragon.pitch, .35, dt * 2.0)
-		dragon.bank = lerpf(dragon.bank, 0.0, dt * 2.0)
-		dragon.rotation = Vector3(0, dragon.yaw, 0)
-		dragon.body.rotation = Vector3(dragon.pitch, 0, dragon.bank)
-		dragon._pose_fly(dt)
-		if f < 1.0 and p.y < h + .2:
-			dragon.mode = WDragon.GROUND
+		dragon.put(Vector3(p.x, maxf(g.height(p.x, p.z), 0.0) + 90.0, p.z), a + PI, 30.0)
+	elif dragon.mode == WDragon.GROUND:
+		dragon.take_off()
+		dragon.mode = WDragon.FLY
 
 func _camera(dt: float, run: bool) -> void:
 	var tgt: Vector3

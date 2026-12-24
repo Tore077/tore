@@ -124,7 +124,7 @@ func _fly(me: WPlayer) -> void:
 	ok(me.up_of(me.dragon.global_position) > 60, "қайта көтеріледі: %d м" % me.up_of(me.dragon.global_position))
 	key(KEY_F, true)
 	await sec(.5)
-	ok(me.dragon.fire and me.dragon.flames.emitting, "от шашады")
+	ok(me.dragon.fire and me.dragon.burning(), "от шашады")
 	key(KEY_F, false)
 	# дауыл қабырғасы
 	var s: Vector2 = w.storm.line[60]
@@ -224,6 +224,7 @@ func _walk(me: WPlayer) -> void:
 	ok(me.dragon.speed > 2.0, "айдаһар жүреді")
 	await sec(2)
 	await tap(KEY_SPACE)
+	await sec(.8)
 	ok(me.on == "fly", "ұшып кетті")
 	me.look.y = .5
 	await sec(4)

@@ -19,9 +19,7 @@ func setup(ground: WGround) -> void:
 
 func ride(dt: float, d: WDragon) -> void:
 	_t += dt
-	var t := d.rig.at("chest")
-	var b := t.basis.orthonormalized()
-	global_transform = Transform3D(b, t * Vector3(0, .80, -.32) - b.y * 0.90)
+	global_transform = d.saddle()
 	var v := clampf(d.speed / 80.0, 0, 1) if d.mode == WDragon.FLY else 0.0
 	var bob := sin(d.phase - .8) * d.flap * .06
 	rig.turn("hips", -.10 - v * .30 + bob)

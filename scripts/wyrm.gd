@@ -39,6 +39,10 @@ var brake := 0.0              # S
 var tuck := 0.0               # Shift: шүйілу
 var climb := 0.0              # бос орын: күшті қағу
 var fire := false
+var power := 1.0              # қанат қағуының күші: ашық әлемде үлкенірек
+var thick := 1.0              # ауаның қоюлығы: ашық әлемде жылдамдық шексіз өспеуі үшін
+var bare := false             # жердің қатты денесі жоқ әлем: жермен соқтығысуды өзі есептейді
+var guide = null              # қонатын жері: осында жұмсақ апарып қондырады
 
 # Физика күйі
 var phase := 0.0
@@ -539,6 +543,8 @@ func _physics_process(dt: float) -> void:
 	air_t += dt
 	# --- Жерде ме
 	var near := alt < STAND + 0.35 and leap < 0 and air_t > 0.5 and v.y < 2.5
+	if bare and sp > 24.0 and brake < 0.3 and not grounded:      # қатты ұшып келе жатса, жерге қонбай, сырғып өтеді
+		near = false
 	if near and not grounded:
 		grounded = true
 		land_t = 0.0
@@ -549,6 +555,9 @@ func _physics_process(dt: float) -> void:
 	elif grounded and alt > STAND + 0.9:
 		grounded = false
 	land_t += dt
+	if bare:
+		_ground_stop()
+		v = linear_velocity
 	if grounded:
 		_walk(dt, b, v)
 	else:
@@ -570,7 +579,47 @@ func _physics_process(dt: float) -> void:
 	stats.high = maxf(stats.high, alt)
 	now = global_transform
 
+## Денесі жерге кіріп кетпейді: соғылса, беткей бойымен сырғиды
+func _ground_stop() -> void:
+	for z in [2.2, 0.0, -1.9]:
+		var q := global_transform * Vector3(0, 0, z)
+		var low := floor_at(q) + 0.85 - q.y
+		if low <= 0.0:
+			continue
+		var n := Vector3(floor_at(q - Vector3(2, 0, 0)) - floor_at(q + Vector3(2, 0, 0)), 4.0, floor_at(q - Vector3(0, 0, 2)) - floor_at(q + Vector3(0, 0, 2))).normalized()
+		global_position.y += minf(low, 3.0) * 0.7
+		var into := linear_velocity.dot(n)
+		if into < 0.0:
+			linear_velocity = (linear_velocity - n * into) * 0.985
+			hard = maxf(hard, -into)
+			if into < -6.0:
+				g.shake = maxf(g.shake, clampf(-into * 0.05, 0.2, 1.2))
+				g.sfx("thud", 0.8)
+
+## Белгіленген жерге қону: қанатымен тежеп, аяғын алға созады
+func _settle(dt: float, v: Vector3) -> void:
+	var d: Vector3 = guide - global_position
+	var far := Kit.flat(d).length()
+	var top := maxf(guide.y + STAND + clampf((far - 2.0) * 0.40, 0.0, 14.0), floor_at(global_position) + (3.4 if far > 4.0 else 0.0))
+	var goal := Kit.flat(d).limit_length(1.0) * clampf(far * 0.9, 0.0, 17.0)
+	goal.y = clampf((top - global_position.y) * 1.6, -5.5, 9.0)
+	spread = move_toward(spread, 1.0, dt * 2.6)
+	effort = move_toward(effort, 0.95, dt * 2.8)
+	phase += dt * TAU * 1.35
+	load_g = lerpf(load_g, 1.0 + maxf(sin(phase), 0.0), 1.0 - exp(-9.0 * dt))
+	flare = lerpf(flare, 1.0, 1.0 - exp(-4.0 * dt))
+	apply_central_force(((goal - v) * 2.6).limit_length(24.0) * MASS + Vector3.UP * MASS * (9.8 + 2.2 * sin(phase)))
+	var way := Kit.flat(look).normalized()
+	var aim := way * cos(0.42) + Vector3.UP * sin(0.42) * smoothstep(1.0, 9.0, far + alt - STAND)
+	var err := (Basis.looking_at(-aim, Vector3.UP) * global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+	if err.w < 0: err = -err
+	var rot := err.get_axis() * err.get_angle() if err.get_angle() > 0.0005 else Vector3.ZERO
+	apply_torque(global_basis * (inertia * (global_basis.inverse() * (rot.limit_length(1.1) * 6.5 - angular_velocity * 4.2))))
+
 func _soar(dt: float, f: Vector3, u: Vector3, r: Vector3, v: Vector3, sp: float) -> void:
+	if guide != null:
+		_settle(dt, v)
+		return
 	var vf := v.dot(f)
 	var vu := v.dot(u)
 	# Қанат ашылуы: шүйілгенде жиналады, тежегенде түгел ашылады
@@ -596,7 +645,7 @@ func _soar(dt: float, f: Vector3, u: Vector3, r: Vector3, v: Vector3, sp: float)
 	var aoa := atan2(-vu, maxf(absf(vf), 0.5)) + 0.085
 	var q := 0.6 * (vf * vf + vu * vu)
 	var cl := 1.55 * sin(2.0 * clampf(aoa, -0.9, 0.9))
-	var cd := 0.030 + 1.25 * sin(aoa) ** 2 + brake * 0.55
+	var cd := 0.030 * thick + 1.25 * sin(aoa) ** 2 + brake * 0.55
 	var dir := v / sp if sp > 0.5 else f
 	var lift_dir := dir.cross(r)
 	lift_dir = lift_dir.normalized() if lift_dir.length() > 0.05 else u
@@ -609,7 +658,7 @@ func _soar(dt: float, f: Vector3, u: Vector3, r: Vector3, v: Vector3, sp: float)
 	# Бүйірге сырғуға қарсы: денесі мен құйрығы
 	apply_central_force(-r * v.dot(r) * MASS * 0.9)
 	# Қанат қағу: тек төмен соққанда итереді, сондықтан денесі толқып ұшады
-	var push := effort * MASS * 9.8 * 2.75 * maxf(stroke, 0.0) ** 1.2
+	var push := effort * power * MASS * 9.8 * 2.75 * maxf(stroke, 0.0) ** 1.2
 	var fore_k := lerpf(0.95, 0.42, clampf(climb + brake, 0, 1))
 	# Соққы жазықтығы денеге емес, ауаға қарай бұрылады: тұмсығы көтеріліп тұрса да алға итереді
 	var lift_up := u.lerp(Vector3.UP, 0.75).normalized()

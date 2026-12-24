@@ -2,8 +2,8 @@ class_name WDragon extends Node3D
 ## Ереннің айдаһары: ұшады, қонады, жүреді, от шашады.
 enum {FLY, GROUND}
 var g: WGround
-var rig := WRig.new()
-var body := Node3D.new()            # дененің қисаюы осында
+var rig: WRig
+var body: Node3D                    # дененің қисаюы осында
 var mode := FLY
 var speed := 38.0
 var yaw := 0.0
@@ -29,6 +29,8 @@ var shut := {}                       # жиналған қанаттың қал�
 
 func setup(ground: WGround, kind := "hero") -> void:
 	g = ground
+	rig = WRig.new()
+	body = Node3D.new()
 	add_child(body)
 	body.add_child(rig)
 	rig.build("wyrm", "wyrm_0", WLook.wyrm(kind), "wyrm_1")
@@ -89,6 +91,92 @@ func _flames() -> void:
 	lamp.light_energy = 0.0
 	lamp.omni_range = 60.0
 	add_child(lamp)
+
+## Айдаһарды бір орынға қою. ground: жерде тұр
+func put(p: Vector3, dir: float, v: float, ground := false) -> void:
+	mode = GROUND if ground else FLY
+	global_position = p + Vector3(0, 2.42, 0) if ground else p
+	yaw = dir
+	pitch = 0.0
+	bank = 0.0
+	speed = v
+	rate = Vector2.ZERO
+
+## Ерен отыратын жер
+func saddle() -> Transform3D:
+	var t := rig.at("chest")
+	var b := t.basis.orthonormalized()
+	return Transform3D(b, t * Vector3(0, .80, -.32) - b.y * 0.90)
+
+func burning() -> bool:
+	return flames.emitting
+
+func take_off() -> void:
+	mode = FLY
+	speed = 16.0
+	flap = 1.0
+	global_position.y += .6
+
+## Қону: жерге тигенде true
+func land_step(dt: float) -> bool:
+	var p := global_position
+	var h := maxf(g.height(p.x, p.z), -1.0) + 2.42
+	speed = lerpf(speed, 0.0, 1.0 - exp(-dt * 1.7))
+	flap = lerpf(flap, 1.0, 1.0 - exp(-dt * 3.0))
+	fold = lerpf(fold, 0.0, 1.0 - exp(-dt * 3.0))
+	pitch = lerpf(pitch, .42 if p.y > h + 2.0 else .1, 1.0 - exp(-dt * 2.5))
+	bank = lerpf(bank, 0.0, 1.0 - exp(-dt * 3.0))
+	rate = rate.lerp(Vector2.ZERO, 1.0 - exp(-dt * 3.0))
+	p += Vector3(-sin(yaw), 0, -cos(yaw)) * speed * dt
+	p.y = move_toward(p.y, h, dt * clampf((p.y - h) * 1.1 + 1.2, 1.2, 11.0))
+	global_position = p
+	rotation = Vector3(0, yaw, 0)
+	body.rotation = Vector3(pitch, 0, bank)
+	_pose_fly(dt)
+	if p.y < h + .15:
+		mode = GROUND
+		speed = 2.0
+		return true
+	return false
+
+## Ысқырыққа ұшып келу: t қонатын жері
+func fetch_step(dt: float, t: Vector3) -> void:
+	var d := t - global_position
+	var f := Vector2(d.x, d.z).length()
+	if f > 26.0:
+		fly(dt, Vector2(atan2(-d.x, -d.z), clampf((d.y + 12.0 + f * .16) / maxf(f, 1.0), -.7, .6)), Vector3(0, -.2 if f < 90.0 else .6, 0), f > 150.0)
+		return
+	var h := g.height(t.x, t.z) + 2.42
+	var p := global_position.move_toward(Vector3(t.x, h if f < 2.0 else maxf(global_position.y - dt * 3.0, h + f * .35), t.z), dt * clampf(f * .7 + 3.0, 3.0, 15.0))
+	global_position = p
+	speed = lerpf(speed, 6.0, dt)
+	flap = 1.0
+	fold = 0.0
+	pitch = lerpf(pitch, .35, dt * 2.0)
+	bank = lerpf(bank, 0.0, dt * 2.0)
+	rotation = Vector3(0, yaw, 0)
+	body.rotation = Vector3(pitch, 0, bank)
+	_pose_fly(dt)
+	if f < 1.0 and p.y < h + .2:
+		mode = GROUND
+
+## Суретке түсіру үшін қатып тұрған қалпы
+func still(p: Vector3, dir: float, air: bool, ph := 0.0) -> void:
+	put(p, dir, 45.0 if air else 0.0, not air)
+	if air:
+		phase = ph
+		flap = 1.0
+		bank = .35
+		body.rotation = Vector3(.05, 0, .35)
+		rotation = Vector3(0, yaw, 0)
+		for i in 3:
+			_pose_fly(1.0 if i == 0 else 0.0)
+		phase = ph
+		_pose_fly(0.0)
+		rig.flush(1.0)
+	else:
+		for i in 60:
+			ground_step(.1, Vector3.ZERO, false)
 
 func mouth() -> Vector3:
 	return rig.at("head") * Vector3(0, -.25, -1.35)
