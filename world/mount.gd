@@ -33,6 +33,8 @@ func setup(ground: WGround, _kind := "hero") -> void:
 	w.top_level = true
 	w.set_process(false)            # көрінісін өзіміз жаңартамыз: Ерен мен камера бір кадр қалып қоймауы үшін
 	add_child(w)
+	w.hide_mat.set_shader_parameter("tint", Color(1.32, .92, .74))        # ашық аспанның көгі терісін күлгін қылып жібермесін
+	w.hide_mat.set_shader_parameter("rim", 0.04)
 
 ## Жердің, судың не төбенің биіктігі
 func height(p: Vector3) -> float:

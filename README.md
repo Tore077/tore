@@ -13,9 +13,9 @@
 |---|---|
 | | **Ашық әлем** |
 | Тышқан | айдаһардың бағыты, айналаға қарау |
-| W, S | жылдамырақ, баяуырақ (жаяу: алға, артқа) |
+| W, S | қанат қағып жылдамдау, тежеу (жаяу: алға, артқа) |
 | A, D | бұрылу |
-| Shift | екпін (жаяу: жүгіру) |
+| Shift | екпін; төмен қарап бассаң, қанатын жиып шүйіледі (жаяу: жүгіру) |
 | Бос орын, C | жоғары, төмен (жаяу: секіру) |
 | Тышқанның сол жағы не F | от |
 | E | қону, түсу, міну |
@@ -51,14 +51,14 @@
 ## Іске қосу
 
 [Godot 4.4.1](https://godotengine.org/download/archive/4.4.1-stable/) бағдарламасымен `project.godot` файлын ашып, F5 бас.
-Windows нұсқасын жинау: `godot --headless --export-release Windows build/SongyAidahar.exe`
+Windows нұсқасын жинау: `godot --headless --export-release Windows build/SongyAidahar.exe` Қасына `docs/OQY.txt` қос.
 
 Ескі қысқы тарау: `godot --path . res://main.tscn -- --old`
 
 ## Файлдар: ашық әлем
 
 - `world/`: жаңа әлем. `world.gd` бәрін жинайды, `ground.gd` жер, `places.gd` қалалар, `life.gd` жаратылыстар, `folk.gd` халық,
-  `dragon.gd`, `eren.gd`, `player.gd` ұшу мен жүру, `ui.gd` мәзір мен карта, `quality.gd` графика деңгейлері.
+  `mount.gd` физикамен ұшатын айдаһар (денесі `scripts/wyrm.gd`), `eren.gd`, `player.gd` ұшу мен жүру, `dragon.gd` ескі айдаһар (`-- --old-dragon`), `ui.gd` мәзір мен карта, `quality.gd` графика деңгейлері.
 - `world/data/`: `tools/world/` есептеп шығарған дайын мәлімет (биіктік, бояу, модельдер, орындар).
 - `tools/world/`: әлемді жасайтын Python. Реті: `coast → relief → ground → ground2 → pack → props → places → paint → pack → scatter`,
   бөлек: `tiles, skins, skynoise, treepack, wyrm, beings, folk, sounds`. Аралық файлдары `build/world/` ішінде.
@@ -84,6 +84,7 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 
 ```
 godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto --windowed    # бот әлемді аралап шығады
+godot --headless --fixed-fps 60 --path . -s tests/soar.gd      # айдаһардың жылдамдығы, қонуы, шақырғанда келуі: шын жерде өлшейді
 godot --headless --path . --fixed-fps 30 res://main.tscn -- --bot=part1         # бот бірінші бөлікті таза өтеді
 godot --headless --path . --fixed-fps 30 res://main.tscn -- --bot=loud          # қателесіп ойнайды: өлім мен қайта тұруды тексереді
 godot --headless --path . --fixed-fps 60 res://main.tscn -- --bot=yard          # автопилот: ұшу, соғу, от, қону, жүру

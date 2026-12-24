@@ -374,7 +374,7 @@ func _shots() -> void:
 			me.dragon.put(Vector3(x, 1400, z + 3000), 0.0, 0.0)
 			me.eren.visible = false
 		else:                    # 7-сан: не көрсету керек (1 ұшу, 2 жерде, 3 жаяу Ерен, 4.. жаратылыстар)
-			_pose(int(v[6]), v[7] if v.size() > 7 else 0.0)
+			_pose(int(v[6]), v[7] if v.size() > 7 else 0.0, deg_to_rad(v[8]) if v.size() > 8 else 0.0)
 		if args.has("life"):
 			for i in 40:
 				life.follow(cam.global_position, .25)
@@ -387,11 +387,11 @@ func _shots() -> void:
 	get_tree().quit()
 
 var _zoo: WBeast
-func _pose(kind: int, ph: float) -> void:
+func _pose(kind: int, ph: float, side := 0.0) -> void:
 	var f := -cam.global_basis.z
 	var p := cam.global_position + f * (19.0 if kind == 1 else 13.0 if kind == 2 else 4.2)
 	var d := me.dragon
-	d.yaw = cam.rotation.y + (deg_to_rad(ph) if kind > 1 else 0.0)
+	d.yaw = cam.rotation.y + (deg_to_rad(ph) if kind > 1 else side)
 	d.phase = ph
 	me.eren.visible = true
 	d.visible = kind < 4
