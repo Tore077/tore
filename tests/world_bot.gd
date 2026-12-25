@@ -360,7 +360,7 @@ func _story() -> void:
 				ok(false, "сан бұзылды (NaN): %s, %s" % [t.last, sick])
 		me.auto = Vector4.ZERO
 		tap_ -= 1.0
-		if t.control and t.ui.hint.text.begins_with("E") and tap_ < 0.0 and not (t.pose == "lie") and not (t.scene == "pyraq" and t.flat(t.hero.global_position - t.pyraq.position).length() > 27.0):
+		if t.control and t.ui.hint.text.begins_with("E") and tap_ < 0.0 and (not w.args.has("skip") or t.ui.extra == "") and not (t.pose == "lie") and not (t.scene == "pyraq" and t.ui.extra == "" and t.flat(t.hero.global_position - t.pyraq.position).length() > 27.0):
 			key(KEY_E, true)
 			tap_ = 24.0
 		elif tap_ < 21.0:
@@ -378,7 +378,12 @@ func _story() -> void:
 			t.bot.draw = t.pull < 1.0
 			t.bot.dodge = f.state == "dive" and f.prey == t.hero
 		elif t.control and t.way != null and t.pose != "lie":
-			var d: Vector3 = t.way - t.hero.global_position
+			var to_: Vector3 = t.way
+			if w.args.has("all"):                    # барлық естелікті жинайды
+				for b in t.bits:
+					if b.mem:
+						to_ = b.p
+			var d: Vector3 = to_ - t.hero.global_position
 			if Vector2(d.x, d.z).length() > .35:
 				me.look.x = atan2(-d.x, -d.z)
 				me.auto = Vector4(0, 1, 0, 1.0 if rough or t.scene in ["home", "den"] else 0.0)
@@ -390,6 +395,9 @@ func _story() -> void:
 			ok(q in seen, "көрініс болды: " + q)
 	if w.args.has("rough"):
 		ok(lost > 0, "ұқыпсыз ойнаса жеңіледі: %d рет" % lost)
+	if w.args.has("all") and from == "home":
+		for q in Story1.MEM:
+			ok("естелік " + q in seen, "естелік табылды: " + q)
 	ok(low > -1.0, "Ерен жер астына түспеді")
 	await sec(1)
 	ok(w.tale == null and w.me.on == "fly" and not w.me.alone, "бөлік біткен соң еркін ұшуға қайтты")

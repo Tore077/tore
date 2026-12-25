@@ -10,6 +10,11 @@ var box := HBoxContainer.new()
 var veil := ColorRect.new()
 var art := Control.new()
 var hint: Label
+var base := ""                      # көріністің өз жазуы
+var extra := ""                     # қасындағы заттың жазуы: басымырақ
+var chat: Label                     # ойын тоқтамай айтылатын сөз
+var queue := []
+var _chat_t := 0.0
 var talking := false
 var asking := false
 var auto := false                   # бот: сөзді өзі айналдырады
@@ -46,6 +51,11 @@ func _init(u: WUi) -> void:
 	hint = ui.label(self, 23)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui._place(hint, 0, 1, 1, 1, 0, -112, 0, -76)
+	goal = ui.label(self, 22, WUi.GOLD)
+	ui._place(goal, 0, 0, 0, 0, 50, 68, 700, 100)
+	chat = ui.label(self, 25)
+	chat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui._place(chat, 0, 1, 1, 1, 0, -166, 0, -130)
 	ui._place(box, 0, 1, 1, 1, 0, -150, 0, -90)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 34)
@@ -61,6 +71,10 @@ func say(name_: String, text: String) -> void:
 	talking = true
 	for l in [who, line]:
 		l.show()
+
+## Қысқа сөз: кезекке тұрады, ойынды тоқтатпайды
+func bark(list: Array) -> void:
+	queue.append_array(list)
 
 func quiet() -> void:
 	talking = false
@@ -108,7 +122,18 @@ func tick(dt: float) -> void:
 			next()
 	if asking and auto:
 		pick(0)
+	hint.text = extra if extra != "" else base
 	hint.visible = not talking and not asking
+	goal.visible = not talking and not asking and want_bars < .5
+	if not talking:
+		_chat_t -= dt
+	if _chat_t <= 0.0:
+		chat.text = ""
+		if queue and not talking and not asking:
+			var q: Array = queue.pop_front()
+			chat.text = "%s: %s" % q
+			_chat_t = 1.7 + chat.text.length() * .055
+	chat.visible = not talking and not asking
 	bars = lerpf(bars, want_bars, 1.0 - exp(-dt * 5.0))
 	hurt = maxf(hurt - dt * 1.6, 0.0)
 	art.queue_redraw()

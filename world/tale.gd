@@ -59,6 +59,8 @@ var hush := 0.0
 var turn_t := 0.0
 var way = null                      # боттың баратын жері
 var bot := {}                       # боттың қалауы: {pet, lie, fly: Vector2}
+var bits := []                      # {p орны, t жазуы, say, snd, mem, n}
+var mem := []                       # табылған естеліктер
 var last := ""                      # сынаққа: соңғы болған оқиға
 var _lmb := false
 var _space := false
@@ -87,10 +89,13 @@ func start(from := "") -> void:
 	var c := ConfigFile.new()
 	c.load(SAVE)
 	name_ = c.get_value("a", "name", "Балапан")
+	mem = c.get_value("a", "mem", []).duplicate()
 	if from == "":
 		from = c.get_value("a", "at", "home")
 	if not from in ORDER:
 		from = "home"
+	if from == "home":
+		mem = []
 	w.me.alone = true
 	w.me.on = "foot"
 	w.me.dragon.visible = false
@@ -137,12 +142,13 @@ func _run(from: String) -> void:
 	mark("end")
 	w.end_tale()
 	w.ui.show_state("play")
-	w.ui.say("Бірінші бөлік аяқталды. Енді әлемді еркін арала", 8.0)
+	w.ui.say("Бірінші бөлік аяқталды. Естелік: %d / 5. Жалғасы: Терең Тау" % mem.size(), 10.0)
 
 func _store(at: String) -> void:
 	var c := ConfigFile.new()
 	c.set_value("a", "at", at)
 	c.set_value("a", "name", name_)
+	c.set_value("a", "mem", mem)
 	c.save(SAVE)
 
 func mark(t: String) -> void:
@@ -159,6 +165,7 @@ func tick(dt: float) -> void:
 	var e: bool = control and (Input.is_physical_key_pressed(KEY_E) or Input.is_joy_button_pressed(0, JOY_BUTTON_Y))
 	used = e and not _e
 	_e = e
+	_near_bits()
 	var me: WPlayer = w.me
 	if scene != "storm":
 		var was := hero.global_position
@@ -216,7 +223,84 @@ func sfx(n: String, pitch := 1.0, vol := -4.0) -> void:
 	w.sound.hit("res://sounds/%s.wav" % n, vol, pitch)
 
 func hint(t: String) -> void:
-	ui.hint.text = t
+	ui.base = t
+
+func aim(id: String) -> void:
+	ui.goal.text = "Мақсат: " + Story1.GOAL[id] if id != "" else ""
+
+func bark(id: String) -> void:
+	ui.bark(Story1.B[id].map(func(q): return [q[0].replace("{ат}", name_), q[1]]))
+	if Story1.B[id][0][0] == "{ат}":
+		sfx("chirp", 1.4 + randf() * .3, -9)
+
+# ---------------------------------------------------------------- ұсақ заттар мен естеліктер
+func bit(p: Vector3, t: String, line: Array, snd: String, id := "") -> void:
+	var n: Node3D = null
+	if id != "":
+		if id in mem:
+			return
+		n = Node3D.new()
+		add_child(n)
+		n.global_position = p + Vector3(0, .32, 0)
+		_token(n, id)
+		light(n, Color(1, .82, .45), .8, 2.6, Vector3(0, .3, 0))
+		Kit.sparks(n, Color(1, .86, .5), 8, 1.6, .014, {speed = .45, radius = .25})
+		things.append(n)
+	bits.append({p = p, t = t, say = line, snd = snd, mem = id, n = n})
+
+func keep(p: Vector3, id: String) -> void:
+	var m: Array = Story1.MEM[id]
+	bit(p, "алу: " + m[0], ["Ерен", m[1]], "chirp" if id == "scale" else "tick", id)
+
+func _token(n: Node3D, id: String) -> void:
+	var wood := mat(Color(.62, .38, .20), .7)
+	match id:
+		"bell":
+			var m := mat(Color(.86, .62, .22), .3)
+			Kit.part(n, Kit.cone(.05, .11, .15, 14), m)
+			Kit.part(n, Kit.ball(.03, 8, 5), mat(Color(.3, .2, .1)), Vector3(0, -.09, 0))
+			Kit.part(n, Kit.ball(.03, 8, 5), m, Vector3(0, .09, 0))
+		"toy":
+			Kit.part(n, Kit.tube([Vector3(0, .02, .26), Vector3(0, 0, .1), Vector3(0, .02, -.08), Vector3(0, .13, -.18), Vector3(0, .16, -.28)], .045, .04, 7), wood)
+			for s in [-1, 1]:
+				Kit.part(n, Kit.box(.24, .012, .13), wood, Vector3(.13 * s, .07, .02), Vector3(0, 0, 24 * s))
+				for z in [-.05, .12]:
+					Kit.part(n, Kit.cone(.014, .018, .12, 5), wood, Vector3(.04 * s, -.07, z))
+		"scale":
+			Kit.part(n, Kit.ball(.13, 12, 8), mat(Color(.12, .42, .56), .25), Vector3.ZERO, Vector3(60, 20, 0), Vector3(1, .16, 1.3))
+		"plume":
+			for i in 7:
+				Kit.part(n, Kit.box(.10 - absf(i - 2.5) * .014, .006, .07), mat(Color(.94, .95, .98), .8), Vector3(0, i * .012, (i - 3) * .062), Vector3(-10 + i * 3, 0, 0))
+		"bottle":
+			Kit.part(n, Kit.cone(.055, .055, .20, 12), mat(Color(.25, .52, .40), .1), Vector3.ZERO, Vector3(80, 25, 0))
+			Kit.part(n, Kit.cone(.02, .035, .10, 10), mat(Color(.25, .52, .40), .1), Vector3(-.06, .03, -.13), Vector3(-100, 25, 0))
+			Kit.part(n, Kit.box(.05, .05, .15), mat(Color(.95, .90, .74)), Vector3.ZERO, Vector3(0, 25, 0))
+
+func _near_bits() -> void:
+	ui.extra = ""
+	for b in bits:
+		if b.n:
+			b.n.rotation.y = time * .9
+			b.n.position.y = b.p.y + .34 + sin(time * 2.0) * .05
+	if not control or pose != "" or scene == "storm":
+		return
+	for b in bits:
+		if near(b.p, 1.9):
+			ui.extra = "E   " + b.t
+			if used:
+				used = false
+				bits.erase(b)
+				ui.extra = ""
+				ui.bark([b.say])
+				sfx(b.snd, 1.6 if b.mem else .8, -2)
+				if b.mem:
+					mem.append(b.mem)
+					_store(scene)
+					mark("естелік " + b.mem)
+					toast("Естелік табылды: %s  (%d / 5)" % [Story1.MEM[b.mem][0], mem.size()], 4.5)
+					Kit.burst(self, b.n.global_position, Color("ffd98a"), 24, 2.4, .02)
+					b.n.queue_free()
+			return
 
 func toast(t: String, sec := 5.0) -> void:
 	w.ui.say(t, sec)
@@ -302,6 +386,10 @@ func _clear() -> void:
 	ui.meter = {}
 	ui.cross = -1.0
 	hint("")
+	aim("")
+	bits.clear()
+	ui.queue.clear()
+	ui._chat_t = 0.0
 	w.me.slow = 1.0
 	w.me.jumps = true
 	w.me.eye_h = 1.62
@@ -654,7 +742,7 @@ func _baby(dt: float) -> void:
 	else:
 		var d := flat(baby_spot - baby.position)
 		if d.length() > .12:
-			var v := minf(1.1, d.length() * 3.0)
+			var v := minf(4.6 if scene == "hatch" and control else 1.1, d.length() * 3.0)
 			baby.position += d.normalized() * v * dt
 			baby.step += v * dt * 2.1 / baby.size * .35
 			baby.bank = 1.4
@@ -777,8 +865,12 @@ func _home() -> void:
 	var side := flat(door - from).normalized()
 	shot(from - side * 3.4 + Vector3(0, 1.75, 0) + side.cross(Vector3.UP) * 1.1, door + Vector3(0, 5.5, 0), 44)
 	await fade(0.0, 2.4)
-	await wait(3.0)
+	await say(Story1.T.start)
 	free_hands()
+	aim("home")
+	for q in Story1.BITS.home:
+		bit(spot("qoishy", q[0][0], q[0][1]), q[1], q[2], q[3])
+	keep(spot("qoishy", 4.6, 8.4), "bell")
 	toast("Тышқанмен қара, WASD пернелерімен жүр, Shift: жүгіру", 7.0)
 	var jamb := spot("qoishy", .68, 2.72, .12)
 	while true:
@@ -805,13 +897,14 @@ func _home() -> void:
 		var y := lerpf(.82, 1.86, smoothstep(0.0, 1.0, t))
 		touch = jamb + Vector3(0, y, 0)
 		shot(eye + Vector3(0, .5 + y * .6, 0), jamb + Vector3(0, y * .6 + .4, 0), 36, 6.0)
-	await wait(1.6)
+	await say(Story1.T.marks)
 	touch = null
 	sfx("roar", .34, 0.0)
 	w.me.shake = .8
 	var cave := spot("ungir", 0, 6)
 	shot(cave + (spot("ungir", 40, 150) - cave) * Vector3(1, 0, 1) + Vector3(0, 30, 0), cave + Vector3(0, 12, 0), 40)
-	await wait(3.6)
+	await wait(2.0)
+	await say(Story1.T.call)
 	await fade(1.0, 1.2)
 
 # ================================================================ 2. Үңгір
@@ -823,7 +916,9 @@ func _den() -> void:
 	add_ulan(1.0)
 	put(spot("ungir", 1.0, 24.0), spot("ungir", 0, -30))
 	free_hands()
-	toast("Арада бір күн. Ерен тауға өрмелеп шықты", 5.0)
+	aim("den")
+	keep(spot("ungir", -2.6, 2.0), "toy")
+	toast("Ерен күні бойы тауға өрмеледі", 5.0)
 	fade(0.0, 1.8)
 	var bed := spot("ungir", 0, -28)
 	way = spot("ungir", 2.0, -14.0)
@@ -872,7 +967,8 @@ func _hatch() -> void:
 	put(pit + (spot("ungir", 0, 0) - spot("ungir", 0, -13)).normalized() * 2.4, pit)
 	free_hands()
 	fade(0.0, 1.4)
-	toast("Жұмыртқаны жылыт: отқа тым жақындама, алыстама да", 6.5)
+	aim("hatch")
+	toast("Отқа тым жақын барма: күйіп қалады. Алыс кетпе: тоңып қалады", 6.5)
 	heat = 1.0
 	var ready := 0.0
 	var warm := .5
@@ -901,7 +997,7 @@ func _hatch() -> void:
 		elif heat < .62:
 			if not told:
 				told = true
-				toast("От басылып барады. Үңгірде отын бар", 4.5)
+				toast("От сөніп барады! Жерде жатқан отынды әкел", 4.5)
 			var best := 1e9
 			for l: Node3D in logs:
 				var q := hero.global_position.distance_to(l.global_position)
@@ -969,12 +1065,67 @@ func _hatch() -> void:
 	name_ = Story1.NAMES[i][0]
 	_store("hatch")
 	await say([["{ат}", Story1.NAMES[i][1]]])
+	await _frolic()
 	ulan.set_meta("want", .1)
 	ulan.set_meta("lift", 1.0)
 	shot(spot("ungir", 5.2, -25.0, 2.9), spot("ungir", -3.8, -34.3, 2.0), 52)
 	sfx("purr", .6, 0.0)
-	await wait(3.2)
+	await wait(1.4)
+	await say(Story1.T.bye)
 	await fade(1.0, 1.0)
+
+## Балапанмен ойын: үш жарқырауықты ұстау. Балапан Ереннің артынан жүгіреді
+func _frolic() -> void:
+	aim("play")
+	put(baby.position + (hero.global_position - baby.position), baby.position)
+	free_hands()
+	bark("play")
+	var flies := []
+	for q in [[-5.0, -10.0], [8.0, -19.0], [-1.5, -3.0]]:
+		var n := Node3D.new()
+		add_child(n)
+		things.append(n)
+		Kit.part(n, Kit.ball(.045, 10, 6), mat(Color(.75, 1.0, .45), .5, 5.0))
+		light(n, Color(.7, 1.0, .4), 2.0, 5.0)
+		flies.append({n = n, p = spot("ungir", q[0], q[1], .75)})
+	var got := 0
+	while flies:
+		var best: Dictionary = flies[0]
+		for f in flies:
+			f.n.global_position = f.p + Vector3(sin(time * 1.3 + f.p.x) * .5, sin(time * 2.1) * .2, cos(time * 1.7) * .5)
+			if flat(hero.global_position - f.p).length() < flat(hero.global_position - best.p).length():
+				best = f
+		way = best.p
+		var d := flat(best.p - hero.global_position).length()
+		baby_spot = best.p if d < 3.0 else hero.global_position + hero.global_basis.z * 1.0 + hero.global_basis.x * .5
+		baby_look = best.n
+		if d < 3.0 and flat(baby.position - best.p).length() < .7:
+			got += 1
+			sfx("chirp", 1.5 + got * .12)
+			Kit.burst(self, best.n.global_position, Color("c8ff7a"), 26, 2.2, .02)
+			best.n.queue_free()
+			flies.erase(best)
+			bark("catch%d" % got)
+			mark("ұстады")
+		await frame
+	aim("lift")
+	baby_look = hero
+	while true:
+		way = baby.position
+		baby_spot = baby.position if near(baby.position, 2.2) else hero.global_position + hero.global_basis.z * 1.0
+		var here := near(baby.position, 2.0)
+		hint("E   иыққа отырғызу" if here else "")
+		if here and used:
+			break
+		await frame
+	hint("")
+	aim("")
+	way = null
+	control = false
+	baby.queue_free()
+	add_baby("shoulder")
+	sfx("chirp", 1.7)
+	await wait(1.2)
 
 # ================================================================ 4. Виверн шатқалы
 func _lives(n: int) -> void:
@@ -1009,7 +1160,10 @@ func _gorge() -> void:
 	fade(0.0, 1.2)
 	await wait(3.2)
 	free_hands()
-	toast("Виверндер нашар көреді, бірақ бәрін естиді. Жүгірме, қиыршық тасты баспа", 7.0)
+	aim("gorge")
+	bark("gorge1")
+	keep(gorge(-20, 2.6), "scale")
+	toast("Жүгірме! Ұсақ тасты баспа! Виверндер дыбыстан оянады", 7.0)
 	fuss = .25
 	var half := false
 	var told := {}
@@ -1017,6 +1171,10 @@ func _gorge() -> void:
 		var dt := get_process_delta_time()
 		var z := gorge_z(hero.global_position)
 		half = half or z > 0.0
+		for q in [[-10.0, "gorge2"], [66.0, "gorge3"]]:
+			if z > q[0] and not told.has(q[1]):
+				told[q[1]] = true
+				bark(q[1])
 		way = gorge(z + 6.0)
 		for s in SCREE:
 			if absf(z + 6.0 - s[0]) < 6.5:
@@ -1030,19 +1188,19 @@ func _gorge() -> void:
 			sfx("purr", 1.5, -8)
 		if fuss > .7 and not told.has("pet"):
 			told.pet = true
-			toast("%s шыдамай тұр. F пернесін ұстап, сипап тыныштандыр" % name_, 6.0)
+			toast("%s түшкіргелі тұр! F пернесін ұстап, сипай бер" % name_, 6.0)
 		if fuss >= 1.0:
 			fuss = .35
-			sfx("chirp", 1.5)
+			bark("sneeze")
 			noise(hero.global_position, 22.0)
 		if foes.any(func(f): return f.state == "fly") and not told.has("stone"):
 			told.stone = true
-			toast("Тышқанның оң жағы: тас лақтыр, виверн соның дыбысына ұшады", 6.0)
+			toast("Виверн оянды! Тышқанның оң жағы: тас лақтыр, ол тасқа қарай ұшады", 6.0)
 		var rm: bool = control and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or bot.get("stone", false)
 		if rm and not _rmb:
 			_throw()
 		_rmb = rm
-		ui.meter = {t = "F   %s тыныштандыру" % BAG.get(name_, "балапанды"), k = fuss, bad = true} if fuss > .7 else {t = "Дыбыс", k = loud, bad = loud > .4}
+		ui.meter = {t = "F   %s сипау" % BAG.get(name_, "балапанды"), k = fuss, bad = true} if fuss > .7 else {t = "Дыбыс", k = loud, bad = loud > .4}
 		if hp <= 0:
 			control = false
 			mark("lost")
@@ -1070,6 +1228,9 @@ func _pyraq() -> void:
 	fade(0.0, 1.4)
 	await wait(3.6)
 	free_hands()
+	aim("pyraq")
+	bark("pyraq")
+	keep(on(m.x + 13, m.z - 36), "plume")
 	var trust := 0.0
 	var fled := 0
 	var quiet := false
@@ -1106,7 +1267,8 @@ func _pyraq() -> void:
 				fled += 1
 				await _flee(m, fled)
 				if fled == 1:
-					toast("Қуған сайын алыстайды. Жақындап, шөпке жатып күт", 5.0)
+					bark("flee")
+					toast("Ақырын жақында да, E басып шөпке жат", 5.0)
 				continue
 		pyraq.position += Vector3(-sin(pyraq.rotation.y), 0, -cos(pyraq.rotation.y)) * go * dt
 		pyraq.position.y = g.height(pyraq.position.x, pyraq.position.z)
@@ -1118,6 +1280,8 @@ func _pyraq() -> void:
 		if used and can:
 			pose = "" if pose == "lie" else "lie"
 			mark("lie")
+			if pose == "lie" and not quiet and ui.queue.is_empty():
+				bark("lie")
 		w.me.slow = 0.0 if pose == "lie" else 1.0
 		w.me.eye_h = .55 if pose == "lie" else 1.62
 		hint(("E   тұру" if pose == "lie" else "E   шөпке жату") if can else "")
@@ -1133,7 +1297,8 @@ func _pyraq() -> void:
 	await wait(1.6)
 	touch = b + flat(a - b).normalized() * 1.4 + Vector3(0, 1.75, 0)
 	sfx("neigh", .62)
-	await wait(2.6)
+	await wait(1.4)
+	await say(Story1.T.mount)
 	touch = null
 	await fade(1.0, .9)
 
@@ -1202,7 +1367,10 @@ func _storm() -> void:
 	hero.rig.position = Vector3.ZERO
 	control = true
 	fade(0.0, 1.2)
-	toast("W, S: жоғары, төмен.  A, D: солға, оңға.  Жарық жел ағынымен ұш", 7.0)
+	aim("storm")
+	bark("storm")
+	var seen := {}
+	toast("W, S: жоғары, төмен.  A, D: солға, оңға.  Жарық ізбен ұш", 7.0)
 	var gates := [0.0, 560.0, 1240.0]
 	while s < L - 70.0:
 		await frame
@@ -1249,6 +1417,9 @@ func _storm() -> void:
 		# Найзағай: жарқыраған бағаннан тайқу керек
 		if (s > 330.0 and s < 790.0 or s > 1290.0 and s < 1560.0) and time > next:
 			next = time + 2.0
+			if not seen.has("bolt"):
+				seen.bolt = true
+				bark("bolt")
 			var at_s := s + 34.0 * 1.45
 			var o := drift(at_s) if randf() < .65 else off + v * .5
 			var q: Transform3D = frame_at.call(at_s)
@@ -1281,7 +1452,10 @@ func _storm() -> void:
 			voices = true
 			mark("eye")
 			sfx("whisper", 1.0, 0.0)
-			toast("Екі адамның даусы естіледі. Сөзін айыра алмайсың", 7.0)
+			bark("eye")
+		if sea > .9 and not seen.has("sea"):
+			seen.sea = true
+			bark("sea")
 		if power <= 0.0:
 			mark("lost")
 			control = false
@@ -1299,7 +1473,7 @@ func _storm() -> void:
 			power = 1.0
 			control = true
 			fade(0.0, .8)
-			toast("Жарық ағыннан шықсаң, пырақ әлсірейді", 4.0)
+			toast("Жарық ізден шықсаң, пырақ шаршайды", 4.0)
 	ui.meter = {}
 	control = false
 	await fade(1.0, 1.0)
@@ -1378,7 +1552,8 @@ func _shore() -> void:
 	await say(Story1.T.shore)
 	armed = true
 	free_hands()
-	toast("Тышқанның сол жағын ұстап садақ тарт, жіберіп ат. Бос орын: жалтару", 8.0)
+	aim("shore")
+	toast("Тышқанның сол жағы: ұстап тұр да, жіберіп ат. Бос орын: жалтару", 8.0)
 	qyrau.set_meta("mode", "fight")
 	for f in foes:
 		f.prey = qyrau
@@ -1405,7 +1580,20 @@ func _shore() -> void:
 	bot.erase("foe")
 	qyrau.set_meta("mode", "stand")
 	w.sound.loops.calm.stream_paused = false
+	q_look = hero.global_position
+	aim("meet")
+	bark("won")
+	var bx: Array = Story1.BITS.shore[0]
+	bit(on(c.x + bx[0][0], c.z + bx[0][1]), bx[1], bx[2], bx[3])
+	keep(on(c.x + 9, c.z + 6), "bottle")
+	ui.hearts = -1
 	await wait(1.8)
+	while not near(qyrau.global_position, 2.4):
+		way = qyrau.global_position
+		q_look = hero.global_position
+		await frame
+	way = null
+	aim("")
 	control = false
 	await fade(1.0, .6)
 	# Танысу: Қырауды бірінші болып балапан ұнатады
@@ -1447,7 +1635,8 @@ func _shore() -> void:
 		await frame
 		t += get_process_delta_time() / 1.3
 		hero.yaw = y0 - 2.0 * smoothstep(0.0, 1.0, t)
-	await wait(1.4)
+	await wait(.6)
+	await say(Story1.T.same)
 	await fade(1.0, 1.0)
 	# Кешкі от
 	w.day.hour = 20.2
@@ -1468,12 +1657,30 @@ func _shore() -> void:
 	baby_spot = baby.position
 	baby_look = pit
 	pyraq.position = on(pit.x + 5.5, pit.z - 5)
+	var nap := Node3D.new()
+	add_child(nap)
+	things.append(nap)
+	nap.global_position = on(pit.x - .9, pit.z + 1.5) + Vector3(0, .22, 0)
+	_egg(nap, .42)
+	var glow := light(nap, Color(.5, .75, 1.0), .5, 2.4, Vector3(0, .1, .4))
 	_stand(pyraq)
 	shot(pit + Vector3(.3, 1.5, 5.8), pit + Vector3(0, .95, 0), 46)
 	mark("camp")
 	fade(0.0, 1.6)
 	await wait(3.4)
 	await say(Story1.T.fire)
+	ui.ask(Story1.CAKE.map(func(q): return q[0]))
+	var pick: int = await ui.done
+	await say([["Ерен", Story1.CAKE[pick][0] + "."], ["Қырау", Story1.CAKE[pick][1]]])
+	# Екінші жұмыртқа: келесі тарауға көпір
+	sfx("ice", 1.6)
+	shot(pit + Vector3(-1.4, 1.0, 3.4), nap.global_position, 34)
+	for i in 3:
+		await wait(.45)
+		nap.rotation = Vector3(randf_range(-.16, .16), 0, randf_range(-.2, .2))
+		glow.light_energy = 2.2 - i * .5
+	await say(Story1.T.egg)
+	mark("egg")
 	shot(pit + Vector3(1.6, 2.8, 10.5), pit + Vector3(0, 2.4, 0), 50, 1.2)
 	await wait(4.5)
 	await fade(1.0, 1.6)
