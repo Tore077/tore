@@ -85,7 +85,7 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 ```
 godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto --windowed    # бот әлемді аралап шығады
 godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto=suiet --windowed    # сюжетті басынан аяғына дейін ойнайды
-#   --from=home|den|hatch|gorge|pyraq|storm|shore: осы көріністен; --one: тек соны; --rough: ұқыпсыз ойнап, жеңілуді тексереді; --auto=mazir: сақтау мен жалғастыру
+#   --from=home|den|hatch|gorge|pyraq|storm|shore: осы көріністен; --one: тек соны; --all: бес естелікті де жинайды; --rough: ұқыпсыз ойнап, жеңілуді тексереді; --auto=mazir: сақтау мен жалғастыру
 #   --pics --every=4 --q=1 --out=қалта: әр 4 секунд сайын сурет (headless емес)
 godot --headless --fixed-fps 60 --path . -s tests/soar.gd      # айдаһардың жылдамдығы, қонуы, шақырғанда келуі: шын жерде өлшейді
 godot --headless --path . --fixed-fps 30 res://main.tscn -- --bot=part1         # бот бірінші бөлікті таза өтеді

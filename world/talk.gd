@@ -133,7 +133,7 @@ func tick(dt: float) -> void:
 			var q: Array = queue.pop_front()
 			chat.text = "%s: %s" % q
 			_chat_t = 1.7 + chat.text.length() * .055
-	chat.visible = not talking and not asking
+	chat.visible = not talking and not asking and want_bars < .5
 	bars = lerpf(bars, want_bars, 1.0 - exp(-dt * 5.0))
 	hurt = maxf(hurt - dt * 1.6, 0.0)
 	art.queue_redraw()

@@ -719,10 +719,10 @@ func choose(f: WFoe) -> Node3D:
 	return qyrau if qyrau and (taken or randf() < .55) else hero
 
 # ---------------------------------------------------------------- балапан, Ұлан, Қырау
-func add_baby(where: String) -> void:
+func add_baby(where: String, big := .085) -> void:
 	baby = WBeast.new()
 	add_child(baby)
-	baby.setup(g, "wyrm", "hero", .066 if where == "shoulder" else .085)
+	baby.setup(g, "wyrm", "hero", .066 if where == "shoulder" else big)
 	baby.ground = true
 	baby.goal = Vector3.ZERO
 	for b in ["head", "jaw"]:
@@ -989,8 +989,7 @@ func _hatch() -> void:
 		for l: Node3D in logs:
 			if l.visible and near(l.global_position, 1.9):
 				log_ = l
-		if d < .95:                                  # оттың үстіне шығып кетпейді
-			hero.global_position += flat(hero.global_position - pit).normalized() * (.95 - d)
+		_off_fire()
 		way = pit + flat(hero.global_position - pit).normalized() * (1.0 + maxf(-log(.62 / heat) / .34, 0.0))
 		if carry:
 			way = pit
@@ -1068,16 +1067,25 @@ func _hatch() -> void:
 	await _frolic()
 	ulan.set_meta("want", .1)
 	ulan.set_meta("lift", 1.0)
-	shot(spot("ungir", 5.2, -25.0, 2.9), spot("ungir", -3.8, -34.3, 2.0), 52)
+	shot(spot("ungir", -4.6, -22.5, 2.4), spot("ungir", -9.6, -33.0, 3.6), 42)      # ұя кадрға кірмейді: екі жұмыртқа енді Еренде
 	sfx("purr", .6, 0.0)
 	await wait(1.4)
 	await say(Story1.T.bye)
 	await fade(1.0, 1.0)
 
 ## Балапанмен ойын: үш жарқырауықты ұстау. Балапан Ереннің артынан жүгіреді
+func _off_fire() -> void:                    # оттың үстіне шығып кетпейді
+	var v := flat(hero.global_position - fire.global_position)
+	if v.length() < .95:
+		hero.global_position += v.normalized() * (.95 - v.length())
+
 func _frolic() -> void:
 	aim("play")
-	put(baby.position + (hero.global_position - baby.position), baby.position)
+	var from := baby.position
+	baby.queue_free()
+	add_baby("ground", .13)
+	baby.position = from
+	put(hero.global_position, from)
 	free_hands()
 	bark("play")
 	var flies := []
@@ -1086,10 +1094,11 @@ func _frolic() -> void:
 		add_child(n)
 		things.append(n)
 		Kit.part(n, Kit.ball(.045, 10, 6), mat(Color(.75, 1.0, .45), .5, 5.0))
-		light(n, Color(.7, 1.0, .4), 2.0, 5.0)
+		light(n, Color(.7, 1.0, .4), .7, 3.6)
 		flies.append({n = n, p = spot("ungir", q[0], q[1], .75)})
 	var got := 0
 	while flies:
+		_off_fire()
 		var best: Dictionary = flies[0]
 		for f in flies:
 			f.n.global_position = f.p + Vector3(sin(time * 1.3 + f.p.x) * .5, sin(time * 2.1) * .2, cos(time * 1.7) * .5)
@@ -1097,7 +1106,7 @@ func _frolic() -> void:
 				best = f
 		way = best.p
 		var d := flat(best.p - hero.global_position).length()
-		baby_spot = best.p if d < 3.0 else hero.global_position + hero.global_basis.z * 1.0 + hero.global_basis.x * .5
+		baby_spot = best.p if d < 3.0 else hero.global_position - hero.global_basis.z * .9 + hero.global_basis.x * 1.3
 		baby_look = best.n
 		if d < 3.0 and flat(baby.position - best.p).length() < .7:
 			got += 1
@@ -1583,6 +1592,11 @@ func _shore() -> void:
 	q_look = hero.global_position
 	aim("meet")
 	bark("won")
+	armed = false
+	bow.visible = false
+	ui.cross = -1.0
+	w.me.slow = 1.0
+	pull = 0.0
 	var bx: Array = Story1.BITS.shore[0]
 	bit(on(c.x + bx[0][0], c.z + bx[0][1]), bx[1], bx[2], bx[3])
 	keep(on(c.x + 9, c.z + 6), "bottle")
@@ -1662,7 +1676,7 @@ func _shore() -> void:
 	things.append(nap)
 	nap.global_position = on(pit.x - .9, pit.z + 1.5) + Vector3(0, .22, 0)
 	_egg(nap, .42)
-	var glow := light(nap, Color(.5, .75, 1.0), .5, 2.4, Vector3(0, .1, .4))
+	var glow := light(nap, Color(.5, .75, 1.0), .3, 2.4, Vector3(0, .3, .5))
 	_stand(pyraq)
 	shot(pit + Vector3(.3, 1.5, 5.8), pit + Vector3(0, .95, 0), 46)
 	mark("camp")
@@ -1674,11 +1688,11 @@ func _shore() -> void:
 	await say([["Ерен", Story1.CAKE[pick][0] + "."], ["Қырау", Story1.CAKE[pick][1]]])
 	# Екінші жұмыртқа: келесі тарауға көпір
 	sfx("ice", 1.6)
-	shot(pit + Vector3(-1.4, 1.0, 3.4), nap.global_position, 34)
+	shot(nap.global_position + Vector3(-.5, 1.7, 1.5), nap.global_position, 34)
 	for i in 3:
 		await wait(.45)
 		nap.rotation = Vector3(randf_range(-.16, .16), 0, randf_range(-.2, .2))
-		glow.light_energy = 2.2 - i * .5
+		glow.light_energy = 1.0 - i * .2
 	await say(Story1.T.egg)
 	mark("egg")
 	shot(pit + Vector3(1.6, 2.8, 10.5), pit + Vector3(0, 2.4, 0), 50, 1.2)
