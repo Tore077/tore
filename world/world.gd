@@ -14,6 +14,7 @@ var places := WPlaces.new()
 var life := WLife.new()
 var storm := WStorm.new()
 var folk := WFolk.new()
+var tale: WTale                     # сюжет жүріп жатса
 var sound := WSound.new()
 var me := WPlayer.new()
 var ui: WUi
@@ -67,6 +68,7 @@ func _ready() -> void:
 		(ui.menu.get_meta("first") as Button).text = "Жалғастыру"
 	else:
 		me.place(9400.0, -200.0, 150.0, -.7)
+	_tale_label()
 	ui.show_state("menu")
 	if args.has("auto"):
 		add_child(load("res://tests/world_bot.gd").new())
@@ -168,9 +170,31 @@ func to_story() -> void:
 	WQuality.reset(self)
 	get_tree().change_scene_to_file.call_deferred("res://main.tscn")
 
-func to_menu() -> void:
+## Сюжет: ашық әлемнің өзінде өтеді
+func to_tale(from := "") -> void:
+	end_tale()
 	_save()
+	tale = WTale.new(self)
+	add_child(tale)
+	ui.show_state("play")
+	tale.start(from)
+
+func end_tale() -> void:
+	if tale:
+		tale.close()
+		tale.queue_free()
+		tale = null
+
+func to_menu() -> void:
+	if tale:
+		end_tale()
+	else:
+		_save()
+	_tale_label()
 	ui.show_state("menu")
+
+func _tale_label() -> void:
+	(ui.menu.get_meta("tale") as Button).text = "Сюжет: жалғастыру" if WTale.saved() else "Сюжет: бірінші бөлік"
 
 func _go(x: float, z: float, id: String) -> void:
 	if id == "home":                          # қойшы үйінің алдында жаяу
@@ -194,6 +218,8 @@ func _go(x: float, z: float, id: String) -> void:
 	_play()
 
 func _save() -> void:
+	if tale:
+		return
 	var c := ConfigFile.new()
 	c.set_value("a", "at", me.focus())
 	c.set_value("a", "yaw", me.heading())
@@ -212,6 +238,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	var k: int = e.physical_keycode if e is InputEventKey else 0
 	var b: int = e.button_index if e is InputEventJoypadButton else -1
+	if tale and (k == KEY_M or k == KEY_TAB or b == JOY_BUTTON_BACK):
+		return
 	if k == KEY_ESCAPE or b == JOY_BUTTON_START:
 		match ui.state:
 			"play": ui.open_opts("play")
@@ -241,15 +269,20 @@ func _process(dt: float) -> void:
 	if not shots:
 		me.free = playing
 		if playing:
-			if Input.is_physical_key_pressed(KEY_T):
+			if tale:
+				me.free = tale.control
+			elif Input.is_physical_key_pressed(KEY_T):
 				day.hour = fposmod(day.hour + dt * 2.4, 24.0)
-			me.tick(dt)
-			ui.prompt.text = me.prompt()
-		else:
+			if tale:
+				tale.tick(minf(dt, .05))
+			else:
+				me.tick(dt)
+				ui.prompt.text = me.prompt()
+		elif not tale:
 			_drift(dt)
 		ui.tick(dt)
 	if not shots:
-		me.dragon.hold(not playing and me.on != "fly")
+		me.dragon.hold(tale != null or not playing and me.on != "fly")
 	day.apply(dt if ready_ else 0.0)
 	var p := cam.global_position
 	_weather(p, 99.0 if shots else dt)
@@ -289,7 +322,7 @@ func _weather(p: Vector3, dt: float) -> void:
 	var id: String = data.rid[l - 1] if l else ""
 	var a: Array = AIR.get(id, SEA_AIR if l == 0 else AIR.taj)
 	var high := clampf((p.y - ground.height(p.x, p.z) - 250.0) / 700.0, 0, 1)
-	var s := storm.near(p)
+	var s := storm.near(p) * (1.0 - (tale.calm if tale else 0.0))
 	var k := 1.0 - exp(-dt * .7)
 	_air[0] = lerpf(_air[0], lerpf(a[0], 1.0, high * .7), k)
 	_air[1] = lerpf(_air[1], a[1] * (1.0 - high * .6), k)
@@ -324,10 +357,10 @@ func _where(dt: float) -> void:
 	var l := ground.land(p.x, p.z)
 	var id: String = data.rid[l - 1] if l else ""
 	if id != land and (id != "" or ground.height(p.x, p.z) < -8.0):
-		if id != "" and ui.state == "play":
+		if id != "" and ui.state == "play" and not tale:
 			ui.region(data.regions[id].n, data.regions[id].trait)
 		land = id
-	if ui.state != "play":
+	if ui.state != "play" or tale:
 		return
 	for q in places_list:
 		var d := Vector2(q.wx - p.x, q.wz - p.z).length()

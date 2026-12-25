@@ -20,6 +20,7 @@ var step := 0.0
 var goal := Vector3.ZERO
 var pause := 0.0
 var sleep := false
+var doze := -1.0                    # 0 ояу, 1 ұйқыда (сюжет өзі береді)
 
 func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 	g = ground_
@@ -151,18 +152,19 @@ func _walk(dt: float) -> void:
 	rotation.x = lerpf(rotation.x, asin(clampf(-n.dot(f), -1, 1)) * .7, 1.0 - exp(-dt * 3.0))
 
 func _pose_ground() -> void:
+	var z := doze if doze >= 0.0 else float(sleep)
 	var m := clampf(bank / 1.4, 0, 1)
 	var br := sin(t * 1.2 + home.x)
 	for b in fold:
 		rig.pose[b] = fold[b]
-	rig.position.y = br * .012 * size - (1.55 * size if sleep else 0.0)
+	rig.position.y = br * .012 * size - 1.55 * size * z
 	for k in ["L", "R"]:
 		var q := step + (0.0 if k == "L" else PI)
 		if wyrm:
-			rig.turn("thigh" + k, sin(q) * .4 * m + (1.05 if sleep else 0.0))
-			rig.turn("shin" + k, -maxf(0.0, cos(q)) * .7 * m - (.55 if sleep else 0.0))
-			rig.turn("foot" + k, maxf(0.0, cos(q)) * .5 * m + (.5 if sleep else 0.0))
-			rig.turn("toe" + k, .6 if sleep else 0.0)
+			rig.turn("thigh" + k, sin(q) * .4 * m + 1.05 * z)
+			rig.turn("shin" + k, -maxf(0.0, cos(q)) * .7 * m - .55 * z)
+			rig.turn("foot" + k, maxf(0.0, cos(q)) * .5 * m + .5 * z)
+			rig.turn("toe" + k, .6 * z)
 		elif rig.id.has("fleg" + k):
 			rig.turn("thigh" + k, sin(q) * .42 * m)
 			rig.turn("shin" + k, -maxf(0.0, cos(q)) * .55 * m)
@@ -170,7 +172,7 @@ func _pose_ground() -> void:
 			rig.turn("fleg" + k, sin(q + PI * .5) * .42 * m)
 			rig.turn("claw" + k, -maxf(0.0, cos(q + PI * .5)) * .7 * m)
 	if wyrm:
-		var low := 1.0 if sleep else 0.0
+		var low := z
 		for i in 5:
 			rig.turn("neck%d" % i, lerpf(.10 - i * .05 + br * .012, [-.55, -.30, -.12, .05, .10][i] + br * .02, low), lerpf(sin(t * .21 + i * .2) * .09, .26, low))
 		rig.turn("head", lerpf(-.15, .32, low), lerpf(sin(t * .23) * .2, .1, low))

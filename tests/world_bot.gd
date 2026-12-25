@@ -48,6 +48,11 @@ func run() -> void:
 		await _pics(me)
 		get_tree().quit()
 		return
+	if only == "suiet":
+		await _story()
+		print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad)
+		get_tree().quit(1 if bad else 0)
+		return
 	await sec(1)
 	ok(w.ui.state == "menu", "мәзір ашылды")
 	w._play()
@@ -274,3 +279,63 @@ func _tour(me: WPlayer) -> void:
 	ok(true, "күн мен түн айналды: сағат %.1f" % w.day.hour)
 	w._save()
 	ok(FileAccess.file_exists("user://saqtau.cfg"), "сақталды")
+
+## Сюжетті басынан аяғына дейін ойнайды: --auto=suiet [--from=gorge] [--pics --out=қалта]
+func _story() -> void:
+	var from: String = w.args.get("from", "home")
+	w.to_tale(from)
+	var t: WTale = w.tale
+	t.bot = {on = true}
+	t.ui.auto = true
+	var seen := []
+	var n := 0
+	var tap_ := 0.0
+	var me: WPlayer = w.me
+	var low := 1e9
+	while is_instance_valid(t) and w.tale == t and n < 36000:
+		await get_tree().process_frame
+		if w.tale != t:
+			break
+		n += 1
+		if w.args.has("one") and t.scene != from and t.scene != "":      # бір ғана көрініс: --one
+			ok(true, "%s өтті, %d с" % [from, n / 30])
+			return
+		if seen.is_empty() or seen[-1] != t.last:
+			seen.append(t.last)
+			if w.args.has("pics"):
+				for i in 4:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/%02d_%s.png" % [w.args.get("out", "/tmp"), seen.size(), t.last.replace(" ", "_")])
+		me.auto = Vector4.ZERO
+		tap_ -= 1.0
+		if t.control and t.ui.hint.text.begins_with("E") and tap_ < 0.0 and not (t.pose == "lie") and not (t.scene == "pyraq" and t.flat(t.hero.global_position - t.pyraq.position).length() > 27.0):
+			key(KEY_E, true)
+			tap_ = 24.0
+		elif tap_ < 21.0:
+			key(KEY_E, false)
+		t.bot.pet = t.scene == "gorge" and (t.fuss > .7 or t.bot.get("pet", false) and t.fuss > .1)
+		if t.scene == "storm":
+			t.bot.fly = true
+		if t.control and t.bot.has("foe") and t.bot.foe:
+			var f: WFoe = t.bot.foe
+			var d: Vector3 = f.center() - t.hero.global_position - Vector3(0, 1.5, 0)
+			me.look = Vector2(atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
+			t.bot.aim = f.center() + Vector3(-sin(f.rotation.y), 0, -cos(f.rotation.y)) * (3.0 if f.state == "circle" else 0.0) * .25
+			t.bot.draw = t.pull < 1.0
+			t.bot.dodge = f.state == "dive" and f.prey == t.hero
+		elif t.control and t.way != null and t.pose != "lie":
+			var d: Vector3 = t.way - t.hero.global_position
+			if Vector2(d.x, d.z).length() > .35:
+				me.look.x = atan2(-d.x, -d.z)
+				me.auto = Vector4(0, 1, 0, 1.0 if t.scene in ["home", "den"] else 0.0)
+			low = minf(low, t.hero.global_position.y - ground(t.hero.global_position))
+	print("  белгілер: ", seen)
+	ok(n < 36000, "сюжет соңына жетті: ойын уақыты %d с" % (n / 30))
+	for q in ["notches", "eggs", "born", "trust", "eye", "won", "camp", "end"]:
+		if from == "home" or q in ["won", "camp", "end"]:
+			ok(q in seen, "көрініс болды: " + q)
+	ok(low > -1.0, "Ерен жер астына түспеді")
+	await sec(1)
+	ok(w.tale == null and w.me.on == "fly" and not w.me.alone, "бөлік біткен соң еркін ұшуға қайтты")
+	ok(not WTale.saved(), "сақталған орын тазарды")

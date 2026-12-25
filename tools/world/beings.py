@@ -42,7 +42,8 @@ def birdwing(s, k, sh, el, wr, tip, z, S):
         for i in range(16): t = i / 15; seg = (sh, el, f"arm{k}", 0., .36) if t < .36 else (el, wr, f"fore{k}", .36, .72) if t < .72 else (wr, tip, f"hand{k}", .72, 1.0); q = (t - seg[3]) / (seg[4] - seg[3]); a = seg[0] * (1 - q) + seg[1] * q + V(0, .022 * S * (row + 1), off * S); d = back + V(s * (.1 + 1.1 * max(0, t - .7) * 2), 0, 0); d /= np.linalg.norm(d); L.append((a, a + d * S * ln * (1 - .25 * t), S * .17, m, seg[2], seg[2], .05, tn))
     return L
 #  ------------------------------------------------ Ерен
-def eren(pk):
+def eren(pk, who="eren"):
+    q_ = who == "qyrau"
     m = lambda s, x, y, z: V(s * x, y, z); B = {"hips": (None, V(0, .96, 0), V(0, 1.10, 0)), "spine": ("hips", V(0, 1.10, 0), V(0, 1.28, .01)), "chest": ("spine", V(0, 1.28, .01), V(0, 1.48, .01)), "neck": ("chest", V(0, 1.48, .01), V(0, 1.58, -.01)), "head": ("neck", V(0, 1.58, -.01), V(0, 1.80, -.01))}
     for s, k in ((1, "L"), (-1, "R")): B |= {f"thigh{k}": ("hips", m(s, .10, .94, 0), m(s, .11, .52, -.015)), f"shin{k}": (f"thigh{k}", m(s, .11, .52, -.015), m(s, .11, .10, .02)), f"foot{k}": (f"shin{k}", m(s, .11, .10, .02), m(s, .125, .035, -.15)), f"arm{k}": ("chest", m(s, .185, 1.43, .01), m(s, .30, 1.17, .025)), f"fore{k}": (f"arm{k}", m(s, .30, 1.17, .025), m(s, .365, .93, -.03)), f"hand{k}": (f"fore{k}", m(s, .365, .93, -.03), m(s, .385, .82, -.05))}
     R_ = Rig(B); soft = dict(hips=.08, spine=.09, chest=.09, thigh=.05, shin=.03, arm=.03); side = lambda P: np.stack([np.abs(P[..., 0]), P[..., 1], P[..., 2]], -1); arms = lambda n: (lambda v: np.abs(v[:, 0]) < .15) if n[:-1] == "arm" else (lambda v: v[:, 1] > .97) if n[:-1] == "thigh" else None
@@ -54,22 +55,31 @@ def eren(pk):
     def face(P):
         Q = side(P); f = ell(Q, V(0, 1.685, .005), (.078, .105, .098)); f = smin(f, ell(Q, V(0, 1.625, -.045), (.055, .055, .050)), .04); f = smin(f, rcone(Q, V(0, 1.695, -.095), V(0, 1.652, -.118), .010, .016), .018); f = smin(f, ell(Q, V(.032, 1.712, -.082), (.026, .009, .018)), .015); f = np.maximum(f, -ell(Q, V(.032, 1.692, -.100), (.018, .011, .014))) ; f = smin(f, ell(Q, V(.045, 1.655, -.062), (.022, .025, .030)), .02); f = smin(f, ell(Q, V(.079, 1.68, .012), (.010, .030, .018)), .008); return smin(f, rcone(Q, V(0, 1.47, .015), V(0, 1.60, .005), .058, .052), .03)
     def hair(P):
-        Q = side(P); w = .006 * np.sin(P[..., 0] * 160 + P[..., 1] * 30) * np.cos(P[..., 2] * 120); f = ell(Q, V(0, 1.612, -.066), (.058, .060, .042)); f = smin(f, ell(Q, V(0, 1.555, -.080), (.034, .055, .026)), .03); f = smin(f, rcone(Q, V(.012, 1.640, -.112), V(.045, 1.622, -.092), .010, .008), .01); f = smin(f, ell(Q, V(.062, 1.64, -.03), (.022, .045, .035)), .02); h = np.maximum(ell(Q, V(0, 1.70, .018), (.088, .112, .106)), -(P[..., 2] + .052) + np.clip(P[..., 1] - 1.70, -.2, 0) * .8 * -1); return np.minimum(f, h) + w
+        Q = side(P)
+        if q_: u = .004 * np.sin(P[..., 0] * 190) + .003 * np.sin(P[..., 1] * 60); f = np.maximum(ell(Q, V(0, 1.705, .012), (.092, .112, .110)), -(P[..., 2] + .058) + np.clip(P[..., 1] - 1.735, -.3, 0) * -1.0); f = smin(f, rcone(Q, V(.070, 1.72, -.055), V(.082, 1.56, -.030), .020, .010), .02); return smin(f, ell(Q, V(0, 1.665, .085), (.055, .070, .045)), .03) + u
+        w = .006 * np.sin(P[..., 0] * 160 + P[..., 1] * 30) * np.cos(P[..., 2] * 120); f = ell(Q, V(0, 1.612, -.066), (.058, .060, .042)); f = smin(f, ell(Q, V(0, 1.555, -.080), (.034, .055, .026)), .03); f = smin(f, rcone(Q, V(.012, 1.640, -.112), V(.045, 1.622, -.092), .010, .008), .01); f = smin(f, ell(Q, V(.062, 1.64, -.03), (.022, .045, .035)), .02); h = np.maximum(ell(Q, V(0, 1.70, .018), (.088, .112, .106)), -(P[..., 2] + .052) + np.clip(P[..., 1] - 1.70, -.2, 0) * .8 * -1); return np.minimum(f, h) + w
     S = [lump(R_, "cloth", cloth, (-.46, .28, -.30), (.46, 1.54, .32), .0125, 11000, soft, ban=arms), lump(R_, "leather", leather, (-.46, -.02, -.24), (.46, 1.60, .30), .0115, 9000, soft, ban=arms), lump(R_, "face", face, (-.12, 1.42, -.16), (.12, 1.82, .13), .0068, 5000, soft, ["head", "neck", "chest"]), lump(R_, "hair", hair, (-.12, 1.46, -.17), (.12, 1.84, .14), .0072, 3600, soft, ["head"])]
+    if q_:                                  # тізеге дейін түсетін бір бұрым
+        def braid(P):
+            f = np.full(P.shape[:-1], 9.)
+            for i in range(17): y = 1.62 - i * .062; z = .125 + .055 * math.sin(min(i / 5, 1) * 1.57) + .012 * i / 16; x = .016 * (1 if i % 2 else -1); f = smin(f, ell(P, V(x, y, z), (.034 - .0009 * i, .044, .030 - .0008 * i)), .012)
+            return smin(f, rcone(P, V(0, .60, .20), V(0, .50, .205), .020, .004), .02)
+        S.append(lump(R_, "hair", braid, (-.08, .46, .04), (.08, 1.70, .26), .0075, 3000, soft, ["head", "chest", "spine", "hips"]))
     P, U, C, I, W_ = [], [], [], [], []; nu, nv = 40, 26                          # шапан мен капюшон
     for i in range(nu + 1):
         a = (i / nu * 2 - 1) * math.radians(118)
-        for j in range(nv + 1): t = j / nv; y = 1.505 - 1.20 * t; fo = math.sin(a * 11 + .6) * .5 + math.sin(a * 19 + 1.3) * .3; rx = .115 + .135 * ss(0, .13, t) + .10 * t + fo * .035 * ss(.10, .7, t); rz = .085 + .085 * ss(0, .16, t) + .17 * t + fo * .04 * ss(.10, .7, t); P.append(V(math.sin(a) * rx, y - .035 * ss(0, .12, t) * abs(math.sin(a)) ** 2, .012 + math.cos(a) * rz)); U.append((i / nu * 3, t * 2.4)); C.append((t, .5 + .5 * fo, 0, 1)); W_.append("chest")
+        for j in range(nv + 1): t = j / nv; y = 1.505 - (.62 if q_ else 1.20) * t; fo = math.sin(a * 11 + .6) * .5 + math.sin(a * 19 + 1.3) * .3; rx = .115 + .135 * ss(0, .13, t) + .10 * t + fo * .035 * ss(.10, .7, t); rz = .085 + .085 * ss(0, .16, t) + .17 * t + fo * .04 * ss(.10, .7, t); P.append(V(math.sin(a) * rx, y - .035 * ss(0, .12, t) * abs(math.sin(a)) ** 2, .012 + math.cos(a) * rz)); U.append((i / nu * 3, t * 2.4)); C.append((t, .5 + .5 * fo, 0, 1)); W_.append("chest")
     for i in range(nu):
         for j in range(nv): k = i * (nv + 1) + j; I += [(k, k + nv + 1, k + 1), (k + 1, k + nv + 1, k + nv + 2)]
     o = len(P); nu, nv = 30, 18
+    if q_: nu = -1
     for i in range(nu + 1):
         a = (i / nu * 2 - 1) * math.radians(152)
         for j in range(nv + 1): t = j / nv; ph = t * math.radians(166) - math.radians(6); r = .150 + .012 * math.sin(a * 3); pt = V(math.sin(a) * math.sin(ph) * r * (.90 + .10 * t), 1.690 + math.cos(ph) * r * 1.18 - .035 * t * t, .036 + math.cos(a) * math.sin(ph) * r * 1.08 + .028 * math.cos(ph) * (math.cos(ph) > 0)); fr = ss(120, 152, abs(math.degrees(a))); pt += V(0, -.012, -.030) * fr * math.sin(ph); P.append(pt); U.append((i / nu * 2 + 5, t)); C.append((0, .5, 1, 1)); W_.append("head" if t < .72 else "chest")
     for i in range(nu):
         for j in range(nv): k = o + i * (nv + 1) + j; I += [(k, k + nv + 1, k + 1), (k + 1, k + nv + 1, k + nv + 2)]
     P, I = np.array(P), np.array(I); n = tangent_free(P, I); c = V(0, 1.2, .0); n = np.where(((n * (P - np.array([0, 0, .0]) * 0 - np.stack([np.zeros(len(P)), P[:, 1], np.full(len(P), .01)], 1))).sum(1) < 0)[:, None], -n, n); b = np.array([R_.i[q] for q in W_]); S.append(("cape", P, n, np.array(U), np.array(C), I, np.stack([b, b * 0, b * 0, b * 0], 1), np.tile([1, 0, 0, 0], (len(b), 1))))
-    pk.add("eren", S, bones=R_.meta()); say("Ерен", [len(q[5]) for q in S])
+    pk.add(who, S, bones=R_.meta()); say(who, [len(q[5]) for q in S])
 #  ------------------------------------------------ грифон, пырақ, құс
 def bones4(s): return {}
 def griffin(pk):
@@ -114,4 +124,4 @@ def bird(pk):
     for i in range(26): a = i * 2.4; t = i / 26; c = V(0, .04, -.46) * (1 - t) + V(0, .16, -.80) * t; r = .18 * (1 - t) + .11 * t; d = V(math.cos(a), math.sin(a), 0); L.append((c + d * r * .9, c + d * r * 1.2 + V(0, -.03, .20), .10, d, "neck" if t > .3 else "chest", "neck", .1, .75))
     S += [feathers(R_, "feather", L)]; pk.add("bird", S, bones=R_.meta()); say("құс", [len(q[5]) for q in S])
 if __name__ == "__main__":
-    pk = Pack(True); eren(pk); griffin(pk); pyraq(pk); bird(pk); pk.save("beings")
+    pk = Pack(True); eren(pk); eren(pk, "qyrau"); griffin(pk); pyraq(pk); bird(pk); pk.save("beings")

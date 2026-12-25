@@ -19,6 +19,11 @@ var _e := false
 var _q := false
 var _idle := 0.0
 var lake := Callable()
+var slow := 1.0
+var alone := false                  # сюжет: айдаһары әлі жоқ
+var eye_h := 1.62
+var reach := 4.0
+var jumps := true
 
 func setup(ground: WGround, camera: Camera3D) -> void:
 	g = ground
@@ -71,6 +76,8 @@ func heading() -> float:
 	return eren.yaw if on == "foot" else dragon.yaw
 
 func prompt() -> String:
+	if alone:
+		return ""
 	if on == "fly" and up_of(dragon.global_position) < 26.0 and g.height(dragon.global_position.x, dragon.global_position.z) > -1.0 and dragon.speed < 62.0:
 		return "E   қону"
 	if on == "ride":
@@ -139,7 +146,10 @@ func tick(dt: float) -> void:
 				eren.grounded = true
 		"foot":
 			water = lake.call(eren.global_position) if lake.is_valid() else 0.0
-			eren.foot(dt, dir, run, up > .5, water)
+			eren.foot(dt, dir * slow, run and slow > .9, up > .5 and jumps, water)
+			if alone:
+				_camera(dt, run)
+				return
 			var d := dragon.global_position - eren.global_position
 			var far := Vector2(d.x, d.z).length()
 			if press_q and far > 9.0:
@@ -169,8 +179,8 @@ func _camera(dt: float, run: bool) -> void:
 	var side := 0.0
 	var fov := 62.0
 	if on == "foot":
-		tgt = eren.global_position + Vector3(0, 1.62, 0)
-		dist = 4.0
+		tgt = eren.global_position + Vector3(0, eye_h, 0)
+		dist = reach
 		hi = .12
 		side = .62
 		fov = 60.0 + eren.run_k * 5.0

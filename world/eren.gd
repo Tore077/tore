@@ -10,23 +10,26 @@ var swim := false
 var ph := 0.0
 var run_k := 0.0
 var _t := 0.0
-var hide_hood := false
+var extra := Callable()              # сюжет: садақ, қол созу, жату сияқты қосымша қалып
 
-func setup(ground: WGround) -> void:
+func setup(ground: WGround, who := "eren") -> void:
 	g = ground
 	add_child(rig)
-	rig.build("beings", "eren", WLook.eren())
+	rig.build("beings", who, WLook.eren() if who == "eren" else WLook.qyrau())
 
 func ride(dt: float, d: WDragon) -> void:
+	var air := d.mode == WDragon.FLY
+	astride(dt, d.saddle(), clampf(d.speed / 80.0, 0, 1) if air else 0.0, sin(d.phase - .8) * d.flap * .06, d.bank, d.rate.x, clampf(d.speed / 55.0, .08, 1.0) if air else .10)
+
+## Үстінде отыру: айдаһар не пырақ
+func astride(dt: float, at: Transform3D, v: float, bob: float, bank: float, turn: float, gust: float) -> void:
 	_t += dt
-	global_transform = d.saddle()
-	var v := clampf(d.speed / 80.0, 0, 1) if d.mode == WDragon.FLY else 0.0
-	var bob := sin(d.phase - .8) * d.flap * .06
+	global_transform = at
 	rig.turn("hips", -.10 - v * .30 + bob)
-	rig.turn("spine", -.06 - v * .18 - bob * .5, 0, -d.bank * .10)
+	rig.turn("spine", -.06 - v * .18 - bob * .5, 0, -bank * .10)
 	rig.turn("chest", -.04 - v * .08)
 	rig.turn("neck", .10 + v * .20)
-	rig.turn("head", .10 + v * .24 + sin(_t * .4) * .03, d.rate.x * .35 + sin(_t * .31) * .08)
+	rig.turn("head", .10 + v * .24 + sin(_t * .4) * .03, turn * .35 + sin(_t * .31) * .08)
 	for k in ["L", "R"]:
 		var e := 1.0 if k == "L" else -1.0
 		rig.turn("thigh" + k, 1.02 + v * .25, e * .25, e * .62)
@@ -36,7 +39,7 @@ func ride(dt: float, d: WDragon) -> void:
 		rig.turn("fore" + k, .55 + sin(_t * 1.7 + e) * .03, 0, e * -.12)
 		rig.turn("hand" + k, .1)
 	rig.flush(1.0 - exp(-dt * 12.0))
-	(rig.mats.cape as ShaderMaterial).set_shader_parameter("gust", clampf(d.speed / 55.0, .08, 1.0) if d.mode == WDragon.FLY else .10)
+	(rig.mats.cape as ShaderMaterial).set_shader_parameter("gust", gust)
 
 func floor_at(p: Vector3) -> float:
 	var h := g.height(p.x, p.z)
@@ -126,5 +129,7 @@ func foot(dt: float, dir: Vector3, run: bool, jump: bool, water := 0.0) -> void:
 	rig.turn("neck", .06 + run_k * .06)
 	rig.turn("head", .04 + run_k * .08, sin(_t * .43) * .16 * (1.0 - w))
 	rig.sk.position.y = absf(sin(ph)) * .045 * w * (1.0 + run_k) - .015 * w
+	if extra.is_valid():
+		extra.call(dt)
 	rig.flush(1.0 - exp(-dt * 16.0))
 	(rig.mats.cape as ShaderMaterial).set_shader_parameter("gust", clampf(v / 14.0 + (0.35 if not grounded else 0.0), 0.02, .6))

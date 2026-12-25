@@ -5,6 +5,7 @@ var g: WGround
 var spots := []
 var sea := []
 var top := 14
+var hide_looks := []               # сюжет өзі көрсететіндер
 var _n := 0
 
 func setup(ground: WGround, d: Dictionary, flora: WFlora) -> void:
@@ -71,6 +72,11 @@ func follow(p: Vector3, dt: float) -> void:
 	var made := 0
 	for i in want.size():
 		var s: Dictionary = want[i][1]
+		if s.look in hide_looks:
+			if s.node:
+				s.node.queue_free()
+				s.node = null
+			continue
 		if i >= top:
 			if s.node:
 				s.node.queue_free()

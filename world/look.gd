@@ -56,3 +56,12 @@ static func beast(k: String) -> Dictionary:
 			feather = other("feather", {tone = Color(.19, .14, .10), tip = Color(.06, .05, .045), bar = Color(.34, .25, .16)})}
 	return {hide = skin({tone = Color(.23, .17, .11), under = Color(.46, .32, .18), accent = Color(.16, .12, .08), layer = 1.0, size_a = .6, size_b = .22, bump = .7, rough = .85, eye = Vector3(.135, 2.155, -1.30), eye_r = .034}), beak = skin({tone = Color(.60, .45, .18), under = Color(.60, .45, .18), accent = Color(.2, .16, .12), layer = 3.0, size_a = .5, bump = .2, rough = .4}),
 		feather = other("feather", {tone = Color(.27, .20, .13), tip = Color(.08, .065, .055), bar = Color(.44, .33, .21)}), horn = skin({tone = Color(.05, .045, .04), under = Color(.22, .19, .15), accent = Color(.1, .09, .08), layer = 1.0, rough = .5, horn = 1.0})}
+
+static func qyrau() -> Dictionary:
+	var m := eren()
+	m.cloth = skin({tone = Color(.13, .19, .29), under = Color(.13, .19, .29), accent = Color(.10, .14, .22), layer = 2.0, size_a = .35, size_b = .9, rough = .95, gloss = .15})
+	m.leather = skin({tone = Color(.20, .16, .14), under = Color(.20, .16, .14), accent = Color(.12, .10, .09), layer = 3.0, size_a = .30, size_b = .11, bump = .6, rough = .62})
+	m.face = skin({tone = Color(.62, .46, .38), under = Color(.62, .46, .38), accent = Color(.56, .36, .30), layer = 3.0, size_a = .10, size_b = .04, bump = .12, rough = .55, eye = Vector3(.031, 1.692, -.088), eye_r = .0115})
+	m.hair = skin({tone = Color(.52, .68, .82), under = Color(.52, .68, .82), accent = Color(.40, .56, .72), layer = 1.0, size_a = .12, size_b = .05, rough = .6})
+	m.cape = other("cape", {tone = Color(.62, .66, .70), lining = Color(.30, .36, .44)})
+	return m

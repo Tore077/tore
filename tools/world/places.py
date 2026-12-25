@@ -299,6 +299,14 @@ def pillars():
     for X, Y, Z, R_ in near[3:12:2]: x, z = q.loc(X, Z); q.put("redn1", x, z, 0, 1.2, y=Y - .4, col=(.8, .9, 1.))
     say("бағана", len(T), "ілулі ұя", n)
 def jangyryq(): s = Site("jangyryq"); s.put("echo", 0, 0, 0, 1.15, base="min", dy=-2); around(s, "rock1", 18, 50, 90, (1.5, 5), dy=-.5, tilt=30)
+def shatqal():
+    """Виверн шатқалы (1-бөлік, world/tale.gd): x бойы, z=-120 басы, z=120 аяғы. SCREE мен POSTS tale.gd-мен бірдей."""
+    s = Site("shatqal", 12480, -20, 75, 130); r = s.r
+    for sd in (-1, 1):
+        for i, z in enumerate(np.arange(-118, 122, 10.5)): s.put(f"col{(i + sd) % 4}", sd * (14.2 + r.uniform(-.6, 1.4)) + math.sin(z * .035) * 2.5, z, r.uniform(0, 360), (R_ := r.uniform(7.2, 9.2), r.uniform(20, 36), R_), base="min", dy=-1.5, col=(1.0, .80, .64))
+    for z, sd in ((-52, -1), (-8, 1), (36, -1), (80, 1)): s.put("col1", sd * 6.6 + math.sin(z * .035) * 2.5, z, 40, (2.7, 7.0, 2.7), base="min", col=(1.0, .80, .64))
+    for z, sd in ((-74, 1), (-30, -1), (14, 1), (58, -1), (98, 1)):
+        for _ in range(46): a, d = r.uniform(0, 6.28), 3.6 * math.sqrt(r.random()); s.put(f"rock{r.integers(0, 4)}", sd * 2.2 + math.sin(z * .035) * 2.5 + math.cos(a) * d, z + math.sin(a) * d, r.uniform(0, 360), r.uniform(.10, .30), base="mid", col=(1.25, 1.12, .98))
 def qyzyl(): s = Site("qyzyl", R=70); s.put("redn0", 0, 0, 0, 1.5, base="mid", dy=-.3); P = around(s, ["redn0", "redn1"], 9, 20, 78, (.8, 1.25), gap=17, dy=-.3); around(s, "bonepile", 14, 6, 70, (.8, 1.6)); around(s, "bassuiek", 2, 20, 50, (.4, .6), dy=.3)
 def samuryq(): s = Site("samuryq"); s.put("goldn", 0, 0, 0, 1.25, base="min", dy=-1)
 def qauyrsyn(): s = Site("qauyrsyn"); s.put("qauyr", 0, 0, 90, 1.1, base="min", dy=-1)
@@ -309,7 +317,7 @@ def streets():
         for P, w in s.paths: q = np.round(((P + (16500, 8000)) / 2.5) * 16).astype("i4"); cv2.polylines(m, [q.reshape(-1, 1, 2)], False, 255, max(1, int(round(w / 2.5))), cv2.LINE_AA, 4)
     np.save(CACHE / "street.npy", cv2.resize(m, (6600, 3200), interpolation=cv2.INTER_AREA))
 def main():
-    for f in (ordatas, eskikopir, tuzaqala, sarqyt, ushyrau, farms, bridges, atagash, tasqaqpa, aiday, qaqpatau, saghat, korikti, tuime, iyq, alaqan, turegel, jelqala, oshaq, tynyq, aqjar, shamq, kesh, beacons, tuspaq, qaiyqtar, tuiyqport, shynyqala, shaiqas, suiek, atbazar, janartau, tottemir, qyraukent, algashqy, aiazana, jetikapitan, tynyshtyq, qashqyn, qoishy, jaga, lager, ungir, argy, adal, pillars, jangyryq, qyzyl, samuryq, qauyrsyn): f()
+    for f in (ordatas, eskikopir, tuzaqala, sarqyt, ushyrau, farms, bridges, atagash, tasqaqpa, aiday, qaqpatau, saghat, korikti, tuime, iyq, alaqan, turegel, jelqala, oshaq, tynyq, aqjar, shamq, kesh, beacons, tuspaq, qaiyqtar, tuiyqport, shynyqala, shaiqas, suiek, atbazar, janartau, tottemir, qyraukent, algashqy, aiazana, jetikapitan, tynyshtyq, qashqyn, qoishy, jaga, lager, ungir, argy, adal, pillars, jangyryq, shatqal, qyzyl, samuryq, qauyrsyn): f()
     b, J = bytearray(), {}; reg = np.frombuffer((DATA / "region.dat").read_bytes(), "u1").reshape(800, 1650); tot = 0
     def put(a): a = np.round(np.asarray(a, "f8") * 1024) / 1024; o = len(b); b.extend(a.astype("<f4").tobytes()); return o
     # бір шаршыдағы (128 м) бірдей бөлшектер бір топ болады: алыстағысы жеңілге ауысады, көрінбейтіні салынбайды

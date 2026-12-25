@@ -187,9 +187,10 @@ func _menu() -> void:
 	v.add_child(gap)
 	menu.set_meta("first", button(v, "Ұшу", func(): play.emit()))
 	menu.set_meta("more", button(v, "Қойшының үйінен бастау", func(): go.emit(9920.0, -550.0, "home"), 24))
-	button(v, "Сюжет: бірінші бөлік", w.to_story, 24)
+	menu.set_meta("tale", button(v, "Сюжет: бірінші бөлік", w.to_tale, 24))
 	button(v, "Әлем картасы", open_map, 24)
 	button(v, "Баптаулар", func(): open_opts("menu"), 24)
+	button(v, "Қамал қирату (сынақ алаңы)", w.to_story, 24)
 	button(v, "Шығу", func(): w.get_tree().quit(), 24)
 
 func _row(p: Control, name_: String, get_: Callable, step: Callable) -> void:
@@ -299,9 +300,9 @@ func card(p: Dictionary, full: bool) -> void:
 	card_text.visible = full
 	_card_t = 13.0 if full else 5.0
 
-func say(t: String) -> void:
+func say(t: String, sec := 3.0) -> void:
 	toast.text = t
-	_toast_t = 3.0
+	_toast_t = sec
 
 func teach() -> void:
 	_hint_t = 16.0
@@ -327,6 +328,8 @@ func _draw_hud() -> void:
 	var c := Vector2(s.x * .5, 44)
 	var half := 270.0
 	var yaw: float = -rad_to_deg(w.me.look.x)
+	if w.tale:
+		return
 	for i in 26:                         # жарық аспанда да оқылуы үшін жұмсақ көлеңке
 		hud.draw_rect(Rect2(0, i * 5.0, s.x, 5.0), Color(0.02, .03, .05, .34 * pow(1.0 - i / 26.0, 1.6)))
 	hud.draw_line(c - Vector2(half, 0), c + Vector2(half, 0), Color(INK, .45), 1.0)

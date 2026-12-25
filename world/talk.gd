@@ -1,0 +1,145 @@
+class_name WTalk extends Control
+## Сюжеттің экраны: диалог, таңдау, өлшеуіш, жан, қараңғылану.
+signal done(i: int)
+var ui: WUi
+var who: Label
+var line: Label
+var more: Label
+var goal: Label
+var box := HBoxContainer.new()
+var veil := ColorRect.new()
+var art := Control.new()
+var hint: Label
+var talking := false
+var asking := false
+var auto := false                   # бот: сөзді өзі айналдырады
+var hearts := -1
+var hurt := 0.0
+var meter := {}                     # t жазуы, k мәні 0..1, band жақсы аралық, bad
+var cross := -1.0                   # садақтың тартылуы 0..1
+var bars := 0.0
+var want_bars := 0.0
+var _shown := 0.0
+var _dark := 0.0
+
+func _init(u: WUi) -> void:
+	ui = u
+	set_anchors_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	art.set_anchors_preset(PRESET_FULL_RECT)
+	art.mouse_filter = MOUSE_FILTER_IGNORE
+	art.draw.connect(_paint)
+	veil.set_anchors_preset(PRESET_FULL_RECT)
+	veil.mouse_filter = MOUSE_FILTER_IGNORE
+	veil.color = Color(.015, .018, .024, 0)
+	add_child(veil)
+	add_child(art)
+	who = ui.label(self, 24, WUi.GOLD, ui.big)
+	ui._place(who, .5, 1, .5, 1, -420, -196, 420, -160)
+	line = ui.label(self, 28)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ui._place(line, .5, 1, .5, 1, -420, -160, 420, -60)
+	more = ui.label(self, 18, WUi.DIM)
+	more.text = "E"
+	ui._place(more, .5, 1, .5, 1, 430, -160, 470, -130)
+	hint = ui.label(self, 23)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui._place(hint, 0, 1, 1, 1, 0, -112, 0, -76)
+	ui._place(box, 0, 1, 1, 1, 0, -150, 0, -90)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 34)
+	add_child(box)
+	for l in [who, line, more]:
+		l.hide()
+
+func say(name_: String, text: String) -> void:
+	who.text = name_
+	line.text = text
+	line.visible_characters = 0
+	_shown = 0.0
+	talking = true
+	for l in [who, line]:
+		l.show()
+
+func quiet() -> void:
+	talking = false
+	for l in [who, line, more]:
+		l.hide()
+
+func ask(list: Array) -> void:
+	asking = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	for i in list.size():
+		var b := ui.button(box, list[i], pick.bind(i), 30)
+		if i == 0:
+			b.grab_focus.call_deferred()
+
+func pick(i: int) -> void:
+	if not asking:
+		return
+	asking = false
+	for b in box.get_children():
+		b.queue_free()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	done.emit(i)
+
+func next() -> void:
+	if not talking:
+		return
+	if line.visible_characters >= 0 and _shown < line.text.length():
+		_shown = 1e6
+	else:
+		talking = false
+		done.emit(0)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not is_visible_in_tree() or ui.state != "play" or not talking or not e.is_pressed() or e.is_echo():
+		return
+	if e is InputEventKey and e.physical_keycode in [KEY_E, KEY_SPACE, KEY_ENTER] or e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT or e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_Y]:
+		next()
+
+func tick(dt: float) -> void:
+	if talking:
+		_shown += dt * 42.0
+		line.visible_characters = int(minf(_shown, line.text.length()))
+		more.visible = _shown > line.text.length()
+		if auto and _shown > line.text.length() + 10:
+			next()
+	if asking and auto:
+		pick(0)
+	hint.visible = not talking and not asking
+	bars = lerpf(bars, want_bars, 1.0 - exp(-dt * 5.0))
+	hurt = maxf(hurt - dt * 1.6, 0.0)
+	art.queue_redraw()
+
+func _paint() -> void:
+	var s := art.size
+	if hurt > 0.0:
+		art.draw_rect(Rect2(Vector2.ZERO, s), Color(.45, .02, .01, hurt * .35))
+	if bars > .01:
+		var h := s.y * .085 * bars
+		art.draw_rect(Rect2(0, 0, s.x, h), Color(0, 0, 0))
+		art.draw_rect(Rect2(0, s.y - h, s.x, h), Color(0, 0, 0))
+	for i in maxi(hearts, 0) if hearts >= 0 else 0:
+		_heart(Vector2(60 + i * 30, 52), WUi.INK)
+	for i in range(maxi(hearts, 0), 5) if hearts >= 0 else []:
+		_heart(Vector2(60 + i * 30, 52), Color(WUi.INK, .22))
+	if meter:
+		var c := Vector2(s.x * .5, 74)
+		var w := 300.0
+		art.draw_string_outline(ui.txt, c + Vector2(-300, -14), meter.t, HORIZONTAL_ALIGNMENT_CENTER, 600, 21, 6, Color(0, 0, 0, .5))
+		art.draw_string(ui.txt, c + Vector2(-300, -14), meter.t, HORIZONTAL_ALIGNMENT_CENTER, 600, 21, Color("f0a27c") if meter.bad else WUi.INK)
+		art.draw_rect(Rect2(c.x - w / 2, c.y, w, 5), Color(0, 0, 0, .55))
+		if meter.has("band"):
+			art.draw_rect(Rect2(c.x - w / 2 + w * meter.band.x, c.y - 3, w * (meter.band.y - meter.band.x), 11), Color(WUi.GOLD, .40))
+		art.draw_rect(Rect2(c.x - w / 2, c.y, w * clampf(meter.k, 0, 1), 5), Color("d9653f") if meter.bad else WUi.GOLD)
+	if cross >= 0.0:
+		var c := s * .5
+		var r := lerpf(24.0, 7.0, cross)
+		for k in 4:
+			var d := Vector2.RIGHT.rotated(k * PI / 2)
+			art.draw_line(c + d * r, c + d * (r + 8.0), Color(WUi.INK, .85), 2.0, true)
+		art.draw_circle(c, 1.7, WUi.INK)
+
+func _heart(p: Vector2, c: Color) -> void:
+	art.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -9), p + Vector2(7, 0), p + Vector2(0, 11), p + Vector2(-7, 0)]), c)
