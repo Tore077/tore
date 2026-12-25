@@ -45,7 +45,7 @@ static func eren() -> Dictionary:
 		leather = skin({tone = Color(.13, .075, .042), under = Color(.13, .075, .042), accent = Color(.07, .04, .025), layer = 3.0, size_a = .30, size_b = .11, bump = .6, rough = .62}),
 		face = skin({tone = Color(.50, .33, .24), under = Color(.50, .33, .24), accent = Color(.42, .24, .17), layer = 3.0, size_a = .10, size_b = .04, bump = .25, rough = .55, eye = Vector3(.031, 1.692, -.088), eye_r = .0115}),
 		hair = skin({tone = Color(.33, .32, .31), under = Color(.33, .32, .31), accent = Color(.18, .17, .17), layer = 1.0, size_a = .12, size_b = .05, rough = .8}),
-		cape = other("cape", {tone = Color(.23, .28, .31), lining = Color(.38, .15, .10)})}
+		cape = other("cape", {tone = Color(.26, .28, .29), lining = Color(.38, .15, .10)})}
 
 static func beast(k: String) -> Dictionary:
 	if k == "pyraq":

@@ -48,6 +48,28 @@ func run() -> void:
 		await _pics(me)
 		get_tree().quit()
 		return
+	if only == "mazir":                       # сюжеттен мәзірге шығып, сол жерден жалғастыру
+		w._play()
+		await sec(1)
+		w.to_tale("den")
+		w.tale.bot = {on = true}
+		await sec(4)
+		ok(w.tale.scene == "den" and w.me.alone, "сюжет басталды")
+		w.to_menu()
+		await sec(1)
+		ok(w.tale == null and not w.me.alone, "мәзірге шықты")
+		ok((w.ui.menu.get_meta("tale") as Button).text == "Сюжет: жалғастыру", "мәзірде «жалғастыру» тұр")
+		w._play()
+		await sec(2)
+		ok(w.ui.state == "play" and w.me.on == "fly" and w.me.dragon.visible, "еркін ойын бұрынғыдай жүреді")
+		w.to_tale()
+		await sec(2)
+		ok(w.tale.scene == "den", "сюжет тоқтаған көріністен жалғасты")
+		w.end_tale()
+		await sec(1)
+		print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad)
+		get_tree().quit(1 if bad else 0)
+		return
 	if only == "suiet":
 		await _story()
 		print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad)

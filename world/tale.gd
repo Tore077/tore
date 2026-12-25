@@ -399,7 +399,7 @@ func _flames(dt: float) -> void:
 func _pose(dt: float) -> void:
 	var r := hero.rig
 	r.rotation.x = lerpf(r.rotation.x, -1.42 if pose == "lie" else 0.0, 1.0 - exp(-dt * 5.0))
-	r.position.y = lerpf(r.position.y, .22 if pose == "lie" else 0.0, 1.0 - exp(-dt * 5.0))
+	r.position.y = lerpf(r.position.y, .05 if pose == "lie" else 0.0, 1.0 - exp(-dt * 5.0))
 	r.position.z = lerpf(r.position.z, .8 if pose == "lie" else 0.0, 1.0 - exp(-dt * 5.0))
 	match pose:
 		"lie":
@@ -669,9 +669,9 @@ func _baby(dt: float) -> void:
 func add_ulan(z: float) -> void:
 	ulan = WBeast.new()
 	add_child(ulan)
-	ulan.setup(g, "wyrm", "ulan", .95)
-	ulan.position = spot("ungir", -8.5, -36.0)
-	ulan.position.y += 2.42 * .95
+	ulan.setup(g, "wyrm", "ulan", 1.45)
+	ulan.position = spot("ungir", -8.0, -37.0)
+	ulan.position.y += 2.42 * 1.45
 	var to := spot("ungir", 1.5, -14.0) - ulan.position
 	ulan.rotation.y = atan2(-to.x, -to.z)
 	ulan.doze = z

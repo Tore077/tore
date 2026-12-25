@@ -3,7 +3,7 @@
 Аңыз жануарлар әлеміндегі 3D ойын, Windows-қа арналған. Екі бөліктен тұрады, екеуі де бас мәзірде:
 
 - **Ашық әлем** (`world/`): картадағы 12 құрлық. Айдаһармен ұшып барып, қонып, жаяу аралауға болады.
-- **Сюжет: бірінші бөлік** (`main.tscn`): көл жағасынан Қыраумен кездесуге дейін, жеті көрініс.
+- **Сюжет: бірінші бөлік** (`world/tale.gd`): қойшының үйінен Қыраумен кездесуге дейін, жеті көрініс, ашық әлемнің өзінде. Ескі нұсқасы `main.tscn` ішінде қалды.
 
 Толық сюжет: [docs/story.md](docs/story.md). Бірінші бөліктің сценарийі: [docs/birinshi-bolik.md](docs/birinshi-bolik.md)
 
@@ -84,6 +84,9 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 
 ```
 godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto --windowed    # бот әлемді аралап шығады
+godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto=suiet --windowed    # сюжетті басынан аяғына дейін ойнайды
+#   --from=home|den|hatch|gorge|pyraq|storm|shore: осы көріністен; --one: тек соны; --rough: ұқыпсыз ойнап, жеңілуді тексереді; --auto=mazir: сақтау мен жалғастыру
+#   --pics --every=4 --q=1 --out=қалта: әр 4 секунд сайын сурет (headless емес)
 godot --headless --fixed-fps 60 --path . -s tests/soar.gd      # айдаһардың жылдамдығы, қонуы, шақырғанда келуі: шын жерде өлшейді
 godot --headless --path . --fixed-fps 30 res://main.tscn -- --bot=part1         # бот бірінші бөлікті таза өтеді
 godot --headless --path . --fixed-fps 30 res://main.tscn -- --bot=loud          # қателесіп ойнайды: өлім мен қайта тұруды тексереді
