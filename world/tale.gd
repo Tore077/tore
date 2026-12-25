@@ -1067,7 +1067,7 @@ func _hatch() -> void:
 	await _frolic()
 	ulan.set_meta("want", .1)
 	ulan.set_meta("lift", 1.0)
-	shot(spot("ungir", -4.6, -22.5, 2.4), spot("ungir", -9.6, -33.0, 3.6), 42)      # ұя кадрға кірмейді: екі жұмыртқа енді Еренде
+	shot(spot("ungir", -4.6, -22.5, 2.4), spot("ungir", -9.0, -33.0, 5.3), 53)      # ұя кадрға кірмейді: екі жұмыртқа енді Еренде
 	sfx("purr", .6, 0.0)
 	await wait(1.4)
 	await say(Story1.T.bye)
