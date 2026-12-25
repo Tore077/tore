@@ -283,6 +283,11 @@ func _tour(me: WPlayer) -> void:
 ## Сюжетті басынан аяғына дейін ойнайды: --auto=suiet [--from=gorge] [--pics --out=қалта]
 func _story() -> void:
 	var from: String = w.args.get("from", "home")
+	if w.args.has("pics"):
+		w.day.env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	if w.args.has("q"):
+		w.ui.set_.q = int(w.args.q)
+		w._settings()
 	w.to_tale(from)
 	var t: WTale = w.tale
 	t.bot = {on = true}
@@ -292,21 +297,45 @@ func _story() -> void:
 	var tap_ := 0.0
 	var me: WPlayer = w.me
 	var low := 1e9
+	var rough: bool = w.args.has("rough")      # ұқыпсыз ойын: бір рет жеңілгенше
+	var lost := 0
+	var told_nan := false
 	while is_instance_valid(t) and w.tale == t and n < 36000:
 		await get_tree().process_frame
-		if w.tale != t:
+		if not is_instance_valid(t) or w.tale != t:
+			seen.append("end")
 			break
 		n += 1
 		if w.args.has("one") and t.scene != from and t.scene != "":      # бір ғана көрініс: --one
 			ok(true, "%s өтті, %d с" % [from, n / 30])
+			if w.args.has("rough"):
+				ok(lost > 0, "ұқыпсыз ойнаса жеңіледі, сосын қайта бастайды: %d рет" % lost)
 			return
 		if seen.is_empty() or seen[-1] != t.last:
 			seen.append(t.last)
-			if w.args.has("pics"):
-				for i in 4:
-					await get_tree().process_frame
+			if t.last == "lost":
+				lost += 1
+				rough = false
+		if w.args.has("pics"):                    # арасын салмайды, тек әр --every секундтағы кадрды: баяу компьютерде де тез
+			var ev := int(float(w.args.get("every", "4")) * 30.0)
+			var m := n % ev
+			get_viewport().disable_3d = m < ev - 3
+			if m == ev - 1:
 				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_png("%s/%02d_%s.png" % [w.args.get("out", "/tmp"), seen.size(), t.last.replace(" ", "_")])
+				print("сурет %d, %d с, %.1f млн үшбұрыш, %d салу" % [n, Time.get_ticks_msec() / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+				get_viewport().get_texture().get_image().save_png("%s/%s_%04d.png" % [w.args.get("out", "/tmp"), t.scene, n / 3])
+		if n % 30 == 5:                             # NaN болған сүйек не камера бүкіл экранды бұзады
+			var sick := []
+			if not w.cam.global_transform.is_finite():
+				sick.append("камера")
+			for k: Skeleton3D in w.find_children("*", "Skeleton3D", true, false):
+				for i in k.get_bone_count():
+					if not k.get_bone_global_pose(i).is_finite() or not k.global_transform.is_finite():
+						sick.append(str(k.get_parent().get_parent().get_script().get_global_name(), ":", k.get_bone_name(i)))
+						break
+			if sick and not told_nan:
+				told_nan = true
+				ok(false, "сан бұзылды (NaN): %s, %s" % [t.last, sick])
 		me.auto = Vector4.ZERO
 		tap_ -= 1.0
 		if t.control and t.ui.hint.text.begins_with("E") and tap_ < 0.0 and not (t.pose == "lie") and not (t.scene == "pyraq" and t.flat(t.hero.global_position - t.pyraq.position).length() > 27.0):
@@ -314,9 +343,11 @@ func _story() -> void:
 			tap_ = 24.0
 		elif tap_ < 21.0:
 			key(KEY_E, false)
-		t.bot.pet = t.scene == "gorge" and (t.fuss > .7 or t.bot.get("pet", false) and t.fuss > .1)
-		if t.scene == "storm":
+		t.bot.pet = not rough and t.scene == "gorge" and (t.fuss > .7 or t.bot.get("pet", false) and t.fuss > .1)
+		if t.scene == "storm" and not rough:
 			t.bot.fly = true
+		if rough and t.scene == "shore":
+			continue
 		if t.control and t.bot.has("foe") and t.bot.foe:
 			var f: WFoe = t.bot.foe
 			var d: Vector3 = f.center() - t.hero.global_position - Vector3(0, 1.5, 0)
@@ -328,13 +359,15 @@ func _story() -> void:
 			var d: Vector3 = t.way - t.hero.global_position
 			if Vector2(d.x, d.z).length() > .35:
 				me.look.x = atan2(-d.x, -d.z)
-				me.auto = Vector4(0, 1, 0, 1.0 if t.scene in ["home", "den"] else 0.0)
+				me.auto = Vector4(0, 1, 0, 1.0 if rough or t.scene in ["home", "den"] else 0.0)
 			low = minf(low, t.hero.global_position.y - ground(t.hero.global_position))
 	print("  белгілер: ", seen)
 	ok(n < 36000, "сюжет соңына жетті: ойын уақыты %d с" % (n / 30))
 	for q in ["notches", "eggs", "born", "trust", "eye", "won", "camp", "end"]:
 		if from == "home" or q in ["won", "camp", "end"]:
 			ok(q in seen, "көрініс болды: " + q)
+	if w.args.has("rough"):
+		ok(lost > 0, "ұқыпсыз ойнаса жеңіледі: %d рет" % lost)
 	ok(low > -1.0, "Ерен жер астына түспеді")
 	await sec(1)
 	ok(w.tale == null and w.me.on == "fly" and not w.me.alone, "бөлік біткен соң еркін ұшуға қайтты")

@@ -6,7 +6,7 @@ varying flat vec4 cu; varying flat float sd; varying float dim;
 void vertex() {
 	cu = INSTANCE_CUSTOM; vec3 o = MODEL_MATRIX[3].xyz; sd = hash12(o.xz * .71); vec3 to = CAMERA_POSITION_WORLD - o; float d = length(to); float night = 1. - clamp(sun_dir.y * 6. + .5, 0., 1.); vec3 r = normalize(INV_VIEW_MATRIX[0].xyz), u = cu.x > .5 ? normalize(INV_VIEW_MATRIX[1].xyz) : vec3(0., 1., 0.); vec3 p; dim = 1.;
 	if (cu.x < .5) { p = o + r * VERTEX.x * cu.y * 1.05 + u * (VERTEX.y * 1.35 + 1.0) * cu.y * 1.25; dim = smoothstep(3500., 2500., d); }
-	else { float s = cu.y * (.55 + min(d * .0038, 3.2)); p = o + normalize(to) * .35 + (r * VERTEX.x + u * VERTEX.y) * s; dim = night * smoothstep(9000., 5000., d) * smoothstep(1.2, 5., d) * mix(1., .45, clamp(d / 2500., 0., 1.)); }
+	else { float s = cu.y * (.55 + min(d * .0038, 3.2)); p = o + normalize(to) * .35 + (r * VERTEX.x + u * VERTEX.y) * s; dim = night * smoothstep(9000., 5000., d) * smoothstep(2., 15., d) * mix(1., .45, clamp(d / 2500., 0., 1.)); }
 	if (dim <= .001) p = vec3(0., -1e5, 0.); VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.)).xyz;
 }
 void fragment() {

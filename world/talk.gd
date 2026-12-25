@@ -14,6 +14,7 @@ var talking := false
 var asking := false
 var auto := false                   # бот: сөзді өзі айналдырады
 var hearts := -1
+var full := 5
 var hurt := 0.0
 var meter := {}                     # t жазуы, k мәні 0..1, band жақсы аралық, bad
 var cross := -1.0                   # садақтың тартылуы 0..1
@@ -122,7 +123,7 @@ func _paint() -> void:
 		art.draw_rect(Rect2(0, s.y - h, s.x, h), Color(0, 0, 0))
 	for i in maxi(hearts, 0) if hearts >= 0 else 0:
 		_heart(Vector2(60 + i * 30, 52), WUi.INK)
-	for i in range(maxi(hearts, 0), 5) if hearts >= 0 else []:
+	for i in range(maxi(hearts, 0), full) if hearts >= 0 else []:
 		_heart(Vector2(60 + i * 30, 52), Color(WUi.INK, .22))
 	if meter:
 		var c := Vector2(s.x * .5, 74)

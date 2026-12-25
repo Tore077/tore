@@ -25,6 +25,7 @@ var name_ := "Балапан"
 var calm := 0.0                     # дауылдың ортасындағы тыныштық
 var cine = null                     # {pos, look, fov, rate}
 var hp := 5
+var full := 5
 var safe := 0.0
 var baby: WBeast
 var baby_at := ""                   # shoulder, ground
@@ -365,9 +366,10 @@ func campfire(at: Vector3) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = q
-	mm.instance_count = 1
-	mm.set_instance_transform(0, Transform3D.IDENTITY)
-	mm.set_instance_custom_data(0, Color(0, .75, .5, .2))
+	mm.instance_count = 5
+	for i in 5:
+		var a := i * 1.4
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(cos(a), 0, sin(a)) * (.24 if i else 0.0)))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	var m := ShaderMaterial.new()
@@ -378,12 +380,13 @@ func campfire(at: Vector3) -> void:
 	fire.add_child(mi)
 	fire.set_meta("f", mm)
 	fire_l = light(fire, Color(1, .56, .24), 3.0, 17.0, Vector3(0, 1.1, 0))
-	fire_l.shadow_enabled = true
+	fire_l.shadow_enabled = false
 
 func _flames(dt: float) -> void:
 	if fire:
 		var k := clampf(heat, .1, 1.2)
-		(fire.get_meta("f") as MultiMesh).set_instance_custom_data(0, Color(0, .25 + .62 * k, .5, .2))
+		for i in 5:
+			(fire.get_meta("f") as MultiMesh).set_instance_custom_data(i, Color(0, (.20 + .42 * k) * (1.0 if i == 0 else .72), .5, .2))
 		fire_l.light_energy = 3.4 * k * (1.0 + sin(time * 13.0) * .06 + sin(time * 23.7) * .05)
 	if lamp.visible:
 		lamp.global_position = hero.global_position + Vector3(0, 1.5, 0) - hero.global_basis.z * .45 + hero.global_basis.x * .45
@@ -520,7 +523,7 @@ func _bow(dt: float) -> void:
 		pull = maxf(pull - dt * 4.0, 0.0)
 	_lmb = down
 	w.me.slow = .55 if down else 1.0
-	ui.cross = pull if down else 0.0
+	ui.cross = pull if down else (0.0 if scene == "shore" else -1.0)
 	var h := hero.rig.at("handL")
 	bow.visible = true
 	bow.global_transform = Transform3D(Basis.from_euler(Vector3(w.me.look.y if pull > .05 else -.9, hero.yaw, 0)), h.origin - h.basis.y * .09) if pull > .05 else hero.rig.at("chest") * Transform3D(Basis.from_euler(Vector3(0, PI, .55)), Vector3(0, .02, .20))
@@ -631,7 +634,7 @@ func choose(f: WFoe) -> Node3D:
 func add_baby(where: String) -> void:
 	baby = WBeast.new()
 	add_child(baby)
-	baby.setup(g, "wyrm", "hero", .046 if where == "shoulder" else .075)
+	baby.setup(g, "wyrm", "hero", .066 if where == "shoulder" else .085)
 	baby.ground = true
 	baby.goal = Vector3.ZERO
 	for b in ["head", "jaw"]:
@@ -647,7 +650,7 @@ func _baby(dt: float) -> void:
 	if baby_at == "shoulder":
 		var c := hero.rig.at("chest")
 		var b := Basis(Vector3.UP, hero.global_rotation.y) if pose != "lie" else hero.global_basis.orthonormalized()
-		baby.global_transform = Transform3D(b, c * Vector3(.17, .19, .02) + Vector3(0, 2.42 * baby.size, 0))
+		baby.global_transform = Transform3D(b, c * Vector3(.20, .235, -.02) + Vector3(0, 2.42 * baby.size, 0))
 	else:
 		var d := flat(baby_spot - baby.position)
 		if d.length() > .12:
@@ -666,13 +669,15 @@ func _baby(dt: float) -> void:
 func add_ulan(z: float) -> void:
 	ulan = WBeast.new()
 	add_child(ulan)
-	ulan.setup(g, "wyrm", "ulan", .92)
-	ulan.position = spot("ungir", -1.5, -36.5)
-	ulan.position.y += 2.42 * .92
-	var to := spot("ungir", 7.0, -8.0) - ulan.position
+	ulan.setup(g, "wyrm", "ulan", .95)
+	ulan.position = spot("ungir", -8.5, -36.0)
+	ulan.position.y += 2.42 * .95
+	var to := spot("ungir", 1.5, -14.0) - ulan.position
 	ulan.rotation.y = atan2(-to.x, -to.z)
 	ulan.doze = z
 	ulan.set_meta("want", z)
+	things.append(light(self, Color(.62, .78, 1.0), 7.0, 26.0, spot("ungir", -3.0, -27.0, 7.5)))    # төбедегі саңылаудан түскен ай жарығы
+	things.append(light(self, Color(1, .72, .42), 4.5, 15.0, spot("ungir", -3.0, -26.0, 1.8)))
 
 func _ulan(dt: float) -> void:
 	if ulan == null:
@@ -748,7 +753,7 @@ func _people(dt: float) -> void:
 			elif best.high < 2.2 and d.length() < 2.3 and q_swing <= 0.0:
 				q_swing = 1.0
 				sfx("slash")
-				best.damage(5.0)
+				best.damage(minf(2.5, best.hp - 4.0) if best.hp > 4.0 else 0.0)   # соңғы соққыны ойыншыға қалдырады
 	if qyrau.has_meta("goal"):
 		var d := flat(qyrau.get_meta("goal") - qyrau.global_position)
 		mv = d.normalized() * .8 if d.length() > .3 else Vector3.ZERO
@@ -770,7 +775,7 @@ func _home() -> void:
 	var from := spot("qoishy", 34.0, 62.0)
 	put(from, door)
 	var side := flat(door - from).normalized()
-	shot(from + side * 5.0 + Vector3(0, 1.4, 0) + side.cross(Vector3.UP) * 2.6, from + Vector3(0, 1.5, 0) - side * 30.0 + Vector3(0, 7, 0), 52)
+	shot(from - side * 3.4 + Vector3(0, 1.75, 0) + side.cross(Vector3.UP) * 1.1, door + Vector3(0, 5.5, 0), 44)
 	await fade(0.0, 2.4)
 	await wait(3.0)
 	free_hands()
@@ -785,12 +790,12 @@ func _home() -> void:
 		await frame
 	hint("")
 	control = false
-	put(spot("qoishy", .55, 3.45), jamb)
+	put(spot("qoishy", .02, 3.32), jamb)
 	hero.yaw = atan2(hero.global_position.x - jamb.x, hero.global_position.z - jamb.z)
 	mark("notches")
 	touch = jamb + Vector3(0, .82, 0)
-	var eye := spot("qoishy", 2.0, 4.3)
-	shot(eye + Vector3(0, 1.0, 0), jamb + Vector3(0, .85, 0), 40, 6.0)
+	var eye := spot("qoishy", 1.75, 4.9)
+	shot(eye + Vector3(0, .95, 0), jamb + Vector3(0, .95, 0), 36, 6.0)
 	await wait(2.2)
 	# Ең төменгі сызықтан ең жоғарғысына дейін: баланың бойы, айдаһардың бойы
 	var t := 0.0
@@ -799,13 +804,13 @@ func _home() -> void:
 		t += get_process_delta_time() / 3.4
 		var y := lerpf(.82, 1.86, smoothstep(0.0, 1.0, t))
 		touch = jamb + Vector3(0, y, 0)
-		shot(eye + Vector3(0, .5 + y * .6, 0), jamb + Vector3(0, y, 0), 40, 6.0)
+		shot(eye + Vector3(0, .5 + y * .6, 0), jamb + Vector3(0, y * .6 + .4, 0), 36, 6.0)
 	await wait(1.6)
 	touch = null
 	sfx("roar", .34, 0.0)
 	w.me.shake = .8
 	var cave := spot("ungir", 0, 6)
-	shot(spot("ungir", 46, 74, 34), cave + Vector3(0, 9, 0), 46)
+	shot(cave + (spot("ungir", 40, 150) - cave) * Vector3(1, 0, 1) + Vector3(0, 30, 0), cave + Vector3(0, 12, 0), 40)
 	await wait(3.6)
 	await fade(1.0, 1.2)
 
@@ -829,7 +834,7 @@ func _den() -> void:
 	sfx("pebble", .6)
 	w.me.shake = 1.0
 	put(spot("ungir", 3.0, -13.0), bed)
-	shot(spot("ungir", 7.5, -9.0, 2.2), spot("ungir", -1.0, -28, 2.4), 52)
+	shot(spot("ungir", 5.2, -9.6, 2.5), spot("ungir", -5.0, -30, 3.0), 34)
 	await wait(1.2)
 	ulan.set_meta("want", .35)
 	sfx("purr", .5, 0.0)
@@ -838,8 +843,8 @@ func _den() -> void:
 	await say(Story1.T.den)
 	ulan.set_meta("lift", 1.0)
 	sfx("beat", .45)
-	var nest := spot("ungir", 0, -33, .9)
-	shot(spot("ungir", 4.4, -26.0, 2.6), nest, 44)
+	var nest := spot("ungir", 0, -33, 1.0)
+	shot(spot("ungir", 5.2, -25.0, 2.9), nest + (spot("ungir", -8.5, -36.0) - spot("ungir", 0, -33)) * .45 + Vector3(0, 1.0, 0), 52)
 	await wait(3.2)
 	mark("eggs")
 	await say(Story1.T.eggs)
@@ -966,12 +971,18 @@ func _hatch() -> void:
 	await say([["{ат}", Story1.NAMES[i][1]]])
 	ulan.set_meta("want", .1)
 	ulan.set_meta("lift", 1.0)
-	shot(spot("ungir", 4.4, -26.0, 2.4), spot("ungir", 0, -33, 1.0), 46)
+	shot(spot("ungir", 5.2, -25.0, 2.9), spot("ungir", -3.8, -34.3, 2.0), 52)
 	sfx("purr", .6, 0.0)
 	await wait(3.2)
 	await fade(1.0, 1.0)
 
 # ================================================================ 4. Виверн шатқалы
+func _lives(n: int) -> void:
+	full = n
+	hp = n
+	ui.full = n
+	ui.hearts = n
+
 func _roosts() -> void:
 	for f in foes:
 		f.queue_free()
@@ -988,7 +999,7 @@ func _roosts() -> void:
 func _gorge() -> void:
 	w.day.hour = 10.5
 	add_baby("shoulder")
-	ui.hearts = 5
+	_lives(3)
 	armed = true
 	w.me.jumps = false
 	_roosts()
@@ -1036,8 +1047,7 @@ func _gorge() -> void:
 			control = false
 			mark("lost")
 			await fade(1.0, .8)
-			hp = 5
-			ui.hearts = 5
+			_lives(3)
 			_roosts()
 			fuss = .2
 			put(gorge(3.0 if half else -118.0), gorge(30.0 if half else -90.0))
@@ -1050,7 +1060,7 @@ func _gorge() -> void:
 
 # ================================================================ 5. Пырақ
 func _pyraq() -> void:
-	w.day.hour = 16.2
+	w.day.hour = 14.6
 	add_baby("shoulder")
 	w.me.jumps = false
 	var m := on(MEADOW.x, MEADOW.y)
@@ -1163,7 +1173,7 @@ func drift(s: float) -> Vector2:              # жарық ағынның жол
 	return Vector2(sin(s * .0062) * 8.0 + sin(s * .0147 + 1.0) * 4.0, sin(s * .0083 + 2.0) * 5.0 + sin(s * .019) * 2.0) * smoothstep(60.0, 260.0, s)
 
 func _storm() -> void:
-	w.day.hour = 17.4
+	w.day.hour = 16.0
 	add_baby("shoulder")
 	add_pyraq(Vector3(PATH[0][0], PATH[0][1], PATH[0][2]), Vector3(PATH[1][0], 0, PATH[1][2]))
 	var curve := Curve3D.new()
@@ -1339,7 +1349,7 @@ func _attackers(c: Vector3) -> void:
 		foes.append(f)
 
 func _shore() -> void:
-	w.day.hour = 18.0
+	w.day.hour = 16.7
 	var c := on(SHORE.x, SHORE.y)
 	var land := on(c.x + 17, c.z + 3)
 	for q in [["wreck0", 32, -26, 40, -.3], ["crates", 12, -9, 20, 0.0], ["barrels", 15, -13, 70, 0.0]]:
@@ -1357,7 +1367,7 @@ func _shore() -> void:
 	qyrau.set_meta("mode", "guard")
 	put(land, c)
 	_attackers(c)
-	ui.hearts = 5
+	_lives(5)
 	w.me.jumps = false
 	shot(c + Vector3(-7.0, 1.9, -4.2), c + Vector3(1.0, 1.8, .6), 52)
 	fade(0.0, 1.2)
@@ -1384,8 +1394,7 @@ func _shore() -> void:
 			control = false
 			mark("lost")
 			await fade(1.0, .8)
-			hp = 5
-			ui.hearts = 5
+			_lives(5)
 			_attackers(c)
 			put(land, c)
 			qyrau.global_position = c
@@ -1422,7 +1431,7 @@ func _shore() -> void:
 	mark("meet")
 	fade(0.0, .6)
 	await wait(2.4)
-	shot(baby_spot + Vector3(-1.2, .8, 1.7), baby_spot + Vector3(.1, .7, -.2), 42)
+	shot(baby_spot + Vector3(-1.5, 1.5, 1.7), baby_spot + Vector3(.1, .7, -.2), 46)
 	sfx("chirp", 1.3)
 	await wait(2.4)
 	baby_look = hero
@@ -1458,7 +1467,7 @@ func _shore() -> void:
 	baby.position = on(pit.x + .5, pit.z + 1.5)
 	baby_spot = baby.position
 	baby_look = pit
-	pyraq.position = on(pit.x - 6, pit.z - 6)
+	pyraq.position = on(pit.x + 5.5, pit.z - 5)
 	_stand(pyraq)
 	shot(pit + Vector3(.3, 1.5, 5.8), pit + Vector3(0, .95, 0), 46)
 	mark("camp")
