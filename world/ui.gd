@@ -185,9 +185,10 @@ func _menu() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 38
 	v.add_child(gap)
-	menu.set_meta("first", button(v, "Ұшу", func(): play.emit()))
+	menu.set_meta("tale", button(v, "Сюжет: бірінші бөлік", w.to_tale))
+	menu.set_meta("again", button(v, "Сюжет: басынан бастау", w.to_tale.bind("past"), 24))
+	menu.set_meta("first", button(v, "Ұшу", func(): play.emit(), 24))
 	menu.set_meta("more", button(v, "Қойшының үйінен бастау", func(): go.emit(9920.0, -550.0, "home"), 24))
-	menu.set_meta("tale", button(v, "Сюжет: бірінші бөлік", w.to_tale, 24))
 	button(v, "Әлем картасы", open_map, 24)
 	button(v, "Баптаулар", func(): open_opts("menu"), 24)
 	button(v, "Қамал қирату (сынақ алаңы)", w.to_story, 24)
@@ -260,7 +261,7 @@ func show_state(s: String) -> void:
 	opts.visible = s == "opts"
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if s == "play" else Input.MOUSE_MODE_VISIBLE
 	if s == "menu":
-		(menu.get_meta("first") as Button).grab_focus.call_deferred()
+		(menu.get_meta("tale") as Button).grab_focus.call_deferred()
 	if s == "opts":
 		(opts.get_meta("res") as Button).grab_focus.call_deferred()
 

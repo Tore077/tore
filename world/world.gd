@@ -65,7 +65,7 @@ func _ready() -> void:
 		me.place(p.x, p.z, 130.0, c.get_value("a", "yaw", .6))
 		day.hour = c.get_value("a", "hour", 9.0)
 		_seen = c.get_value("a", "seen", {})
-		(ui.menu.get_meta("first") as Button).text = "Жалғастыру"
+		(ui.menu.get_meta("first") as Button).text = "Ұшуды жалғастыру"
 	else:
 		me.place(9400.0, -200.0, 150.0, -.7)
 	_tale_label()
@@ -195,6 +195,7 @@ func to_menu() -> void:
 
 func _tale_label() -> void:
 	(ui.menu.get_meta("tale") as Button).text = "Сюжет: жалғастыру" if WTale.saved() else "Сюжет: бірінші бөлік"
+	(ui.menu.get_meta("again") as Button).visible = WTale.saved()
 
 func _go(x: float, z: float, id: String) -> void:
 	if id == "home":                          # қойшы үйінің алдында жаяу
