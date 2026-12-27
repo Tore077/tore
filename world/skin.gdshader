@@ -4,7 +4,7 @@ render_mode depth_draw_opaque;
 // Тері, жүн, мата: сүйекке байланған дененің бастапқы орны (CUSTOM0) бойынша үш жақтан түсіріледі, тігісі көрінбейді.
 uniform sampler2DArray skins : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 tone : source_color = vec3(.10, .09, .085); uniform vec3 under : source_color = vec3(.32, .20, .13); uniform vec3 accent : source_color = vec3(.35, .10, .06);
-uniform float layer = 3.; uniform float size_a = 1.1; uniform float size_b = .32; uniform float bump = 1.; uniform float rough = .55; uniform float gloss = .5; uniform float glow = 0.; uniform vec3 eye = vec3(0., -99., 0.); uniform float eye_r = .02; uniform float horn = 0.;
+uniform float shave = 0.; uniform float layer = 3.; uniform float size_a = 1.1; uniform float size_b = .32; uniform float bump = 1.; uniform float rough = .55; uniform float gloss = .5; uniform float glow = 0.; uniform vec3 eye = vec3(0., -99., 0.); uniform float eye_r = .02; uniform float horn = 0.;
 varying vec3 rp; varying vec3 rn;
 void vertex() { rp = CUSTOM0.xyz; rn = horn > .5 ? NORMAL : COLOR.rgb * 2. - 1.; }
 vec4 tri(vec3 p, vec3 k, float l, out vec3 g) {
@@ -13,6 +13,7 @@ vec4 tri(vec3 p, vec3 k, float l, out vec3 g) {
 }
 vec3 to_view(vec3 g, vec3 r, vec3 p) { vec3 rx = dFdx(r), ry = dFdy(r), px = dFdx(p), py = dFdy(p); float a = dot(rx, rx), b = dot(rx, ry), c = dot(ry, ry); vec2 q = vec2(dot(g, rx), dot(g, ry)); vec2 w = vec2(c * q.x - b * q.y, a * q.y - b * q.x) / max(a * c - b * b, 1e-14); return w.x * px + w.y * py; }
 void fragment() {
+	if (shave > .5 && rp.y < 1.70 && rp.z < -.035) discard;          // бала Ереннің сақалы жоқ
 	vec3 n0 = normalize(rn), k = pow(abs(n0), vec3(5.)); k /= k.x + k.y + k.z + 1e-5; vec3 g1, g2; vec4 a = tri(rp / size_a, k, layer, g1), b = tri(rp / size_b, k, layer, g2); float be = horn > .5 ? COLOR.r : COLOR.a; float far = smoothstep(10., 70., length(VERTEX));
 	vec3 c = mix(tone, under, smoothstep(.15, .8, be)); float m = vnoise(rp.xz * 1.7 + rp.y) * .6 + vnoise(rp.yz * 4.3) * .4; c = mix(c, accent, smoothstep(.52, .80, m) * .55 * (1. - be)); c *= (.42 + a.w * 1.15) * mix(.6 + b.w * .8, 1., far); c *= mix(.45, 1.1, a.z);
 	ALBEDO = c; vec3 v = to_view((g1 * 1.2 + g2 * .7 * (1. - far)) * bump, rp, VERTEX); float vl = length(v); NORMAL = normalize(NORMAL + v * min(1., 1.6 / max(vl, .001))); ROUGHNESS = clamp(rough + (.5 - a.z) * .35, .1, 1.); SPECULAR = gloss; AO = mix(.5, 1., a.z); EMISSION = accent * glow * pow(max(0., .5 - a.z) * 2., 2.);

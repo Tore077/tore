@@ -304,7 +304,7 @@ func _tour(me: WPlayer) -> void:
 
 ## Сюжетті басынан аяғына дейін ойнайды: --auto=suiet [--from=gorge] [--pics --out=қалта]
 func _story() -> void:
-	var from: String = w.args.get("from", "home")
+	var from: String = w.args.get("from", "past")
 	if w.args.has("pics"):
 		w.day.env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	if w.args.has("q"):
@@ -386,16 +386,16 @@ func _story() -> void:
 			var d: Vector3 = to_ - t.hero.global_position
 			if Vector2(d.x, d.z).length() > .35:
 				me.look.x = atan2(-d.x, -d.z)
-				me.auto = Vector4(0, 1, 0, 1.0 if rough or t.scene in ["home", "den"] else 0.0)
+				me.auto = Vector4(0, 1, 0, 1.0 if rough or t.scene in ["past", "home", "den"] else 0.0)
 			low = minf(low, t.hero.global_position.y - ground(t.hero.global_position))
 	print("  белгілер: ", seen)
 	ok(n < 36000, "сюжет соңына жетті: ойын уақыты %d с" % (n / 30))
-	for q in ["notches", "eggs", "born", "trust", "eye", "won", "camp", "end"]:
-		if from == "home" or q in ["won", "camp", "end"]:
+	for q in ["freed", "vow", "notches", "eggs", "born", "trust", "eye", "boss", "spark", "won", "camp", "spy", "end"]:
+		if from == "past" or q in ["boss", "spark", "won", "camp", "spy", "end"]:
 			ok(q in seen, "көрініс болды: " + q)
 	if w.args.has("rough"):
 		ok(lost > 0, "ұқыпсыз ойнаса жеңіледі: %d рет" % lost)
-	if w.args.has("all") and from == "home":
+	if w.args.has("all") and from == "past":
 		for q in Story1.MEM:
 			ok("естелік " + q in seen, "естелік табылды: " + q)
 	ok(low > -1.0, "Ерен жер астына түспеді")

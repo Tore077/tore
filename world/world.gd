@@ -290,7 +290,7 @@ func _process(dt: float) -> void:
 	water.follow(cam)
 	flora.follow(p, 400 if shots else 5)
 	places.follow(me.focus() if playing else p, dt, day.night())
-	cover.follow(cam, land, 9.0 if shots else dt, day.night(), Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5))
+	cover.follow(cam, land, 9.0 if shots else dt, day.night(), tale.press if tale and tale.press.w > 0.0 else Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5))
 	folk.follow(p, dt, day.night())
 	if not shots:
 		life.follow(p, dt)
@@ -384,7 +384,11 @@ func _pace(dt: float) -> void:
 		_slow = -6.0
 		_settings()
 		ui._save_set()
-		ui.say("Ойын баяулаған соң графика «%s» деңгейіне түсірілді" % WQuality.NAMES[ui.set_.q])
+		var t := "Ойын баяулаған соң графика «%s» деңгейіне түсірілді" % WQuality.NAMES[ui.set_.q]
+		if tale:
+			tale.toast(t)
+		else:
+			ui.say(t)
 
 ## Сынақ: --shots=аты:x,z,биіктік,бағыт,еңіс,сағат;... --out=қалта (x,z карта бірлігімен, биіктік жерден, м)
 func _shots() -> void:

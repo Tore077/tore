@@ -15,10 +15,13 @@ var turn := 0.0
 var bites := 0
 var flash := 0.0
 var spin := 0.0
+var big := 1.0                      # басшысы үлкен: соғу қашықтығы да ұзын
+var floor_hp := 0.0                 # сюжет сәті келгенше жаны осыдан төмен түспейді
 
-func begin(story, p: Vector3, up_: float, hunter: bool) -> void:
+func begin(story, p: Vector3, up_: float, hunter: bool, big_ := 1.0) -> void:
 	tale = story
-	setup(story.g, "wyrm", "wyvern", .40)
+	big = big_
+	setup(story.g, "wyrm", "wyvern" if big < 1.2 else "fire", .40 * big)
 	post = p
 	high = up_
 	up = up_
@@ -57,11 +60,11 @@ func hear(p: Vector3, loud: float) -> void:
 func damage(n: float) -> void:
 	if not alive():
 		return
-	hp -= n
+	hp = maxf(hp - n, floor_hp)
 	flash = 1.0
 	tale.sfx("hit", .9)
 	if hp > 0.0:
-		if state in ["dive_w", "wind", "wind2"]:
+		if state in ["dive_w", "wind", "wind2"] and big < 1.2:
 			go("hurt")
 		elif hunt and state != "lunge":
 			at = tale.hero.global_position
@@ -159,7 +162,7 @@ func step_foe(dt: float) -> void:
 			if prey == null or c < dt * 1.5:
 				prey = tale.choose(self)
 			spin += dt * .75
-			var w := WTale.flat(prey.global_position) + Vector3(cos(spin + turn), 0, sin(spin + turn)) * 8.5 - WTale.flat(position)
+			var w := WTale.flat(prey.global_position) + Vector3(cos(spin + turn), 0, sin(spin + turn)) * (8.5 + 2.0 * (big - 1.0)) - WTale.flat(position)
 			mv = w.limit_length(8.0 * dt)
 			turn_to(w if w.length() > 1.0 else prey.global_position - position, dt, 5)
 			goal = 4.2 + sin(t * 1.3 + turn) * .6
@@ -174,7 +177,7 @@ func step_foe(dt: float) -> void:
 				to_ = WTale.flat(prey.global_position - position).normalized()
 		"dive":
 			mv = to_ * 15.0 * dt
-			if WTale.flat(prey.global_position - position).length() < 1.7 and high < 2.4:
+			if WTale.flat(prey.global_position - position).length() < 1.7 * big and high < 2.4 * big:
 				bite.emit(prey)
 				go("ground")
 			elif c > 1.0:
@@ -182,7 +185,7 @@ func step_foe(dt: float) -> void:
 		"ground":
 			var d := WTale.flat(prey.global_position - position)
 			turn_to(d, dt, 5)
-			if d.length() > 2.6:
+			if d.length() > 2.6 * big:
 				mv = d.normalized() * 2.6 * dt
 			elif c > .9 and tale.my_turn(1.3):
 				go("wind2")
@@ -193,9 +196,15 @@ func step_foe(dt: float) -> void:
 			var d := WTale.flat(prey.global_position - position)
 			turn_to(d, dt, 8)
 			if c > .8:
-				if d.length() < 2.4:
+				if d.length() < 2.9 * big:
 					bite.emit(prey)
 				go("rest")
+		"held":                              # Қыраудың төбесінде тұр: сюжет сәті
+			turn_to(prey.global_position - position, dt, 8)
+		"burn":                              # балапанның отынан есеңгіреп қалды
+			rotation.y += sin(t * 9.0) * dt * 1.6
+			if c > 6.5:
+				go("circle")
 		"rest":
 			if c > 1.5:
 				go("circle" if randf() < .6 else "ground")
@@ -216,7 +225,7 @@ func step_foe(dt: float) -> void:
 		else:
 			_pose_ground()
 			rotation.x = lerpf(rotation.x, 0.0, 1.0 - exp(-dt * 5.0))
-			var mad := 1.0 if state in ["wind", "wind2", "lunge", "wake"] else 0.0
+			var mad := 1.0 if state in ["wind", "wind2", "lunge", "wake", "held", "burn"] else 0.0
 			for i in 3:
 				rig.turn("neck%d" % i, (.16 if mad > 0 else (-.35 if state == "search" else 0.0)) , sin(t * 2.3 + i * .3) * (.22 if state == "search" else .05))
 			rig.turn("jaw", mad * .7)

@@ -25,6 +25,11 @@ var meter := {}                     # t жазуы, k мәні 0..1, band жақ
 var cross := -1.0                   # садақтың тартылуы 0..1
 var bars := 0.0
 var want_bars := 0.0
+var tip := ""                       # көмек пен хабар: экранның жоғарғы жағында
+var tip_t := 0.0
+var title := ""                     # «Мың жыл бұрын» сияқты үлкен жазу
+var title_t := 0.0
+var title_n := 1.0
 var _shown := 0.0
 var _dark := 0.0
 
@@ -71,6 +76,11 @@ func say(name_: String, text: String) -> void:
 	talking = true
 	for l in [who, line]:
 		l.show()
+
+func big(text: String, sec: float) -> void:
+	title = text
+	title_t = sec
+	title_n = sec
 
 ## Қысқа сөз: кезекке тұрады, ойынды тоқтатпайды
 func bark(list: Array) -> void:
@@ -134,21 +144,34 @@ func tick(dt: float) -> void:
 			chat.text = "%s: %s" % q
 			_chat_t = 1.7 + chat.text.length() * .055
 	chat.visible = not talking and not asking and want_bars < .5
+	title_t = maxf(title_t - dt, 0.0)
+	if tip_t > 0.0 and want_bars < .5 and not talking:
+		tip_t -= dt
 	bars = lerpf(bars, want_bars, 1.0 - exp(-dt * 5.0))
 	hurt = maxf(hurt - dt * 1.6, 0.0)
 	art.queue_redraw()
 
 func _paint() -> void:
 	var s := art.size
+	if chat.visible and chat.text != "":
+		_plate(chat.text, 25, chat.position.y + 17.0, 1.0)
+	if tip_t > 0.0 and want_bars < .5 and not talking and not asking:
+		var a := clampf(tip_t * 2.0, 0.0, 1.0)
+		_plate(tip, 25, 134.0, a)
+		art.draw_string(ui.txt, Vector2(0, 143), tip, HORIZONTAL_ALIGNMENT_CENTER, s.x, 25, Color(WUi.GOLD, a))
+	if title_t > 0.0:
+		var a := clampf(minf(title_t, title_n - title_t) * 1.4, 0.0, 1.0)
+		art.draw_string_outline(ui.big, Vector2(0, s.y * .5), title, HORIZONTAL_ALIGNMENT_CENTER, s.x, 58, 12, Color(0, 0, 0, .45 * a))
+		art.draw_string(ui.big, Vector2(0, s.y * .5), title, HORIZONTAL_ALIGNMENT_CENTER, s.x, 58, Color(WUi.INK, a))
 	if hurt > 0.0:
 		art.draw_rect(Rect2(Vector2.ZERO, s), Color(.45, .02, .01, hurt * .35))
 	if bars > .01:
 		var h := s.y * .085 * bars
 		art.draw_rect(Rect2(0, 0, s.x, h), Color(0, 0, 0))
 		art.draw_rect(Rect2(0, s.y - h, s.x, h), Color(0, 0, 0))
-	for i in maxi(hearts, 0) if hearts >= 0 else 0:
+	for i in maxi(hearts, 0) if want_bars < .5 else 0:
 		_heart(Vector2(60 + i * 30, 52), WUi.INK)
-	for i in range(maxi(hearts, 0), full) if hearts >= 0 else []:
+	for i in range(maxi(hearts, 0), full) if hearts >= 0 and want_bars < .5 else []:
 		_heart(Vector2(60 + i * 30, 52), Color(WUi.INK, .22))
 	if meter:
 		var c := Vector2(s.x * .5, 74)
@@ -166,6 +189,11 @@ func _paint() -> void:
 			var d := Vector2.RIGHT.rotated(k * PI / 2)
 			art.draw_line(c + d * r, c + d * (r + 8.0), Color(WUi.INK, .85), 2.0, true)
 		art.draw_circle(c, 1.7, WUi.INK)
+
+## Жазудың астындағы күңгірт жолақ: жарық аспанда да анық оқылады
+func _plate(t: String, size_: int, y: float, a: float) -> void:
+	var n := ui.txt.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x + 44.0
+	art.draw_rect(Rect2((art.size.x - n) * .5, y - 20.0, n, 40.0), Color(.02, .025, .035, .55 * a))
 
 func _heart(p: Vector2, c: Color) -> void:
 	art.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -9), p + Vector2(7, 0), p + Vector2(0, 11), p + Vector2(-7, 0)]), c)

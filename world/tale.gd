@@ -2,7 +2,7 @@ class_name WTale extends Node3D
 ## Сюжеттің бірінші бөлігі ашық әлемнің өзінде (сценарийі docs/birinshi-bolik.md, мәтіні scripts/story1.gd).
 signal frame
 const SAVE := "user://tale.cfg"
-const ORDER := ["home", "den", "hatch", "gorge", "pyraq", "storm", "shore"]
+const ORDER := ["past", "home", "den", "hatch", "gorge", "pyraq", "storm", "shore"]
 const BAG := {Шоқ = "Шоқты", Көмбе = "Көмбені", Аждар = "Аждарды"}
 # Шатқал: tools/world/places.py ішіндегі shatqal() осымен бірдей
 const GORGE := Vector2(12480, -20)
@@ -69,6 +69,10 @@ var _rmb := false
 var _stone := 0.0
 var _step := 0.0
 var _sounds := {}
+var press := Vector4.ZERO           # осы жердегі шөп жатып қалады: жақын кадрды жаппайды
+var extras: Array[WEren] = []       # жай тұрған адамдар
+var soft: OmniLight3D               # кино кезінде камерадан түсетін жұмсақ жарық: бет қап-қара болып қалмайды
+var stuck := false                  # Ұланның басы құдықта
 var _open := true
 
 static func flat(v: Vector3) -> Vector3:
@@ -91,10 +95,10 @@ func start(from := "") -> void:
 	name_ = c.get_value("a", "name", "Балапан")
 	mem = c.get_value("a", "mem", []).duplicate()
 	if from == "":
-		from = c.get_value("a", "at", "home")
+		from = c.get_value("a", "at", "past")
 	if not from in ORDER:
-		from = "home"
-	if from == "home":
+		from = "past"
+	if from == "past":
 		mem = []
 	w.me.alone = true
 	w.me.on = "foot"
@@ -110,6 +114,7 @@ func start(from := "") -> void:
 func close() -> void:
 	_open = false
 	_clear()
+	_nest(true)
 	hero.extra = Callable()
 	hero.rig.rotation = Vector3.ZERO
 	hero.rig.position = Vector3.ZERO
@@ -127,7 +132,7 @@ func close() -> void:
 	w.me.place(p.x, p.z, 120.0, w.me.look.x)
 	w._settings()
 	ui.queue_free()
-	for n in [lamp, bow, egg]:
+	for n in [lamp, bow, egg, soft]:
 		if is_instance_valid(n):
 			n.queue_free()
 
@@ -136,6 +141,7 @@ func _run(from: String) -> void:
 		scene = ORDER[i]
 		_store(scene)
 		_clear()
+		_nest(i < ORDER.find("hatch"))
 		mark(scene)
 		await call("_" + scene)
 	_store("")
@@ -194,6 +200,8 @@ func tick(dt: float) -> void:
 		c.global_position = c.global_position.lerp(p, k)
 		c.look_at(c.global_position + (-c.global_basis.z).slerp((cine.look - c.global_position).normalized(), k) if k < .98 else cine.look)
 		c.fov = lerpf(c.fov, cine.fov, k)
+	soft.global_position = w.cam.global_position + Vector3(0, .5, 0)
+	soft.light_energy = lerpf(2.6, .35, w.day.night()) if cine else 0.0
 	ui.want_bars = 1.0 if cine else 0.0
 	ui.tick(dt)
 	frame.emit()
@@ -303,7 +311,8 @@ func _near_bits() -> void:
 			return
 
 func toast(t: String, sec := 5.0) -> void:
-	w.ui.say(t, sec)
+	ui.tip = t
+	ui.tip_t = sec
 
 func shot(pos: Vector3, look: Vector3, fov := 46.0, rate := 99.0) -> void:
 	cine = {pos = pos, look = look, fov = fov, rate = rate}
@@ -375,6 +384,11 @@ func _clear() -> void:
 		bow.visible = false
 	armed = false
 	pose = ""
+	stuck = false
+	press = Vector4.ZERO
+	extras.clear()
+	_child(false)
+	ui.tip_t = 0.0
 	touch = null
 	way = null
 	cine = null
@@ -419,6 +433,9 @@ func _gear() -> void:
 	lamp = light(self, Color(1, .66, .34), 2.6, 15.0)
 	lamp.shadow_enabled = false
 	lamp.visible = false
+	soft = light(self, Color(1, .95, .88), 0.0, 7.0)
+	soft.shadow_enabled = false
+	soft.light_specular = 0.1
 	bow = Node3D.new()
 	add_child(bow)
 	var pts := []
@@ -435,7 +452,54 @@ func _gear() -> void:
 	egg.visible = false
 
 func _egg(p: Node3D, h: float) -> MeshInstance3D:
-	return Kit.part(p, Kit.ball(h * .36, 22, 14), mat(Color(.44, .25, .17), .45), Vector3.ZERO, Vector3.ZERO, Vector3(1, 1.36, 1))
+	return Kit.part(p, _shell(h * .36), WLook.skin({tone = Color(.34, .13, .07), under = Color(.62, .36, .16), accent = Color(.12, .05, .04), layer = 3.0, size_a = h * 1.1, size_b = h * .42, bump = .8, rough = .5}))
+
+## Жұмыртқаның қабыршақты қабығы. Материалына бастапқы орны (CUSTOM0) мен нормалі (COLOR) керек
+func _shell(r: float) -> ArrayMesh:
+	var a := Kit.ball(r, 28, 18).get_mesh_arrays()
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var c0 := PackedFloat32Array()
+	var col := PackedColorArray()
+	for i in p.size():
+		var v := p[i] / r
+		var q := Vector3(v.x, v.y * 1.36, v.z) * (1.0 - .13 * v.y)          # үстіңгі жағы сәл сүйір
+		q.y = v.y * 1.36
+		p[i] = q * r
+		n[i] = Vector3(n[i].x, n[i].y / 1.36 + .08, n[i].z).normalized()
+		c0.append_array([p[i].x, p[i].y, p[i].z])
+		col.append(Color(n[i].x * .5 + .5, n[i].y * .5 + .5, n[i].z * .5 + .5, .35))
+	a[Mesh.ARRAY_VERTEX] = p
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_COLOR] = col
+	a[Mesh.ARRAY_CUSTOM0] = c0
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return m
+
+## Балапан туған соң ұяда жұмыртқа қалмайды: екіншісі Ереннің қолында
+var _nests := {}
+func _nest(full_: bool) -> void:
+	var pl: WPlaces = w.places
+	for key in pl.meshes:
+		if not key.begins_with("ungir/") :
+			continue
+		if _nests.is_empty():
+			var src: ArrayMesh = pl.meshes[key]
+			var a := src.surface_get_arrays(0)
+			var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
+			var ix := PackedInt32Array()
+			for i in range(0, a[Mesh.ARRAY_INDEX].size(), 3):
+				if col[a[Mesh.ARRAY_INDEX][i]].a > .004:           # 0: қабыршақ, ал ұяда тек жұмыртқа қабыршақты
+					ix.append_array([a[Mesh.ARRAY_INDEX][i], a[Mesh.ARRAY_INDEX][i + 1], a[Mesh.ARRAY_INDEX][i + 2]])
+			a[Mesh.ARRAY_INDEX] = ix
+			var m := ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			m.surface_set_material(0, src.surface_get_material(0))
+			_nests = {full = src, bare = m}
+		for n in pl.get_children():
+			if n is MultiMeshInstance3D and n.multimesh.mesh in [_nests.full, _nests.bare]:
+				n.multimesh.mesh = _nests.full if full_ else _nests.bare
 
 func campfire(at: Vector3) -> void:
 	fire = Node3D.new()
@@ -505,7 +569,7 @@ func _pose(dt: float) -> void:
 				r.turn("fore" + s, 1.35, 0, e * -.85)
 			r.turn("head", -.18)
 	if touch != null:
-		var d: Vector3 = hero.global_basis.inverse() * (touch - hero.global_position - Vector3(0, 1.43, 0))
+		var d: Vector3 = hero.global_basis.inverse() * (touch - hero.global_position - Vector3(0, 1.43 * r.scale.y, 0))
 		r.turn("armR", atan2(-d.z, -d.y) - .1, 0, .15)
 		r.turn("foreR", .12)
 	if hush > .05:
@@ -650,7 +714,7 @@ func _arrows(dt: float) -> void:
 		a.n.global_position = q
 		a.n.look_at(q + a.v)
 		for f in foes:
-			if f.alive() and Geometry3D.get_closest_point_to_segment(f.center(), p, q).distance_to(f.center()) < 1.25:
+			if f.alive() and Geometry3D.get_closest_point_to_segment(f.center(), p, q).distance_to(f.center()) < 1.25 * f.big:
 				f.damage(a.d)
 				a.n.queue_free()
 				arrows.erase(a)
@@ -719,10 +783,10 @@ func choose(f: WFoe) -> Node3D:
 	return qyrau if qyrau and (taken or randf() < .55) else hero
 
 # ---------------------------------------------------------------- балапан, Ұлан, Қырау
-func add_baby(where: String, big := .085) -> void:
+func add_baby(where: String, big := .085, look := "hero") -> void:
 	baby = WBeast.new()
 	add_child(baby)
-	baby.setup(g, "wyrm", "hero", .066 if where == "shoulder" else big)
+	baby.setup(g, "wyrm", look, .066 if where == "shoulder" else big)
 	baby.ground = true
 	baby.goal = Vector3.ZERO
 	for b in ["head", "jaw"]:
@@ -742,7 +806,7 @@ func _baby(dt: float) -> void:
 	else:
 		var d := flat(baby_spot - baby.position)
 		if d.length() > .12:
-			var v := minf(4.6 if scene == "hatch" and control else 1.1, d.length() * 3.0)
+			var v := minf(4.6 if scene in ["hatch", "past"] and control else 1.1, d.length() * 3.0)
 			baby.position += d.normalized() * v * dt
 			baby.step += v * dt * 2.1 / baby.size * .35
 			baby.bank = 1.4
@@ -752,6 +816,13 @@ func _baby(dt: float) -> void:
 			baby.rotation.y = lerp_angle(baby.rotation.y, atan2(-l.x, -l.z), 1.0 - exp(-dt * 4.0))
 		baby.position.y = g.height(baby.position.x, baby.position.z) + 2.42 * baby.size
 	baby._pose_ground()
+	if stuck:
+		for i in 5:
+			baby.rig.turn("neck%d" % i, -.42 + sin(time * 14.0) * .02, sin(time * 9.0 + i) * .06)
+		for i in 7:
+			baby.rig.turn("tail%d" % i, .12, sin(time * 10.0 - i * .5) * .16)
+	elif scene == "past" and ui.talking and ui.who.text == "Ұлан":
+		baby.rig.turn("jaw", .10 + .13 * absf(sin(time * 7.0)))
 	baby.rig.flush(1.0 - exp(-dt * 9.0))
 
 func add_ulan(z: float) -> void:
@@ -821,6 +892,8 @@ func _q_pose(_dt: float) -> void:
 			r.turn("spine", -.10, -.25 + .7 * k)
 
 func _people(dt: float) -> void:
+	for m in extras:
+		m.foot(dt, Vector3.ZERO, false, false)
 	if qyrau == null:
 		return
 	q_swing = maxf(q_swing - dt * 2.4, 0.0)
@@ -856,6 +929,197 @@ func _people(dt: float) -> void:
 	else:
 		s.global_transform = qyrau.rig.at("hips").orthonormalized() * Transform3D(Basis.from_euler(Vector3(PI - .35, 0, .12)), Vector3(.21, .10, .02))
 
+# ================================================================ 0. Мың жыл бұрын
+func _tug() -> void:                        # Ұланды құдықтан тарту: E-ні қайта-қайта басады
+	var k := 0.0
+	var n := 0
+	while k < 1.0:
+		k = maxf(k - get_process_delta_time() * .10, 0.0)
+		hint("E   тарту: қайта-қайта бас")
+		ui.meter = {t = "Ұланның басы", k = k, bad = false}
+		if used:
+			k += .21
+			n += 1
+			sfx("purr", 2.0, -4)
+			w.me.shake = .25
+			if n in [2, 4]:
+				bark("pull%d" % (n / 2))
+		await frame
+	ui.meter = {}
+	hint("")
+
+## Бала Ерен: бойы кіші, шашы қара, сақалы жоқ
+func _child(on_: bool) -> void:
+	hero.rig.scale = Vector3.ONE * (.64 if on_ else 1.0)
+	var h: ShaderMaterial = hero.rig.mats.hair
+	h.set_shader_parameter("shave", 1.0 if on_ else 0.0)
+	var c := Color(.15, .085, .05) if on_ else Color(.33, .32, .31)
+	h.set_shader_parameter("tone", c)
+	h.set_shader_parameter("under", c)
+	h.set_shader_parameter("accent", c * .6)
+	(hero.rig.mats.cape as ShaderMaterial).set_shader_parameter("hood", 0.0 if on_ else 1.0)
+	var f: ShaderMaterial = hero.rig.mats.face
+	f.set_shader_parameter("accent", Color(.52, .34, .25) if on_ else Color(.42, .24, .17))
+	f.set_shader_parameter("bump", .06 if on_ else .25)
+
+func _past() -> void:
+	w.day.hour = 8.6
+	_child(true)
+	w.me.eye_h = 1.06
+	w.me.reach = 3.4
+	w.me.jumps = true
+	var door := spot("qoishy", 0, 3.4)
+	put(spot("qoishy", 2.4, 9.6), spot("qoishy", .9, 9.0))
+	add_baby("ground", .27, "ulan")
+	baby.position = spot("qoishy", -.1, 9.0)
+	baby_spot = baby.position
+	baby_look = hero
+	var mid := (hero.global_position + baby.position) * .5
+	var side := (spot("qoishy", 1.5, 14.0) - spot("qoishy", 1.5, 9.0)).normalized()
+	press = Vector4(mid.x, mid.y, mid.z, 7.0)
+	shot(mid + side * 5.0 + Vector3(0, 1.25, 0), mid + Vector3(0, .85, 0), 44)
+	fade(0.0, 2.0)
+	ui.big("Мың жыл бұрын", 4.2)
+	await wait(4.4)
+	await say(Story1.T.past)
+	await fade(1.0, .5)
+	press = Vector4.ZERO
+	# Бірінші рет: шөмеленің артында, құйрығы шығып тұр
+	var hay := spot("qoishy", 13.0, -9.0)
+	baby.position = spot("qoishy", 14.0, -10.9)
+	baby_spot = baby.position
+	baby_look = spot("qoishy", 22.0, -14.0)
+	put(spot("qoishy", 1.5, 8.0), door)
+	free_hands()
+	fade(0.0, .6)
+	aim("seek")
+	toast("Тышқанмен қара, WASD пернелерімен жүр, Shift: жүгіру", 7.0)
+	bark("seek1")
+	mark("seek")
+	var chirp := 0.0
+	while true:
+		way = baby.position
+		chirp -= get_process_delta_time()
+		if chirp < 0.0:
+			chirp = 4.0
+			sfx("chirp", .9, -8.0 - clampf(hero.global_position.distance_to(hay) * .5, 0, 14))
+		var here := near(baby.position, 3.0)
+		hint("E   ұстадым!" if here else "")
+		if here and used:
+			break
+		await frame
+	hint("")
+	way = null
+	control = false
+	baby_look = hero
+	sfx("chirp", 1.1)
+	put(spot("qoishy", 11.7, -12.6), spot("qoishy", 14.0, -11.9))
+	baby.position = spot("qoishy", 14.2, -11.8)
+	baby_spot = baby.position
+	press = Vector4(baby.position.x, baby.position.y, baby.position.z, 7.0)
+	var m2 := (hero.global_position + baby.position) * .5
+	shot(m2 + (m2 - hay).normalized() * Vector3(1, 0, 1) * 3.6 + Vector3(0, 1.5, 0), m2 + Vector3(0, .8, 0), 46)
+	await wait(.6)
+	await say(Story1.T.found)
+	await fade(1.0, .5)
+	press = Vector4.ZERO
+	# Екінші рет: басын құдыққа тыққан
+	var well := spot("qoishy", -9.0, 6.0)
+	baby.position = spot("qoishy", -7.35, 6.5)
+	baby_spot = baby.position
+	baby_look = well
+	stuck = true
+	put(spot("qoishy", 6.0, 6.0), door)
+	free_hands()
+	fade(0.0, .6)
+	aim("stuck")
+	bark("seek2")
+	way = baby.position
+	while not near(baby.position, 2.6):
+		await frame
+	way = null
+	w.me.slow = 0.0
+	await _tug()
+	w.me.slow = 1.0
+	control = false
+	stuck = false
+	mark("freed")
+	sfx("chirp", 1.0)
+	Kit.burst(self, well + Vector3(0, 1.1, 0), Color(.75, .88, 1.0), 40, 3.4, .035)
+	bark("pull3")
+	baby_spot = spot("qoishy", -5.2, 8.0)
+	baby_look = hero
+	await wait(2.6)
+	await fade(1.0, .6)
+	# Есік алдында
+	put(spot("qoishy", 1.5, 6.4), spot("qoishy", -.9, 6.6))
+	baby.position = spot("qoishy", -.9, 6.4)
+	baby_spot = baby.position
+	w.day.hour = 18.4
+	mid = (hero.global_position + baby.position) * .5
+	press = Vector4(mid.x, mid.y, mid.z, 7.0)
+	shot(mid + side * 3.9 + Vector3(0, 1.1, 0), mid + Vector3(0, .95, 0), 42)
+	fade(0.0, .8)
+	await wait(1.0)
+	await say(Story1.T.grow)
+	await fade(1.0, .9)
+	# Сол түні
+	w.day.hour = 22.6
+	var kid := spot("qoishy", 3.2, 13.6)
+	put(kid, spot("qoishy", 4.0, 40.0))
+	baby.position = spot("qoishy", 1.9, 13.4)
+	baby_spot = baby.position
+	baby_look = spot("qoishy", 2.0, 60.0)
+	mid = (kid + baby.position) * .5
+	press = Vector4(mid.x, mid.y, mid.z, 9.0)
+	var glim := light(self, Color(.62, .74, 1.0), 1.5, 9.0, mid + side * 2.2 + Vector3(0, 2.6, 0))
+	things.append(glim)
+	var torches := []
+	for i in 9:
+		var n := Node3D.new()
+		add_child(n)
+		things.append(n)
+		Kit.part(n, Kit.ball(.34, 8, 5), mat(Color(1, .52, .16), .5, 9.0))
+		light(n, Color(1, .5, .2), 3.0, 11.0)
+		n.global_position = spot("qoishy", -26.0 + i * 6.4 + sin(i * 2.3) * 2.0, 50.0 + cos(i * 1.7) * 7.0, 1.9)
+		torches.append(n)
+	shot(mid - side * 3.3 + Vector3(0, 1.75, 0), mid + side * 20.0 + Vector3(0, 1.0, 0), 50)
+	sfx("howl", .7, -6.0)
+	mark("hunters")
+	fade(0.0, 1.2)
+	var walk := create_tween().set_parallel()
+	for n in torches:
+		walk.tween_property(n, "global_position", n.global_position - side * 16.0, 26.0)
+	await wait(2.4)
+	await say(Story1.T.hunters)
+	put(spot("qoishy", 3.6, 13.6), baby.position)
+	baby.position = spot("qoishy", 1.35, 13.4)
+	baby_spot = baby.position
+	baby_look = hero
+	touch = hero.global_position + flat(baby.position - hero.global_position) * .45 + Vector3(0, .95, 0)
+	shot(mid + side * 3.3 + Vector3(0, 1.05, 0), mid + Vector3(0, .92, 0), 38)
+	await wait(.9)
+	await say(Story1.T.vow)
+	# Жер дір етеді: уәде енді жай сөз емес
+	mark("vow")
+	sfx("crumble", .5, 2.0)
+	sfx("thunder", .5, -6.0)
+	var glow := light(self, Color(1, .80, .42), 0.0, 9.0, mid + Vector3(0, 1.0, 0))
+	things.append(glow)
+	Kit.burst(self, mid + Vector3(0, .3, 0), Color("ffd98a"), 60, 2.6, .025)
+	var t := 0.0
+	while t < 2.6:
+		await frame
+		t += get_process_delta_time()
+		var k := sin(minf(t / 2.6, 1.0) * PI)
+		glow.light_energy = 5.0 * k
+		shot(mid + side * 3.3 + Vector3(sin(t * 41.0) * .03 * k, 1.05 + sin(t * 53.0) * .03 * k, 0), mid + Vector3(0, .92, 0), 38)
+	await say(Story1.T.quake)
+	await fade(1.0, 1.6)
+	touch = null
+	ui.big("Мың жыл өтті", 3.6)
+	await wait(3.7)
+
 # ================================================================ 1. Қайту
 func _home() -> void:
 	w.day.hour = 7.1
@@ -871,7 +1135,6 @@ func _home() -> void:
 	for q in Story1.BITS.home:
 		bit(spot("qoishy", q[0][0], q[0][1]), q[1], q[2], q[3])
 	keep(spot("qoishy", 4.6, 8.4), "bell")
-	toast("Тышқанмен қара, WASD пернелерімен жүр, Shift: жүгіру", 7.0)
 	var jamb := spot("qoishy", .68, 2.72, .12)
 	while true:
 		way = spot("qoishy", .3, 3.9)
@@ -908,12 +1171,17 @@ func _home() -> void:
 	await fade(1.0, 1.2)
 
 # ================================================================ 2. Үңгір
+func _floor() -> void:                      # үңгірдің ішінде шөп өспейді
+	var c := spot("ungir", 0, -14)
+	press = Vector4(c.x, c.y, c.z, 80.0)
+
 func _den() -> void:
 	w.day.hour = 18.9
 	w.me.slow = .85
 	w.me.reach = 3.2
 	lamp.visible = true
 	add_ulan(1.0)
+	_floor()
 	put(spot("ungir", 1.0, 24.0), spot("ungir", 0, -30))
 	free_hands()
 	aim("den")
@@ -951,6 +1219,7 @@ func _hatch() -> void:
 	w.me.slow = .85
 	w.me.reach = 3.2
 	add_ulan(.45)
+	_floor()
 	campfire(spot("ungir", 4.0, -13.0))
 	var pit := fire.global_position
 	var logs := []
@@ -1071,6 +1340,15 @@ func _hatch() -> void:
 	sfx("purr", .6, 0.0)
 	await wait(1.4)
 	await say(Story1.T.bye)
+	sfx("crumble", .5, 2.0)
+	var t := 0.0
+	while t < 1.8:
+		await frame
+		t += get_process_delta_time()
+		var k := sin(minf(t / 1.8, 1.0) * PI) * .05
+		shot(spot("ungir", -4.6, -22.5, 2.4) + Vector3(sin(t * 41.0) * k, sin(t * 53.0) * k, 0), spot("ungir", -9.0, -33.0, 5.3), 53)
+	mark("quake")
+	await say(Story1.T.again)
 	await fade(1.0, 1.0)
 
 ## Балапанмен ойын: үш жарқырауықты ұстау. Балапан Ереннің артынан жүгіреді
@@ -1518,11 +1796,20 @@ func _stream(at: Callable, L: float) -> void:
 	things.append(mi)
 
 # ================================================================ 7. Жаға
-func _attackers(c: Vector3) -> void:
+const BOSS_HP := 110.0
+func _attackers(c: Vector3, boss := false, sparked := false) -> void:
 	for f in foes:
 		f.queue_free()
 	foes.clear()
-	for i in 3:
+	if boss:
+		var b := WFoe.new()
+		add_child(b)
+		b.begin(self, on(c.x - 26.0, c.z - 14.0), 13.0, false, 2.1)
+		b.bite.connect(hurt)
+		b.hp = BOSS_HP * .5 if sparked else BOSS_HP
+		b.floor_hp = 0.0 if sparked else BOSS_HP * .5
+		foes.append(b)
+	for i in 1 if boss else 3:
 		var a := i * 2.1 + .4
 		var f := WFoe.new()
 		add_child(f)
@@ -1530,6 +1817,169 @@ func _attackers(c: Vector3) -> void:
 		f.bite.connect(hurt)
 		f.turn = a
 		foes.append(f)
+
+## Басшысы келеді: камера оны ұшып келгенше бақылайды
+func _arrive(b: WFoe) -> void:
+	control = false
+	bot.erase("foe")
+	b.prey = hero
+	if w.args.has("stage"):
+		b.hp = b.floor_hp + 1.0
+	sfx("roar", .6, 4.0)
+	bark("boss")
+	aim("boss")
+	var eye := hero.global_position + Vector3(0, 1.9, 0) + flat(hero.global_position - b.position).normalized() * 3.2
+	var t := 0.0
+	while t < 2.4:
+		await frame
+		t += get_process_delta_time()
+		shot(eye, b.center(), 30, 7.0)
+	w.me.look = Vector2(atan2(hero.global_position.x - b.position.x, hero.global_position.z - b.position.z), .1)
+	safe = 1.5
+	free_hands()
+	bark("boss")
+
+## Қырау құлап қалады, балапан бірінші рет от шашады
+func _spark(b: WFoe) -> void:
+	control = false
+	armed = false
+	pull = 0.0
+	bow.visible = false
+	ui.cross = -1.0
+	bot.erase("foe")
+	bot.erase("draw")
+	safe = 999.0
+	mark("pinned")
+	var q := qyrau.global_position
+	var to := flat(hero.global_position - q).normalized() if flat(hero.global_position - q).length() > 1.0 else Vector3.RIGHT
+	var rt := to.cross(Vector3.UP)
+	b.prey = qyrau
+	b.position = q - to * 3.9 + Vector3(0, 2.0, 0)
+	b.go("held")
+	qyrau.set_meta("mode", "sit")
+	q_look = b.position
+	for o in foes:                          # қалғаны бұл сәтте кадрға кірмейді
+		if o != b:
+			o.position += (rt * -45.0) + Vector3(0, 6, 0)
+			o.go("circle")
+	put(on(q.x + to.x * 6.2, q.z + to.z * 6.2), q)
+	press = Vector4(q.x, q.y, q.z, 16.0)
+	sfx("roar", .7, 3.0)
+	w.me.shake = 1.0
+	shot(q + rt * 6.0 + to * 2.2 + Vector3(0, 1.5, 0), q - to * 1.2 + Vector3(0, 1.5, 0), 50)
+	await wait(1.6)
+	await say(Story1.T.pinned)
+	var face := hero.global_position + to * -2.0 + rt * .9 + Vector3(0, 1.75, 0)
+	shot(face, hero.global_position + Vector3(0, 1.62, 0), 36)
+	w.me.slow = 0.0
+	control = true
+	hint("E   балапанға сен")
+	while not used:
+		await frame
+	hint("")
+	control = false
+	var fl := GPUParticles3D.new()
+	fl.amount = 90
+	fl.visibility_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, .02, -1)
+	pm.spread = 6.0
+	pm.initial_velocity_min = 11.0
+	pm.initial_velocity_max = 15.0
+	pm.gravity = Vector3(0, 1.5, 0)
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.scale_min = .7
+	pm.scale_max = 1.3
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, .10))
+	sc.add_point(Vector2(1, 1))
+	var ct := CurveTexture.new()
+	ct.curve = sc
+	pm.scale_curve = ct
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1.7, 1.7)
+	var fm := ShaderMaterial.new()
+	fm.shader = load("res://world/flame.gdshader")
+	qm.material = fm
+	fl.draw_pass_1 = qm
+	fl.process_material = pm
+	fl.lifetime = .85
+	fl.emitting = false
+	add_child(fl)
+	things.append(fl)
+	var mouth := baby.rig.at("head").origin - hero.global_basis.z * .15
+	fl.global_position = mouth
+	fl.look_at(b.center() + Vector3(0, .4, 0))
+	var glow := light(self, Color(1, .55, .2), 0.0, 14.0, mouth - to * 2.0)
+	things.append(glow)
+	shot(hero.global_position + to * 2.6 + rt * 2.0 + Vector3(0, 2.1, 0), b.center() + Vector3(0, .3, 0), 50)
+	sfx("chirp", .8, 2.0)
+	await wait(.35)
+	fl.emitting = true
+	sfx("fire", .9, 4.0)
+	mark("spark")
+	var t := 0.0
+	while t < 1.7:
+		await frame
+		t += get_process_delta_time()
+		glow.light_energy = 6.0 * (1.0 + sin(time * 31.0) * .15)
+		if t > .5 and b.state == "held":
+			b.floor_hp = 0.0
+			b.go("burn")
+			b.flash = 1.0
+			sfx("roar", 1.0, 3.0)
+			w.me.shake = 1.2
+		if t > .5 and fmod(t, .2) < get_process_delta_time():
+			Kit.burst(self, b.center(), Color("ffb060"), 14, 4.0, .05)
+			b.flash = 1.0
+	fl.emitting = false
+	glow.create_tween().tween_property(glow, "light_energy", 0.0, .6)
+	shot(hero.global_position - to * 3.0 + rt * 1.5 + Vector3(0, 1.6, 0), hero.global_position + Vector3(0, 1.5, 0), 40)
+	b.c = 0.0
+	b.state = "held"
+	await say(Story1.T.spark)
+	b.go("burn")
+	qyrau.set_meta("mode", "fight")
+	press = Vector4.ZERO
+	w.me.slow = 1.0
+	put(hero.global_position, b.position)
+	armed = true
+	free_hands()
+	safe = 2.0
+	toast("Ол есеңгіреп қалды! Қазір ат!", 4.0)
+
+## Соңында: оттан алыста, қараңғыда екі гоблин тұр
+func _spy(pit: Vector3) -> void:
+	await fade(1.0, 1.0)
+	var at := on(pit.x + 34.0, pit.z + 9.0)
+	var to := flat(pit - at).normalized()
+	var rt := to.cross(Vector3.UP)
+	for i in 2:
+		var m := WEren.new()
+		add_child(m)
+		things.append(m)
+		m.setup(g)
+		var skin_ := Color(.20, .34, .12)
+		for k in ["tone", "under"]:
+			(m.rig.mats.face as ShaderMaterial).set_shader_parameter(k, skin_)
+		(m.rig.mats.cape as ShaderMaterial).set_shader_parameter("tone", Color(.10, .09, .08))
+		m.rig.scale = Vector3(1.0, .72 - i * .05, 1.0)
+		m.global_position = on(at.x + rt.x * (i * 1.3 - .3), at.z + rt.z * (i * 1.3 - .3))
+		m.yaw = atan2(-to.x, -to.z) + (.5 if i == 0 else -.5)
+		extras.append(m)
+	things.append(light(self, Color(1, .56, .25), 1.6, 6.0, at + to * 1.4 + Vector3(0, .5, 0)))
+	things.append(light(self, Color(.55, .68, 1.0), 1.2, 7.0, at - to * 2.6 + Vector3(0, 2.6, 0)))
+	press = Vector4(at.x, at.y, at.z, 12.0)
+	shot(at - to * 3.6 + rt * .4 + Vector3(0, 1.75, 0), at + to * 14.0 + rt * .4 + Vector3(0, .6, 0), 42)
+	sfx("whisper", .7, -2.0)
+	mark("spy")
+	await fade(0.0, 1.4)
+	await wait(1.4)
+	await say(Story1.T.spy)
+	await fade(1.0, 1.4)
+	ui.big("Жалғасы бар", 3.4)
+	await wait(3.5)
 
 func _shore() -> void:
 	w.day.hour = 16.7
@@ -1567,7 +2017,25 @@ func _shore() -> void:
 	for f in foes:
 		f.prey = qyrau
 	foes[0].prey = hero
-	while foes.any(func(f): return f.alive()):
+	var boss := false
+	var sparked := false
+	var stage: String = w.args.get("stage", "")      # сынақ: --stage=boss не meet, шайқастың басын аттап өтеді
+	if stage != "":
+		for f in foes:
+			f.state = "dead"
+		boss = stage == "meet"
+	while true:
+		if not foes.any(func(f): return f.alive()):
+			if boss:
+				break
+			boss = true
+			mark("boss")
+			_attackers(c, true)
+			_lives(mini(hp + 2, 5))
+			await _arrive(foes[0])
+		if boss and not sparked and hp > 0 and foes[0].hp <= foes[0].floor_hp:
+			sparked = true
+			await _spark(foes[0])
 		var tgt: WFoe = null
 		for f in foes:
 			if f.alive() and (tgt == null or f.position.distance_to(hero.global_position) < tgt.position.distance_to(hero.global_position)):
@@ -1579,7 +2047,7 @@ func _shore() -> void:
 			mark("lost")
 			await fade(1.0, .8)
 			_lives(5)
-			_attackers(c)
+			_attackers(c, boss, sparked)
 			put(land, c)
 			qyrau.global_position = c
 			free_hands()
@@ -1631,9 +2099,10 @@ func _shore() -> void:
 	baby_look = qyrau
 	shot(c + Vector3(-.2, 1.5, 4.4), c + Vector3(0, 1.15, 0), 46)
 	mark("meet")
+	press = Vector4(c.x, c.y, c.z, 14.0)
 	fade(0.0, .6)
 	await wait(2.4)
-	shot(baby_spot + Vector3(-1.5, 1.5, 1.7), baby_spot + Vector3(.1, .7, -.2), 46)
+	shot(baby_spot + Vector3(.25, .75, -1.75), baby_spot + Vector3(0, .42, 0), 40)
 	sfx("chirp", 1.3)
 	await wait(2.4)
 	baby_look = hero
@@ -1680,6 +2149,7 @@ func _shore() -> void:
 	_stand(pyraq)
 	shot(pit + Vector3(.3, 1.5, 5.8), pit + Vector3(0, .95, 0), 46)
 	mark("camp")
+	press = Vector4(pit.x, pit.y, pit.z, 14.0)
 	fade(0.0, 1.6)
 	await wait(3.4)
 	await say(Story1.T.fire)
@@ -1697,7 +2167,7 @@ func _shore() -> void:
 	mark("egg")
 	shot(pit + Vector3(1.6, 2.8, 10.5), pit + Vector3(0, 2.4, 0), 50, 1.2)
 	await wait(4.5)
-	await fade(1.0, 1.6)
+	await _spy(pit)
 
 func _stand(b: WBeast) -> void:
 	b.bank = 0.0
