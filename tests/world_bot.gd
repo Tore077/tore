@@ -306,6 +306,7 @@ func _tour(me: WPlayer) -> void:
 func _story() -> void:
 	var from: String = w.args.get("from", "past")
 	if w.args.has("pics"):
+		w.ui.set_.auto = false          # сурет баяу шығады, бірақ сапасы өзгермесін
 		w.day.env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	if w.args.has("q"):
 		w.ui.set_.q = int(w.args.q)

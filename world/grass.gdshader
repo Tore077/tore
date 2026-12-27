@@ -9,10 +9,10 @@ uniform sampler2D light_map : filter_linear, repeat_disable;
 uniform sampler2D normal_map : filter_linear, repeat_disable;
 uniform vec2 ahead = vec2(0.);          // камера қараған жақ: артқы жаққа шөп салынбайды
 uniform float tile_m = 64.; uniform vec2 range_m = vec2(0., 30.); uniform float tall = .5; uniform float thin = 1.;
-uniform vec3 bloom_a : source_color = vec3(.9, .85, .6); uniform vec3 bloom_b : source_color = vec3(.75, .5, .8); uniform float bloom = .03; uniform float glow = 0.; uniform vec4 press = vec4(0., 0., 0., 1.);
+uniform vec3 bloom_a : source_color = vec3(.9, .85, .6); uniform vec3 bloom_b : source_color = vec3(.75, .5, .8); uniform float bloom = .03; uniform float glow = 0.; uniform vec4 press = vec4(0., 0., 0., 1.); uniform vec4 bare = vec4(0., 0., 1., 0.);
 varying vec3 col; varying float t_; varying float sh; varying float ao_; varying flat float fl;
 void vertex() {
-	vec2 b = MODEL_MATRIX[3].xz; vec2 cp = CAMERA_POSITION_WORLD.xz; vec2 w = b + round((cp + ahead * tile_m * .30 - b) / tile_m) * tile_m; float d = distance(cp, w); float r = hash12(w * 1.7), r2 = hash12(w * 3.1 + 5.); vec2 uv = world_uv(w); float dens = 0., y = 0.; vec3 n = vec3(0., 1., 0.); bool can = d < range_m.y && d > range_m.x - 3. && (COLOR.b < .5 || r2 < bloom * 2.4);
+	vec2 b = MODEL_MATRIX[3].xz; vec2 cp = CAMERA_POSITION_WORLD.xz; vec2 w = b + round((cp + ahead * tile_m * .30 - b) / tile_m) * tile_m; float d = distance(cp, w); float r = hash12(w * 1.7), r2 = hash12(w * 3.1 + 5.); vec2 uv = world_uv(w); float dens = 0., y = 0.; vec3 n = vec3(0., 1., 0.); bool can = d < range_m.y && d > range_m.x - 3. && (COLOR.b < .5 || r2 < bloom * 2.4) && (bare.w < .5 || distance(w, bare.xy) > bare.z * .86);
 	if (can) { dens = textureLod(m1_map, uv, 0.).g; if (r < dens * 1.15) { vec2 q = textureLod(normal_map, uv, 0.).rg * 2. - 1.; n = vec3(q.x, sqrt(max(.05, 1. - dot(q, q))), q.y); dens *= smoothstep(.55, .78, n.y); y = h_at(w); } } float edge = smoothstep(range_m.y, range_m.y * .72, d) * smoothstep(range_m.x - 3., range_m.x + 1., d + .01); bool on = can && r < dens * 1.15 && edge > .02 && abs(CAMERA_POSITION_WORLD.y - y) < range_m.y * 1.6; fl = step(r2, bloom * smoothstep(.45, .6, vnoise(w / 9.)) * 2.4);
 	if (!on || (COLOR.b > .5 && fl < .5)) VERTEX = vec3(0., -1e4, 0.);
 	else {

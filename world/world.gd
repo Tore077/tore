@@ -108,6 +108,13 @@ func _build() -> void:
 	flora.setup(ground)
 	add_child(cover)
 	cover.setup(ground)
+	for p in places_list:
+		if p.id == "ungir":                  # үңгірдің ішінде шөп өспейді, жері топырақ
+			var a := deg_to_rad(float(p.dir))
+			var b := Vector4(p.wx - 14.0 * sin(a), p.wz - 14.0 * cos(a), 40.0, 1.0)
+			for m in cover.mats + [ground.mat]:
+				m.set_shader_parameter("bare", b)
+			places.cave = Vector4(p.wx - 17.0 * sin(a), ground.height(p.wx, p.wz) + 4.0, p.wz - 17.0 * cos(a), 23.0)
 	await _say(.70, "Қалалар салынып жатыр")
 	add_child(places)
 	places.setup(ground)

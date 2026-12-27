@@ -11,6 +11,7 @@ static func apply(w, l: int) -> void:
 	v.mesh_lod_threshold = 1.0
 	v.positional_shadow_atlas_size = 0
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][l], true)
+	w.day.sun.shadow_normal_bias = [3.4, 2.4, 1.6, 1.6][l]          # кіші көлеңке картасында беті ала-құла болмасын
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][l])
 	w.day.sun.directional_shadow_max_distance = [180.0, 300.0, 420.0, 600.0][l]
 	w.day.sky.set_shader_parameter("steps", [14, 20, 30, 40][l])

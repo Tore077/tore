@@ -49,8 +49,8 @@ static func eren() -> Dictionary:
 
 static func beast(k: String) -> Dictionary:
 	if k == "pyraq":
-		return {coat = skin({tone = Color(.56, .53, .50), under = Color(.64, .62, .60), accent = Color(.42, .39, .37), layer = 1.0, size_a = .55, size_b = .22, bump = .35, rough = .68, eye = Vector3(.088, 2.085, -1.30), eye_r = .030}),
-			feather = other("feather", {tone = Color(.60, .58, .56), tip = Color(.30, .29, .31), bar = Color(.76, .74, .72)}), mane = other("feather", {tone = Color(.30, .27, .26), bar = Color(.44, .40, .38), hair = 1.0})}
+		return {coat = skin({tone = Color(.60, .54, .47), under = Color(.66, .62, .57), accent = Color(.40, .31, .25), layer = 1.0, size_a = .55, size_b = .22, bump = .6, rough = .68, eye = Vector3(.088, 2.085, -1.30), eye_r = .030}),
+			feather = other("feather", {tone = Color(.60, .55, .49), tip = Color(.20, .17, .22), bar = Color(.78, .72, .62)}), mane = other("feather", {tone = Color(.30, .27, .26), bar = Color(.44, .40, .38), hair = 1.0})}
 	if k == "bird":
 		return {hide = skin({tone = Color(.17, .13, .10), under = Color(.17, .13, .10), accent = Color(.28, .20, .13), layer = 1.0, size_a = .5, size_b = .2, rough = .8, eye = Vector3(.088, .195, -.97), eye_r = .024}), beak = skin({tone = Color(.62, .46, .16), under = Color(.62, .46, .16), accent = Color(.22, .17, .12), layer = 3.0, size_a = .5, bump = .2, rough = .4}),
 			feather = other("feather", {tone = Color(.19, .14, .10), tip = Color(.06, .05, .045), bar = Color(.34, .25, .16)})}

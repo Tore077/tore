@@ -9,7 +9,7 @@ uniform sampler2D m2_map : filter_linear_mipmap, repeat_disable;
 uniform sampler2D light_map : filter_linear, repeat_disable;
 uniform sampler2D misc_map : filter_linear, repeat_disable;
 uniform sampler2DArray tiles : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float forest_far = 2600.;
+uniform float forest_far = 2600.; uniform vec4 bare = vec4(0., 0., 1., 0.);          // bare: үңгір едені (x, z, радиус, күші): шөптің орнына топырақ
 varying vec3 wp;
 varying float near_;
 varying vec4 keep;                  // x күн, y ао, z сәуле өткізу, w жылтыр
@@ -34,6 +34,7 @@ void fragment() {
 	vec2 nn = texture(normal_map, uv).rg * 2. - 1.; vec3 n = vec3(nn.x, sqrt(max(.02, 1. - dot(nn, nn))), nn.y); n = normalize(n);
 	float dist = near_; float dt = 1. - smoothstep(60., 420., dist), mid = 1. - smoothstep(500., 3600., dist);
 	float rock = clamp(a.r * 1.15 + smoothstep(.80, .66, n.y) * .8, 0., 1.), snow = a.a, sand = a.b, grass = a.g, wood = b.r, lava = b.b, glass = b.a;
+	float den = bare.w * smoothstep(bare.z, bare.z * .72, distance(wp.xz, bare.xy) + (vnoise(wp.xz / 2.7) - .5) * 5.); grass *= 1. - den; wood *= 1. - den; col = mix(col, vec3(.115, .085, .060) * (.75 + vnoise(wp.xz / 1.9) * .5), den);
 	// жақын төсеніш: әр материал өз салмағымен
 	vec2 p = wp.xz; vec4 t = vec4(0.); float s = .0001; vec2 q1 = p / 3.1, q2 = p / 23. + 3.7;
 	if (dt > .01) {
@@ -50,9 +51,9 @@ void fragment() {
 		vec3 k = pow(abs(n), vec3(5.)); k /= k.x + k.y + k.z; vec4 x1 = tile(wp.zy / 9., 0.), y1 = tile(wp.xz / 9., 1.), z1 = tile(wp.xy / 9., 0.), x2 = tile(wp.zy / 61. + .3, 0.), z2 = tile(wp.xy / 61. + .6, 0.), y2 = tile(wp.xz / 61., 0.);
 		vec3 d1 = vec3(0., -(x1.y - .5), x1.x - .5) * k.x + vec3(z1.x - .5, -(z1.y - .5), 0.) * k.z + vec3(y1.x - .5, 0., y1.y - .5) * k.y; vec3 d2 = vec3(0., -(x2.y - .5), x2.x - .5) * k.x + vec3(z2.x - .5, -(z2.y - .5), 0.) * k.z + vec3(y2.x - .5, 0., y2.y - .5) * k.y;
 		vec2 h1 = x1.zw * k.x + y1.zw * k.y + z1.zw * k.z, h2 = x2.zw * k.x + y2.zw * k.y + z2.zw * k.z; float e = clamp(rock * 1.6 - .3 + (h1.x - .5) * .5, 0., 1.);
-		det = mix(det, d1 * 2.2 * mix(.25, 1., dt) + d2 * 2.4 * mid, e); lum = mix(lum, (mix(1., .45 + h1.y * 1.1, mix(.35, 1., dt))) * mix(1., .55 + h2.y * .9, mid), e); cav = mix(cav, mix(1., .45 + h1.x * .7, dt) * mix(1., .55 + h2.x * .6, mid), e);
+		det = mix(det, d1 * 2.2 * mix(.25, 1., dt) + d2 * 2.4 * mid, e); col = mix(col, strata(col, wp, n.y), e * mid * (1. - snow)); lum = mix(lum, (mix(1., .45 + h1.y * 1.1, mix(.35, 1., dt))) * mix(1., .55 + h2.y * .9, mid), e); cav = mix(cav, mix(1., .45 + h1.x * .7, dt) * mix(1., .55 + h2.x * .6, mid), e);
 	}
-	col = vivid(lush(col, .78 * grass * (1. - rock)), mix(1.22, 1.15, rock)) * 1.03;
+	col = vivid(lush(col, .78 * grass * (1. - rock)), mix(1.22, 1.06, rock)) * 1.03;
 	n = normalize(n + det); vec3 alb = col * lum;
 	alb = mix(alb, alb * vec3(.92, 1.04, .80), grass * dt * (soft.w - .5) * .8);
 	float far_wood = wood * smoothstep(forest_far * .8, forest_far * 1.05, dist); alb = mix(alb, alb * vec3(.40, .47, .36), far_wood * .85); n = normalize(mix(n, normalize(n + (vec3(vnoise(p / 11.), .0, vnoise(p / 11. + 40.)) - vec3(.5, 0., .5)) * 1.4), far_wood * mid));

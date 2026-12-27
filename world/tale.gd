@@ -477,6 +477,26 @@ func _shell(r: float) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	return m
 
+## Ұядағы жұмыртқаның сақина-сақина қыры жоғалып, беті жұмыр болады
+func _round(src: ArrayMesh) -> ArrayMesh:
+	var a := src.surface_get_arrays(0)
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var sum := {}
+	for i in p.size():
+		if col[i].a <= .004:
+			var k := Vector3i(p[i] * 500.0)
+			sum[k] = sum.get(k, Vector3.ZERO) + n[i]
+	for i in p.size():
+		if col[i].a <= .004:
+			n[i] = (sum[Vector3i(p[i] * 500.0)] as Vector3).normalized()
+	a[Mesh.ARRAY_NORMAL] = n
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	m.surface_set_material(0, src.surface_get_material(0))
+	return m
+
 ## Балапан туған соң ұяда жұмыртқа қалмайды: екіншісі Ереннің қолында
 var _nests := {}
 func _nest(full_: bool) -> void:
@@ -496,9 +516,9 @@ func _nest(full_: bool) -> void:
 			var m := ArrayMesh.new()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 			m.surface_set_material(0, src.surface_get_material(0))
-			_nests = {full = src, bare = m}
+			_nests = {full = _round(src), bare = m, src = src}
 		for n in pl.get_children():
-			if n is MultiMeshInstance3D and n.multimesh.mesh in [_nests.full, _nests.bare]:
+			if n is MultiMeshInstance3D and n.multimesh.mesh in [_nests.full, _nests.bare, _nests.src]:
 				n.multimesh.mesh = _nests.full if full_ else _nests.bare
 
 func campfire(at: Vector3) -> void:

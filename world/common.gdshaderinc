@@ -11,6 +11,12 @@ float sun_open(vec2 lm) {           // таудың көлеңкесі: күн �
 }
 float cloud_shade(vec2 w) { vec2 p = w / 1900. + wind.xy * wind.w * .012; float n = vnoise(p) * .55 + vnoise(p * 2.3 + 7.) * .3 + vnoise(p * 5.1 + 3.) * .15; return 1. - smoothstep(.50, .68, n) * .62; }
 // Қанық стиль. vivid: реңкін сақтап, қанықтығын көтереді. lush: зәйтүн түсті шөпті таза жасылға бұрады, алтын дала мен құмға тимейді.
+// Тау қабаттары: ашық пен қою жолақ, арасында сұр қабат, тік қабырғада су аққан дақ. y дүние биіктігі, up нормальдің y-і.
+vec3 strata(vec3 c, vec3 w, float up) {
+	float b = w.y + (vnoise(w.xz / 34.) - .5) * 11. + (vnoise(w.xz / 9.) - .5) * 2.4, a = vnoise(vec2(b * .21, 3.3)), d = vnoise(vec2(b * .95, 9.1)); float l = dot(c, vec3(.30, .59, .11));
+	c = mix(c, l * vec3(1.36, .98, .70), smoothstep(.46, .82, a) * .55); c *= mix(.72, 1.20, a) * mix(.76, 1.16, d);
+	float st = vnoise(vec2(dot(w.xz, vec2(.83, .56)) * .75, w.y * .045)) * .65 + vnoise(vec2(dot(w.xz, vec2(-.56, .83)) * 2.1, w.y * .10 + 7.)) * .35; return c * mix(1., .62, smoothstep(.54, .78, st) * smoothstep(.75, .35, abs(up)));
+}
 vec3 vivid(vec3 c, float k) { float l = dot(c, vec3(.30, .59, .11)); return max(mix(vec3(l), c, k), vec3(0.)); }
 vec3 lush(vec3 c, float k) { float l = dot(c, vec3(.30, .59, .11)); return mix(c, l * vec3(.70, 1.42, .38), smoothstep(-.30, .08, (c.g - c.r) / max(c.g, .001)) * k); }
 float ggx(float nh, float r) { float a = r * r; float d = nh * nh * (a * a - 1.) + 1.; return a * a / (3.14159 * d * d); }

@@ -39,7 +39,7 @@ func setup() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = s
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.74         # көлеңке тым көкшіл болмасын
+	env.ambient_light_sky_contribution = 0.62         # көлеңке тым көкшіл болмасын
 	env.ambient_light_color = Color(.60, .57, .52)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX

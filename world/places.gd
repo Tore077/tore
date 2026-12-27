@@ -10,6 +10,7 @@ const SKIN := {     # өлке: тасының реңкі, үстіне жата
 	griffin = [Color(1.30, 1.22, 1.06), Color(.44, .46, .28, .55), Color(.44, .39, .29)], pyraq = [Color(1.05, 1.0, .98), Color(.48, .40, .36, .15), Color(.40, .33, .28)],
 	wyvern = [Color(1.45, .94, .66), Color(.62, .44, .29, .22), Color(.48, .32, .21)], ajdar = [Color(.74, .80, .92), Color(.33, .35, .30, .25), Color(.22, .22, .22)], qus = [Color(.92, .94, .86), Color(.27, .37, .16, .75), Color(.22, .23, .14)]}
 const SOFT := ["streamer", "mastpole", "flag14", "hay", "dream0", "dream1", "dream2", "dream3", "dream4", "stepb_"]
+var cave := Vector4(0, -9999, 0, 1)
 var g: WGround
 var idx: Dictionary
 var raw: PackedByteArray
@@ -87,6 +88,7 @@ func mat(land: String) -> Dictionary:
 			m.set_shader_parameter(k, load("res://world/data/%s.webp" % k))
 		m.set_shader_parameter("light_map", load("res://world/data/light.png"))
 		var s: Array = SKIN.get(land, SKIN.taj)
+		m.set_shader_parameter("cave", cave)
 		m.set_shader_parameter("stone", Vector3(s[0].r, s[0].g, s[0].b))
 		m.set_shader_parameter("top", Vector4(s[1].r, s[1].g, s[1].b, s[1].a))
 		m.set_shader_parameter("soil", Vector3(s[2].r, s[2].g, s[2].b))
