@@ -39,7 +39,7 @@
 
 ## Тармақ
 
-- Ең жаңасы: `claude/tender-thompson-jpk1pn` (`claude/clever-albattani-txm6g0` түгел осының ішінде). Бір уақытта бір ғана чат жұмыс істесін.
+- Ең жаңасы: `claude/project-thread-2ypxh8` (PR 1). `claude/tender-thompson-jpk1pn` түгел осының ішінде. Бір уақытта бір ғана чат жұмыс істесін.
 
 ## Ереже
 
