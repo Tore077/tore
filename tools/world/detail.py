@@ -77,8 +77,12 @@ def snow():
     dr = pn(4, 221, 4); w = pn(5, 222, 3) * .05; rp = np.abs(((Y + w + dr * .06) * 17 + pn(4, 223, 3) * .8) % 1 - .5) * 2; gr = pn(120, 224, 2); f1, _, _ = cells(90, 225, .03); sp = np.random.default_rng(226).random((N, N)) ** 90
     h = dr * .9 + rp * .10 * ss(-.2, .3, pn(3, 227, 2)) + gr * .05 + (1 - f1) * .05; return h, h * .55 + gr * .22 + sp * 1.3 + (1 - f1) * .12, 5
 
-ALL = dict(rock=rock, wood=wood, wall=wall, roof=roof, cloth=cloth, leather=leather, dirt=dirt, snow=snow)
+def sand():
+    w = pn(4, 231, 4) * .055; k = 26; ph = (Y + w) * k + pn(3, 232, 3) * .9; f = ph % 1; rp = np.where(f < .70, ss(0, .70, f), ss(1, .70, f)); am = ss(-.35, .25, pn(4, 233, 3)); r = np.random.default_rng(234); gr = cv2.GaussianBlur(np.pad(r.normal(0, 1, (N, N)).astype("f4"), 8, "wrap"), (0, 0), .8)[8:-8, 8:-8]          # жел салған толқын мен құм түйірі
+    peb = stones(150, 2, 5, 235, np.zeros((N, N), "f4"))[0]; h = rp * (.25 + am * .75) * .9 + pn(5, 236, 4) * .55 + gr * .10 + peb * .10; return h, rp * am * .35 + gr * .55 + pn(6, 237, 5) * .35 - ss(.6, 1, f) * am * .30 + np.minimum(peb, 1) * (r.random() + .2), 5.5
+
+ALL = dict(rock=rock, wood=wood, wall=wall, roof=roof, cloth=cloth, leather=leather, dirt=dirt, snow=snow, sand=sand)
 def make(name): return pack(name, *ALL[name]())
 def lit(t): n = t[..., :2] / 255. * 2 - 1; nz = np.sqrt(np.clip(1 - (n ** 2).sum(-1), 0, 1)); s = np.clip(n[..., 0] * -.5 + n[..., 1] * -.5 + nz * .7, 0, 1.3); return np.clip(t[..., 3] * s, 0, 255).astype("u1")
 if __name__ == "__main__":
-    S = [lit(make(k)) for k in ALL]; cv2.imwrite("/tmp/detail.png", np.vstack([np.hstack(S[:4]), np.hstack(S[4:])])); say("дайын")
+    S = [lit(make(k)) for k in ALL]; cv2.imwrite("/tmp/detail.png", np.vstack([np.hstack(S[i:i + 3]) for i in range(0, 9, 3)])); say("дайын")

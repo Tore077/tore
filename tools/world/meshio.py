@@ -14,6 +14,15 @@ class Pack:
             if len(q) > 8 and np.any(q[8]): put("e", np.stack([q[8], np.zeros(len(p))], 1), "<f4")
             o.append(d)
         s.idx[name] = dict(s=o, **meta)
+    def keep(s, name, skip):
+        """Дайын жинақтан skip-тен басқа модельдің бәрін сол күйінде көшіреді: бір модельді ғана қайта жасағанда керек."""
+        import zlib; raw = (DATA / f"{name}.dat").read_bytes(); raw = zlib.decompress(raw) if s.small else raw; idx = json.loads((DATA / f"{name}.json").read_text())
+        for k, d in idx.items():
+            if k == "_z" or k in skip: continue
+            for q in d["s"]:
+                for a, n in dict(p=q["v"] * 12, n=q["v"] * 12, u=q["v"] * 8, c=q["v"] * 16, i=q["ni"] * 4, b=q["v"] * 16, w=q["v"] * 16, e=q["v"] * 8).items():
+                    if a in q: o = q[a]; q[a] = len(s.b); s.b.extend(raw[o:o + n])
+            s.idx[k] = d
     def save(s, name):
         import zlib; raw = bytes(s.b); (DATA / f"{name}.dat").write_bytes(zlib.compress(raw, 9) if s.small else raw); (DATA / f"{name}.json").write_text(json.dumps({**s.idx, **({"_z": len(raw)} if s.small else {})}, separators=(",", ":"), ensure_ascii=False)); say(name, len(s.idx), "модель,", round(len(s.b) / 1e6, 1), "МБ")
 def tangent_free(p, i):

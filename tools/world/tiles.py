@@ -34,22 +34,27 @@ def stones(cnt, lo, hi, seed, base):
     for s in sz:
         cx, cy, a = r.integers(0, N), r.integers(0, N), r.uniform(0, 3.14); e = r.uniform(.6, 1); m = int(s) + 2; yy, xx = np.mgrid[-m:m + 1, -m:m + 1].astype("f4"); u, v = (xx * math.cos(a) + yy * math.sin(a)) / s, (-xx * math.sin(a) + yy * math.cos(a)) / (s * e); q = (np.abs(u) ** 2.6 + np.abs(v) ** 2.6); z = np.sqrt(np.clip(1 - q, 0, 1)) * s * .55; ys, xs = (np.arange(-m, m + 1) + cy) % N, (np.arange(-m, m + 1) + cx) % N; ix = np.ix_(ys, xs); H_ = h[ix]; b = H_[m, m] * .55 + s * .10; k = (z + b > H_) & (q < 1); H_[k] = (z + b)[k]; h[ix] = H_; L = lum[ix]; L[k] = r.uniform(.25, 1) + (z[k] / (s * .55)) * .18; lum[ix] = L
     return h, lum
+def wraps(x, y, m=96):
+    """Жиекке жақын сызықты арғы шетіне де саламыз: әйтпесе текстураның жігі қара жолақ болып көрінеді."""
+    return [(a, b) for a in (-N, 0, N) for b in (-N, 0, N) if 0 <= x + a < N + 2 * m and 0 <= y + b < N + 2 * m]
 def strokes(cnt, l0, l1, w, seed, h, lum, bend=.5, lr=(.2, 1.)):
     r = np.random.default_rng(seed); H3, L3 = np.pad(h, 96, "wrap"), np.pad(lum, 96, "wrap")
     for i in range(cnt):
         x, y, a, l = r.uniform(96, N + 96), r.uniform(96, N + 96), r.uniform(0, 6.28), r.uniform(l0, l1); b = r.uniform(-bend, bend); p = [(x + math.cos(a + b * t) * l * t, y + math.sin(a + b * t) * l * t) for t in (0, .35, .7, 1)]; z = i / cnt; c = float(r.uniform(*lr))
         q = [(int(u * 16), int(v * 16)) for u, v in p]
-        for j in range(3): cv2.line(H3, q[j], q[j + 1], float(.25 + z * .75), w, cv2.LINE_8, 4); cv2.line(L3, q[j], q[j + 1], c * (.6 + .4 * z) * (.75 + .12 * j), w, cv2.LINE_8, 4)
+        for ox, oy in wraps(x, y):
+            for j in range(3): e0, e1 = ((k[0] + ox * 16, k[1] + oy * 16) for k in q[j:j + 2]); cv2.line(H3, e0, e1, float(.25 + z * .75), max(1, w - (j == 2)), cv2.LINE_8, 4); cv2.line(L3, e0, e1, c * (.6 + .4 * z) * (.62 + .20 * j), max(1, w - (j == 2)), cv2.LINE_8, 4)
     f = lambda A_: A_[96:N + 96, 96:N + 96]; return f(H3).copy(), f(L3).copy()
 def main():
     b = pn(5, 11, 4) * 5; h, l = stones(5200, 4, 46, 12, b.astype("f4")); scree = pack("scree", h, l + pn(80, 13, 3) * .25, .62)
-    w = pn(5, 21, 3) * .035; y, x = np.mgrid[0:N, 0:N] / N; ph = (y + w) * 13 + pn(3, 22, 3) * .5; f = ph % 1; rp = np.where(f < .68, f / .68, (1 - f) / .32); h = ss(0, 1, rp) * .8 * (.6 + pn(4, 23, 2) * .9) + pn(128, 24, 2) * .05 + pn(16, 27, 3) * .16; rng = np.random.default_rng(3); sand = pack("sand", h, h * .5 + rng.normal(0, .22, (N, N)) + pn(8, 25, 4) * .5, 6.5)
-    h = np.zeros((N, N), "f4"); l = np.full((N, N), .16, "f4"); h, l = strokes(26000, 16, 58, 3, 41, h, l, .9); h2 = h + pn(6, 42, 4) * .5; grass = pack("grass", h2, l + pn(5, 43, 4) * .18, 1.5)
+    h = np.zeros((N, N), "f4"); l = np.full((N, N), .16, "f4"); h, l = strokes(26000, 16, 58, 3, 41, h, l, .9); h2 = h + pn(6, 42, 4) * .5; h2, l = (cv2.GaussianBlur(np.pad(q, 8, "wrap"), (0, 0), .7)[8:-8, 8:-8] for q in (h2, l)); grass = pack("grass", h2, l + pn(5, 43, 4) * .18, 1.5)
     h, l = np.zeros((N, N), "f4") + pn(8, 51, 4) * .3, np.full((N, N), .22, "f4") + pn(30, 52, 3) * .2; r = np.random.default_rng(5); h, l = np.pad(h, 96, "wrap"), np.pad(l, 96, "wrap")
-    for i in range(15000): x_, y_, a, s = r.uniform(60, N + 130), r.uniform(60, N + 130), r.uniform(0, 180), r.uniform(5, 15); z = .15 + .85 * i / 15000; c = r.uniform(.15, 1); q = ((x_, y_), (s * 2, s * r.uniform(.7, 1.2)), a); cv2.ellipse(h, q, z, -1); cv2.ellipse(l, q, c * (.55 + .45 * z), -1); d = math.radians(a); cv2.line(l, (int(x_ - math.cos(d) * s), int(y_ - math.sin(d) * s)), (int(x_ + math.cos(d) * s), int(y_ + math.sin(d) * s)), c * .7, 1)
+    for i in range(15000):          # жапырақ
+        x, y, a, s = r.uniform(96, N + 96), r.uniform(96, N + 96), r.uniform(0, 180), r.uniform(5, 15); z = .15 + .85 * i / 15000; c = r.uniform(.15, 1); rt = r.uniform(.7, 1.2); d = math.radians(a); u, v = math.cos(d) * s, math.sin(d) * s
+        for ox, oy in wraps(x, y): X, Y = x + ox, y + oy; q = ((X, Y), (s * 2, s * rt), a); cv2.ellipse(h, q, z, -1); cv2.ellipse(l, q, c * (.55 + .45 * z), -1); cv2.line(l, (int(X - u), int(Y - v)), (int(X + u), int(Y + v)), c * .7, 1)
     h, l = h[96:N + 96, 96:N + 96].copy(), l[96:N + 96, 96:N + 96].copy(); h, l = strokes(420, 40, 95, 4, 53, h, l, .3, (.1, .5)); forest = pack("forest", h + pn(5, 54, 4) * .5, l, 1.4)
     a1, c1, i1 = facet(9, 71, .10); a2, c2, i2 = facet(24, 72, .08); h = a1 * .7 + a2 * .5 - (1 - ss(0, .14, c1)) * .5 - (1 - ss(0, .2, c2)) * .2 + np.abs(pn(48, 73, 3)) * .5 + pn(8, 74, 5) * .5; lava = pack("lava", h, i1 * .3 + i2 * .4 + h * .35, 11); say("текстура")
-    import detail; rock, snow, dirt = (detail.make(k) for k in ("rock", "snow", "dirt"))          # жаңа түрі detail.py ішінде
+    import detail; rock, snow, dirt, sand = (detail.make(k) for k in ("rock", "snow", "dirt", "sand"))          # жаңа түрі detail.py ішінде
     T = [rock, scree, sand, snow, grass, forest, dirt, lava]; from PIL import Image; Image.fromarray(np.vstack([np.hstack(T[i:i + 2]) for i in range(0, 8, 2)]), "RGBA").save(DATA / "tiles.webp", quality=93, alpha_quality=93, method=4, exact=True); S = []
     for t in T: n = t[..., :2] / 255. * 2 - 1; nz = np.sqrt(np.clip(1 - (n ** 2).sum(-1), 0, 1)); s = np.clip(n[..., 0] * -.5 + n[..., 1] * -.5 + nz * .7, 0, 1.3); S.append(np.clip(t[..., 3] * s, 0, 255).astype("u1")[:512, :512])
     cv2.imwrite("/tmp/tiles.png", np.vstack([np.hstack(S[:4]), np.hstack(S[4:])])); say("дайын", round((DATA / "tiles.webp").stat().st_size / 1e6, 1), "МБ")

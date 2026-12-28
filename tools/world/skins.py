@@ -12,7 +12,9 @@ def scale_tile(cols, rows, seed, jit=.12):
 def main():
     h, l = scale_tile(22, 30, 3); h2 = h + pn(60, 5, 3) * .05 + pn(6, 6, 3) * .2; sc = pack("scales", h2, l * .6 + h * .9 + pn(5, 7, 4) * .5, 5.5)
     z = np.zeros((N, N), "f4"); c = np.full((N, N), .3, "f4"); r = np.random.default_rng(6); H3, L3 = np.pad(z, 96, "wrap"), np.pad(c, 96, "wrap")
-    for i in range(30000): x, y, a, l_ = r.uniform(96, N + 96), r.uniform(96, N + 96), 1.57 + r.normal(0, .22), r.uniform(20, 56); q = .2 + .8 * i / 30000; g = float(r.uniform(.2, 1)); p, e = (int(x), int(y)), (int(x + math.cos(a) * l_), int(y + math.sin(a) * l_)); cv2.line(H3, p, e, q, 2); cv2.line(L3, p, e, g * (.6 + .4 * q), 2)
+    for i in range(30000):
+        x, y, a, l_ = r.uniform(96, N + 96), r.uniform(96, N + 96), 1.57 + r.normal(0, .22), r.uniform(20, 56); q = .2 + .8 * i / 30000; g = float(r.uniform(.2, 1)); p, e = (int(x), int(y)), (int(x + math.cos(a) * l_), int(y + math.sin(a) * l_))
+        for ox, oy in wraps(x, y): v = lambda c: (c[0] + ox, c[1] + oy); cv2.line(H3, v(p), v(e), q, 2); cv2.line(L3, v(p), v(e), g * (.6 + .4 * q), 2)
     f = lambda A_: A_[96:N + 96, 96:N + 96].copy(); fur = pack("fur", f(H3) + pn(5, 11, 3) * .4, f(L3) + pn(4, 12, 4) * .3, 1.1)
     f1, f2, k = cells(7, 41, .12); vein = np.minimum(ss(0, .10, f2 - f1), 1); f3, f4, _ = cells(23, 42, .10); v2 = ss(0, .12, f4 - f3); web = pack("web", -(1 - vein) * .9 - (1 - v2) * .35 + pn(9, 43, 5) * .6, vein * .7 + v2 * .35 + pn(6, 44, 5) * .5, 4.5)
     say("тері")
