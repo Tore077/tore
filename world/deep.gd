@@ -558,6 +558,8 @@ func clock() -> void:
 	await t.wait(1.1)
 	t.mark("open")
 	await t.say(Story2.T.hands)
+	for m in idle:                                  # от басындағылар хабар беруге жүгіріп кеткен
+		m.visible = false
 	t.shot(cage_at + front * 4.6 + rt * 4.4 + Vector3(0, 1.7, 0), cage_at + front * 1.1 + rt * .3 + Vector3(0, .95, 0), 48)
 	await t.say(Story2.T.why)
 	t.sfx("howl", 1.4)
