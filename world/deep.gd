@@ -56,32 +56,14 @@ func _wear(m: WEren, bone: String, mesh: Mesh, c: Material, at: Vector3, deg := 
 		b.name = key
 		m.rig.sk.add_child(b)
 		b.bone_name = bone
-	return Kit.part(b, mesh, c, at - m.rig.rest[bone], deg, scl)
-
-func _dye(m: WEren, part: String, c: Color, dark := .7) -> void:
-	var q: ShaderMaterial = m.rig.mats[part]
-	q.set_shader_parameter("tone", c)
-	if part != "cape":
-		q.set_shader_parameter("under", c)
-		q.set_shader_parameter("accent", c * dark)
+	return Kit.part(b, mesh, c, at, deg, scl)          # at: сүйектің басынан санағанда
 
 func goblin(p: Vector3, face: Vector3, kind := 0) -> WEren:
 	var m := WEren.new()
 	t.add_child(m)
 	t.things.append(m)
-	m.setup(t.g)
-	var skin := [Color(.27, .42, .13), Color(.36, .43, .12), Color(.20, .38, .20)][kind % 3] as Color
-	_dye(m, "face", skin)
-	_dye(m, "hair", Color(.10, .07, .05))
-	m.rig.mats.hair.set_shader_parameter("shave", 1.0)
-	_dye(m, "cloth", [Color(.30, .20, .10), Color(.22, .12, .10), Color(.16, .19, .14)][kind % 3])
-	_dye(m, "cape", [Color(.24, .15, .08), Color(.17, .08, .07), Color(.11, .13, .10)][kind % 3])
-	m.rig.mats.cape.set_shader_parameter("hood", 0.0)
-	var sm: Material = t.mat(skin, .7)
-	for s in [-1, 1]:                                  # ұзын құлақ
-		_wear(m, "head", Kit.cone(.0, .058, .30, 10), sm, Vector3(.20 * s, 1.735, .02), Vector3(0, 0, -68.0 * s), Vector3(1, 1, .38))
-	_wear(m, "head", Kit.cone(.006, .026, .11, 9), sm, Vector3(0, 1.655, -.155), Vector3(-112, 0, 0))
-	m.rig.scale = Vector3(1.02, .70 + .04 * (kind % 3), 1.02)
+	m.setup(t.g, "gob%d" % (kind % 3))
+	m.rig.scale = Vector3.ONE * (.84 + .05 * (kind % 3))
 	stand(m, p, face)
 	return m
 
@@ -96,31 +78,24 @@ func add_tuime(p: Vector3, face: Vector3) -> void:
 	tuime = WEren.new()
 	t.add_child(tuime)
 	t.things.append(tuime)
-	tuime.setup(t.g, "qyrau")
-	_dye(tuime, "hair", Color(.62, .21, .06), .75)
-	_dye(tuime, "face", Color(.60, .40, .29), .85)
-	_dye(tuime, "cloth", Color(.09, .17, .17))
-	_dye(tuime, "leather", Color(.24, .13, .06))
-	_dye(tuime, "cape", Color(.40, .25, .11))
-	tuime.rig.scale = Vector3(1.12, .74, 1.12)
+	tuime.setup(t.g, "tuime")
 	var brass: Material = t.mat(Color(.80, .55, .18), .3)
 	for s in [-1, 1]:                                  # маңдайындағы көзілдірік
 		var o := TorusMesh.new()
 		o.inner_radius = .024
-		o.outer_radius = .040
-		_wear(tuime, "head", o, brass, Vector3(.043 * s, 1.782, -.100), Vector3(66, 0, 0))
-		_wear(tuime, "head", Kit.ball(.025, 10, 6), t.mat(Color(.10, .32, .38), .08), Vector3(.043 * s, 1.782, -.100), Vector3(66, 0, 0), Vector3(1, .35, 1))
+		o.outer_radius = .038
+		_wear(tuime, "head", o, brass, Vector3(.040 * s, .165, -.128), Vector3(62, 0, 0))
+		_wear(tuime, "head", Kit.ball(.024, 10, 6), t.mat(Color(.10, .32, .38), .08), Vector3(.040 * s, .165, -.128), Vector3(62, 0, 0), Vector3(1, .35, 1))
 	hammer(tuime)
 	stand(tuime, p, face)
 
 func hammer(m: WEren) -> void:
-	_wear(m, "chest", Kit.cone(.017, .020, .66, 8), t.mat(Color(.34, .21, .11), .8), Vector3(0, 1.30, .235), Vector3(0, 0, 38))
-	_wear(m, "chest", Kit.box(.11, .12, .24), t.mat(Color(.17, .17, .19), .45), Vector3(-.20, 1.56, .235), Vector3(0, 90, 38))
+	_wear(m, "chest", Kit.cone(.017, .020, .66, 8), t.mat(Color(.34, .21, .11), .8), Vector3(0, .05, .19), Vector3(0, 0, 38))
+	_wear(m, "chest", Kit.box(.11, .12, .24), t.mat(Color(.17, .17, .19), .45), Vector3(-.20, .31, .19), Vector3(0, 90, 38))
 
 func add_toq(p: Vector3, face: Vector3) -> void:
 	toq = goblin(p, face, 1)
-	toq.rig.scale = Vector3(1.22, .80, 1.22)
-	_dye(toq, "leather", Color(.24, .13, .06))
+	toq.rig.scale = Vector3(1.08, 1.0, 1.08)
 	hammer(toq)
 	toq.set_meta("ear", false)
 
@@ -425,7 +400,7 @@ func _guards() -> void:
 		m.extra = _ears.bind(m)
 		var l: OmniLight3D = t.light(m, Color(1, .62, .30), 1.7, 8.0, Vector3(.35, 1.0, -.5))
 		l.shadow_enabled = false
-		_wear(m, "handR", Kit.box(.10, .15, .10), t.mat(Color(1, .62, .24), .5, 2.4), m.rig.rest.handR + Vector3(0, -.16, 0))
+		_wear(m, "handR", Kit.box(.10, .15, .10), t.mat(Color(1, .62, .24), .5, 2.4), Vector3(0, -.12, 0))
 		gobs.append(m)
 
 ## Күзетші ары-бері жүреді де, тоқтап, есікке қарайды
@@ -909,11 +884,7 @@ func _dawn(pick: int) -> void:
 	var boy := WEren.new()
 	t.add_child(boy)
 	t.things.append(boy)
-	boy.setup(t.g)
-	boy.rig.scale = Vector3(.86, .90, .86)
-	boy.rig.mats.hair.set_shader_parameter("shave", 1.0)
-	_dye(boy, "cape", Color(.20, .27, .12))
-	_dye(boy, "cloth", Color(.26, .22, .12))
+	boy.setup(t.g, "qaisar")
 	stand(boy, at, mid)
 	t.extras.append(boy)
 	var rt := to.cross(Vector3.UP)

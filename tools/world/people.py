@@ -1,0 +1,128 @@
+"""Адамдар: MakeHuman (CC0) денелері ойынның сүйегіне отырғызылады -> world/data/people.dat/json, суреттері world/data/people/*.webp.
+Керек: pip install bpy; MPFB кеңейтпесі (extensions.blender.org) пен MakeHuman топтамалары (static.makehumancommunity.org/assets/assetpacks.html):
+system assets, suits02, shoes01, bodyparts05, hair01, skins01, skins02. Бәрі CC0.
+  MPFB_EXT=<ішінде user_default/mpfb бар папка> MH_DATA=<ашылған топтамалар> python3 tools/world/people.py [eren,qyrau]
+"""
+import os, re, sys, glob
+EXT = os.environ.get("MPFB_EXT", "/tmp/bl/ext"); D = os.environ.get("MH_DATA", "/tmp/dl/mhp/data").rstrip("/") + "/"
+os.environ["BLENDER_USER_EXTENSIONS"] = EXT; os.environ.setdefault("BLENDER_USER_RESOURCES", "/tmp/bl/res")
+from common import *
+from meshio import Pack
+from PIL import Image
+import bpy, addon_utils
+from mathutils import Vector, Matrix
+addon_utils.enable("bl_ext.user_default.mpfb", default_set=True)
+from bl_ext.user_default.mpfb.services import HumanService as HS, TargetService as TS
+OUT = DATA / "people"; OUT.mkdir(exist_ok=True)
+C = lambda n: f"clothes/{n}/{n}.mhclo"
+H = lambda n: f"hair/{n}/{n}.mhclo"
+GREY = (.36, .355, .345)
+#  аты: дене өлшемі, терісі, көзі, бет ерекшелігі, заттары: материал -> (файл, реңк немесе None, күңгірттік, бедер)
+VIK = dict(tunic=(C("rehmanpolanski_viking_tunic"), None, .72, 2.2), pants=(C("rehmanpolanski_viking_pants"), (.115, .085, .062), .88, 2.0), boots=(C("rehmanpolanski_viking_boots"), (.13, .080, .045), .70, 2.4))
+ROBE = lambda c: dict(robe=(C("donitz_monk_robe"), c, .95, 1.5), boots=(C("toigo_ankle_boots_male"), (.09, .06, .04), .65, 2.))
+M = lambda g, age, mus, wei, hei, asia=.3, pro=.72, **k: dict(gender=g, age=age, muscle=mus, weight=wei, height=hei, proportions=pro, race=dict(asian=asia, caucasian=1 - asia, african=0.), **k)
+EARS = {f"{s}-ear-{k}": v for s in "lr" for k, v in {"scale-incr": 1.8, "shape-pointed": 1.7, "scale-vert-incr": 1.6, "wing-incr": 1.2, "rot-backward": .5}.items()}
+GOB = {**EARS, "nose-scale-depth-incr": 1., "nose-point-down": .8, "nose-hump-incr": .9, "nose-scale-vert-incr": .6, "chin-prominent-incr": .8, "chin-triangle": .8, "mouth-scale-horiz-incr": .9}
+def goblin(c, cloth, cp, age, wei, **k): return dict(m=M(1., age, .62, wei, .0, .3, .1), skin="old_caucasian_male", skin_c=c, eye="brownlight", brow="eyebrow008", brow_c=(.03, .025, .02), t={**GOB, "head-scale-horiz-incr": .9, "head-scale-vert-incr": .5, "head-scale-depth-incr": .8, **k}, bald=True, wear=dict(tunic=(C("rehmanpolanski_viking_tunic"), cloth, .9, 2.4), pants=(C("rehmanpolanski_viking_pants"), tuple(x * .8 for x in cloth), .95, 2.), boots=(C("rehmanpolanski_viking_boots"), (.09, .055, .03), .8, 2.4)), cape=dict(tone=cp, lining=[x * .6 for x in cp]))
+WHO = {
+    "eren": dict(m=M(1., .74, .66, .40, .52, .22), skin="old_caucasian_male", eye="bluegreen", brow="eyebrow008", brow_c=(.20, .195, .185), t={}, wear=dict(hair=(H("culturalibre_hair_02"), GREY, .6, 0), beard=(C("grinsegold_beard_sigmund_wip"), GREY, .8, 0), **VIK), cape=dict(tone=[.17, .19, .20], lining=[.30, .10, .065])),
+    "kid": dict(m=M(1., .13, .5, .45, .5, .30, .5), skin="young_caucasian_male", eye="bluegreen", brow="eyebrow001", brow_c=(.10, .06, .035), t={}, wear=dict(hair=(H("cortu_short_messy_hair"), (.10, .058, .032), .6, 0), tunic=(C("toigo_fisherman_sweater"), (.30, .22, .13), .95, 1.8), pants=(C("rehmanpolanski_viking_pants"), (.13, .10, .07), .9, 2.), boots=(C("rehmanpolanski_viking_boots"), (.15, .095, .055), .75, 2.4))),
+    "tuime": dict(m=M(0., .56, .72, .72, .0, .25, .35, cupsize=.55), skin="toigo_light_skin_female_ginger", eye="green", brow="eyebrow003", brow_c=(.22, .08, .03), t={"head-scale-horiz-incr": .6, "head-scale-vert-incr": .5, "head-scale-depth-incr": .5, "nose-scale-horiz-incr": .4}, wear=dict(hair=(H("elvs_double_mh_braid"), (.30, .075, .022), .6, 0), tunic=(C("rehmanpolanski_viking_tunic"), (.055, .13, .125), .8, 2.2), pants=(C("rehmanpolanski_viking_pants"), (.12, .075, .045), .9, 2.), boots=(C("rehmanpolanski_viking_boots"), (.12, .06, .03), .7, 2.4))),
+    "qaisar": dict(m=M(1., .36, .55, .40, .45, .30, .6), skin="young_caucasian_male", eye="brown", brow="eyebrow001", brow_c=(.05, .035, .025), t={}, wear=dict(hair=(H("cortu_short_messy_hair"), (.035, .026, .022), .6, 0), tunic=(C("toigo_fisherman_sweater"), (.10, .13, .055), .95, 1.8), pants=(C("rehmanpolanski_viking_pants"), (.09, .075, .055), .9, 2.), boots=(C("rehmanpolanski_viking_boots"), (.10, .065, .04), .75, 2.4)), cape=dict(tone=[.20, .27, .12], lining=[.14, .12, .07])),
+    "gob0": goblin((.105, .135, .045), (.17, .10, .045), [.24, .15, .08], .62, .55),
+    "gob1": goblin((.155, .15, .05), (.12, .055, .045), [.17, .08, .07], .85, .80, **{"nose-scale-horiz-incr": 1.}),
+    "gob2": goblin((.075, .115, .07), (.075, .095, .065), [.11, .13, .10], .72, .35),
+    "qyrau": dict(m=M(0., .5, .55, .40, .60, .35, .85, cupsize=.4), skin="young_caucasian_female", eye="ice", brow="eyebrow003", brow_c=(.20, .26, .33), t={}, wear=dict(hair=(H("elvs_french_braid_variation"), (.40, .47, .54), .5, 0), **ROBE((.060, .098, .165))), cape=dict(tone=[.50, .55, .60], lining=[.20, .26, .36])),
+}
+def tex(path, name, tint=None, size=1024, alpha=False, gam=.55, bump=0.):
+    """Сурет: өлшемін кішірейтеді, түсін ауыстырады, бедерін (нормаль картасын) шығарады."""
+    im = Image.open(path); has = im.mode in ("RGBA", "LA", "P"); im = im.convert("RGBA"); s = size / max(im.size); im = im.resize((size, size), Image.LANCZOS) if im.size != (size, size) else im
+    a = np.asarray(im).astype("f4") / 255; A_ = a[..., 3:]; k = A_[..., 0] > .35; lin = a[..., :3] ** 2.2; l = lin @ np.array([.3, .59, .11], "f4"); m = l[k].mean() if k.any() else l.mean()
+    if alpha and k.any() and size > 512:          # шаш: салынған жылтырды алып, талдарын ғана қалдырамыз
+        kf = k.astype("f4"); B_ = lambda x, r: cv2.GaussianBlur(x * kf, (0, 0), r) / np.maximum(cv2.GaussianBlur(kf, (0, 0), r), .02); d = np.log(l + .0015); mu = B_(d, size / 90); sd = np.sqrt(np.maximum(B_((d - mu) ** 2, size / 60), 1e-4)); l = np.where(k, np.exp(np.clip((d - mu) / sd, -2.2, 1.8) * .34) * m, l); gam = 1.
+    if tint is not None: lin = np.clip((np.maximum(l, .004) / m) ** gam, .15, 1.7 if alpha else 3.2)[..., None] * np.array(tint, "f4")
+    rgb = np.clip(lin, 0, 1) ** (1 / 2.2)
+    if alpha and k.any(): w = A_; f = cv2.GaussianBlur(rgb * w, (0, 0), 12) / np.maximum(cv2.GaussianBlur(w[..., 0], (0, 0), 12), 1e-3)[..., None]; far = cv2.GaussianBlur(w[..., 0], (0, 0), 12)[..., None] < .01; f = np.where(far, rgb[k].mean(0), f); rgb = np.where(w > .5, rgb, f)
+    o = np.concatenate([rgb, A_ if alpha else np.ones_like(A_)], 2); Image.fromarray((np.clip(o, 0, 1) * 255).astype("u1")).save(OUT / f"{name}.webp", quality=92, method=6) if alpha else Image.fromarray((np.clip(rgb, 0, 1) * 255).astype("u1")).save(OUT / f"{name}.webp", quality=92, method=6)
+    if bump:
+        h = cv2.GaussianBlur(np.log(l + .02), (0, 0), 1.); h -= cv2.GaussianBlur(h, (0, 0), 24); gx = cv2.Sobel(h, cv2.CV_32F, 1, 0, scale=.25) * bump; gy = cv2.Sobel(h, cv2.CV_32F, 0, 1, scale=.25) * bump; n = np.stack([-gx, gy, np.ones_like(h)], 2); n /= np.linalg.norm(n, axis=2, keepdims=True)
+        Image.fromarray(((n * .5 + .5) * 255).astype("u1")).save(OUT / f"{name}_n.webp", quality=92, method=6)
+    return name
+def diffuse(f):
+    """.mhclo не .mhmat ішінен негізгі суретін табады"""
+    f = pathlib.Path(D + f if not str(f).startswith("/") else f)
+    if f.suffix == ".mhclo": f = f.parent / re.search(r"^material\s+(\S.*)$", f.read_text(errors="ignore"), re.M).group(1).strip()
+    return f.parent / re.search(r"^diffuseTexture\s+(\S.*)$", f.read_text(errors="ignore"), re.M).group(1).strip()
+BONES = json.loads((DATA / "beings.json").read_text())["eren"]["bones"]; NAMES = [b["n"] for b in BONES]; NI = {n: i for i, n in enumerate(NAMES)}
+def ours(b):
+    s = {"r": "L", "l": "R"}.get(b[-1], "") if b[-2:-1] == "_" else ""          # ойында L: +x жағы, яғни кейіпкердің оң қолы
+    b = b[:-2] if s else b
+    return {"pelvis": "hips", "Root": "hips", "spine_01": "spine", "spine_02": "chest", "spine_03": "chest", "clavicle": "chest", "neck_01": "neck", "head": "head", "upperarm": "arm" + s, "lowerarm": "fore" + s, "thigh": "thigh" + s, "calf": "shin" + s, "foot": "foot" + s, "ball": "foot" + s}.get(b, "hand" + s)
+G = lambda v: np.stack([-v[..., 0], v[..., 2], v[..., 1]], -1)                    # Blender -> ойын
+def pose(r):
+    """Денені ойынның бастапқы қалпына қояды: қолы төмен, саусағы сәл бүгулі."""
+    P = r.pose.bones; up = lambda: bpy.context.view_layer.update(); d = {b["n"]: np.array(b["b"]) - np.array(b["a"]) for b in BONES}; back = lambda g: Vector((-g[0], g[2], g[1])).normalized()
+    def turn(b, q): M_ = b.matrix.copy(); t = M_.to_translation(); b.matrix = Matrix.Translation(t) @ q.to_matrix().to_4x4() @ Matrix.Translation(-t) @ M_; up()
+    for s, k in (("r", "L"), ("l", "R")):
+        for a, c, n in (("upperarm", "lowerarm", "arm"), ("lowerarm", "hand", "fore"), ("thigh", "calf", "thigh"), ("calf", "foot", "shin")):
+            b = P[f"{a}_{s}"]; v = (P[f"{c}_{s}"].head - b.head).normalized(); turn(b, v.rotation_difference(back(d[n + k])))
+        h = P[f"hand_{s}"]; v = (P[f"middle_01_{s}"].head - h.head).normalized(); turn(h, v.rotation_difference(back(d["hand" + k])))
+        w = (P[f"index_01_{s}"].head - P[f"pinky_01_{s}"].head).normalized(); f = (P[f"middle_01_{s}"].head - h.head).normalized(); pn = f.cross(w); inw = Vector((1 if s == "r" else -1, 0, 0)); 
+        for fn, base in (("index", 14), ("middle", 20), ("ring", 26), ("pinky", 30)):
+            for j in (1, 2, 3):
+                b = P[f"{fn}_0{j}_{s}"]; ax = f.cross(inw).normalized(); from_ = math.radians(base * (1.2 if j == 2 else 1)); from mathutils import Quaternion; turn(b, Quaternion(ax, from_))
+def cape(who, bones):
+    """Шапан бұрынғы жинақтан: жаңа иыққа сәйкестеп созамыз"""
+    import zlib; ix = json.loads((DATA / "beings.json").read_text()); raw = (DATA / "beings.dat").read_bytes(); raw = zlib.decompress(raw) if "_z" in ix else raw; q = [x for x in ix[who]["s"] if x["m"] == "cape"][0]; n = q["v"]; A_ = lambda k, t, c, m=n: np.frombuffer(raw, t, m * c, q[k]).reshape(-1, c).copy()
+    p, bi = A_("p", "<f4", 3), A_("b", "<i4", 4); old = {b["n"]: np.array(b["a"]) for b in ix[who]["bones"]}; new = {b["n"]: np.array(b["a"]) for b in bones}; sy = new["neck"][1] / old["neck"][1]; sx = abs(new["armL"][0]) / abs(old["armL"][0]); p = (p - old["neck"]) * [max(sx, sy), sy, max(sx, sy)] + new["neck"]
+    return ["cape", p, A_("n", "<f4", 3), A_("u", "<f4", 2), A_("c", "<f4", 4), A_("i", "<i4", 3, q["ni"] // 3), bi, A_("w", "<f4", 4)]
+def build(pk, who, J):
+    bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("bl_ext.user_default.mpfb", default_set=True)
+    m = TS.get_default_macro_info_dict(); m.update(J["m"]); b = HS.create_human(macro_detail_dict=m); b.name = "body"
+    for k, v in J["t"].items():
+        f = glob.glob(f"{EXT}/user_default/mpfb/data/targets/*/{k}.target.gz"); assert f, k; TS.load_target(b, f[0], weight=1, name=k); kb = [x for x in b.data.shape_keys.key_blocks if x.name.endswith(k)][-1]; kb.slider_max = 2; kb.value = v
+    r = HS.add_builtin_rig(b, "game_engine"); O = {"skin": b}; add = lambda f, t="Clothes": HS.add_mhclo_asset(D + f, b, asset_type=t, subdiv_levels=0, material_type="NONE")
+    O["eye"] = add("eyes/high-poly/high-poly.mhclo", "Eyes"); O["brow"] = add(f"eyebrows/{J['brow']}/{J['brow']}.mhclo", "Eyebrows"); O["lash"] = add("eyelashes/eyelashes02/eyelashes02.mhclo", "Eyelashes")
+    for k, q in J["wear"].items(): O[k] = add(q[0], "Hair" if k == "hair" else "Clothes")
+    if J["m"]["gender"] > .5: O.pop("lash")          # еркектерде қою кірпік бояу сияқты көрінеді
+    pose(r); dg = bpy.context.evaluated_depsgraph_get(); W_ = r.matrix_world; J_ = lambda n, t=0: G(np.array(W_ @ (r.pose.bones[n].tail if t else r.pose.bones[n].head)))
+    feet = 1e9; S = []; neck = J_("neck_01")
+    for k, o in O.items():
+        e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); nv = len(me.vertices); mw = np.array(e.matrix_world); co = np.empty(nv * 3, "f4"); me.vertices.foreach_get("co", co); p = G(co.reshape(-1, 3) @ mw[:3, :3].T + mw[:3, 3])
+        no = np.empty(nv * 3, "f4"); me.vertices.foreach_get("normal", no); n = G(no.reshape(-1, 3) @ mw[:3, :3].T); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+        w = np.zeros((nv, len(NAMES)), "f4"); g = {v.index: v.name for v in o.vertex_groups}; bn = {x.name for x in r.data.bones}
+        for v in me.vertices:
+            for q in v.groups:
+                if g.get(q.group) in bn: w[v.index, NI[ours(g[q.group])]] += q.weight
+        t = np.empty(len(me.loop_triangles) * 3, "i4"); me.loop_triangles.foreach_get("vertices", t); L = np.empty(len(t), "i4"); me.loop_triangles.foreach_get("loops", L); uv = np.empty(len(me.loops) * 2, "f4"); me.uv_layers.active.data.foreach_get("uv", uv); uv = uv.reshape(-1, 2)[L]
+        if k == "skin":                                                                       # киім астындағы тері керек емес
+            hand = w[:, [NI["handL"], NI["handR"]]].sum(1) > .3; top = (p[:, 1] > neck[1] - .115) & (np.abs(p[:, 0]) < .155) & (w[:, NI["armL"]] + w[:, NI["armR"]] < .3); arm = w[:, [NI["foreL"], NI["foreR"]]].sum(1) > .6; ok = hand | top | arm; q = ok[t.reshape(-1, 3)].all(1).repeat(3); t, uv = t[q], uv[q]
+        if k == "eye": q = ~((uv[:, 0] > .85) & (uv[:, 1] < .15)).reshape(-1, 3).all(1).repeat(3); t, uv = t[q], uv[q]          # көздің мөлдір қабығы: суретте қара дақ
+        if k != "skin": feet = min(feet, p[:, 1].min())
+        key = np.concatenate([t[:, None].astype("f8"), np.round(uv * 8192)], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = t[first]; w = w[vi]; w[w.sum(1) < 1e-5, NI["hips"]] = 1; od = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, od, 1); ww /= ww.sum(1, keepdims=True)
+        S.append([k, p[vi], n[vi], np.stack([uv[first][:, 0], 1 - uv[first][:, 1]], 1), None, inv.reshape(-1, 3)[:, ::-1] * 1, od, ww]); e.to_mesh_clear()
+    # үшбұрыштың айналу бағыты: нормальмен сәйкес (Godot сағат тілімен)
+    for q in S: f = np.cross(q[1][q[5][:, 1]] - q[1][q[5][:, 0]], q[1][q[5][:, 2]] - q[1][q[5][:, 0]]); q[5] = q[5][:, ::-1] if (f * q[2][q[5][:, 0]]).sum(1).mean() > 0 else q[5]; q[1] = q[1] - np.array([0, feet, 0])
+    P = dict(hips=("pelvis", "spine_01"), spine=("spine_01", "spine_02"), chest=("spine_02", "neck_01"), neck=("neck_01", "head"))
+    for s, k in (("r", "L"), ("l", "R")): P |= {f"arm{k}": (f"upperarm_{s}", f"lowerarm_{s}"), f"fore{k}": (f"lowerarm_{s}", f"hand_{s}"), f"hand{k}": (f"hand_{s}", f"middle_02_{s}"), f"thigh{k}": (f"thigh_{s}", f"calf_{s}"), f"shin{k}": (f"calf_{s}", f"foot_{s}"), f"foot{k}": (f"foot_{s}", f"ball_{s}")}
+    y = np.array([0, feet, 0]); bones = [dict(n=x["n"], p=x["p"], a=(J_(P[x["n"]][0] if x["n"] in P else "head") - y).round(4).tolist(), b=(J_(P[x["n"]][1]) - y if x["n"] in P else J_("head", 1) - y).round(4).tolist()) for x in BONES]
+    mats = {}; sk = diffuse(f"skins/{J['skin']}/{J['skin']}.mhmat")
+    mats["skin"] = dict(t=tex(sk, f"skin_{who}" if J.get("skin_c") else f"skin_{J['skin']}", J.get("skin_c"), 1024 if J.get("skin_c") else 2048, gam=1.5, bump=1.3), k="skin", r=.52, n=1); mats["eye"] = dict(t=tex(diffuse(f"eyes/materials/{J['eye']}.mhmat"), f"eye_{J['eye']}", None, 512), k="eye", r=.08)
+    mats["brow"] = dict(t=tex(diffuse(f"eyebrows/{J['brow']}/{J['brow']}.mhclo"), f"{who}_brow", J["brow_c"], 256, True, .4), k="hair", r=.8); mats["lash"] = dict(t=tex(diffuse("eyelashes/eyelashes02/eyelashes02.mhclo"), "lash", (.02, .015, .012), 256, True, .3), k="hair", r=.8)
+    for k, q in J["wear"].items():
+        fur = k in ("hair", "beard"); mats[k] = dict(t=tex(diffuse(q[0]), f"{who}_{k}", q[1], 1024, fur, .45 if fur else .6, 0 if fur else q[3]), k="hair" if fur else "cloth", r=q[2], **({} if fur else {"n": 1}))
+    if J.get('cape'): S.append(cape('qyrau' if who == 'qyrau' else 'eren', bones))
+    pk.add(who, S, bones=bones, mats=mats, cloak=J.get('cape') or {}, h=round(float(max(q[1][:, 1].max() for q in S)), 3)); hi = max(q[1][:, 1].max() for q in S); say(who, f"бойы {hi:.2f} м", {q[0]: len(q[5]) for q in S}, "үшбұрыш", sum(len(q[5]) for q in S))
+def main():
+    """Әр адам бөлек процесте (төртеуі қатар), сосын бір жинаққа біріктіріледі: python3 people.py [eren,kid]"""
+    def fine(pk): pk.q = lambda a, k: np.round(np.asarray(a, "f8") * k * 32) / (k * 32); return pk          # сурет дәл жатуы үшін ұсағырақ
+    if "--part" in sys.argv: w = sys.argv[-1]; pk = fine(Pack(True)); build(pk, w, WHO[w]); pk.save(f"part_{w}"); return
+    import subprocess; from concurrent.futures import ThreadPoolExecutor
+    only = sys.argv[1].split(",") if len(sys.argv) > 1 else list(WHO); pk = Pack(True)
+    if (DATA / "people.json").exists(): pk.keep("people", only)
+    with ThreadPoolExecutor(4) as ex: list(ex.map(lambda w: subprocess.run([sys.executable, __file__, "--part", w], check=True), only))
+    for w in only:
+        pk.keep(f"part_{w}", [])
+        for x in ("dat", "json"): (DATA / f"part_{w}.{x}").unlink()
+    pk.save("people"); say("дайын", round((DATA / "people.dat").stat().st_size / 1e6, 1), "МБ", round(sum(f.stat().st_size for f in OUT.glob("*.webp")) / 1e6, 1), "МБ сурет")
+if __name__ == "__main__": main()

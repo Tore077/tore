@@ -18,7 +18,7 @@ static func rock(p: Dictionary) -> ShaderMaterial:
 static func other(shader: String, p := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/%s.gdshader" % shader)
-	if shader != "feather":
+	if not shader in ["feather", "hair"]:
 		m.set_shader_parameter("skins", load("res://world/data/skins.webp"))
 	for k in p:
 		m.set_shader_parameter(k, p[k])
@@ -93,6 +93,19 @@ static func eren() -> Dictionary:
 		face = skin({tone = Color(.50, .33, .24), under = Color(.50, .33, .24), accent = Color(.42, .24, .17), layer = 3.0, size_a = .10, size_b = .04, bump = .25, rough = .55, eye = Vector3(.031, 1.692, -.088), eye_r = .0115}),
 		hair = skin({tone = Color(.33, .32, .31), under = Color(.33, .32, .31), accent = Color(.18, .17, .17), layer = 1.0, size_a = .12, size_b = .05, rough = .8}),
 		cape = other("cape", {tone = Color(.26, .28, .29), lining = Color(.38, .15, .10)})}
+
+## MakeHuman денесі (tools/world/people.py): материалдары мен суреттері people.json ішінде
+static func person(who: String) -> Dictionary:
+	var o := {}
+	var d: Dictionary = WMesh.info("people")[who].mats
+	for k in d:
+		var q: Dictionary = d[k]
+		var p := {pic = load("res://world/data/people/%s.webp" % q.t), kind = ["skin", "cloth", "hair", "eye"].find(q.k), rough = q.r}
+		if q.has("n"):
+			p.relief = load("res://world/data/people/%s_n.webp" % q.t)
+			p.bump = 1.0
+		o[k] = other("hair" if q.k == "hair" else "person", p)
+	return o
 
 static func beast(k: String) -> Dictionary:
 	if k == "pyraq":

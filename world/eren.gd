@@ -14,8 +14,19 @@ var extra := Callable()              # сюжет: садақ, қол созу, 
 
 func setup(ground: WGround, who := "eren") -> void:
 	g = ground
+	wear(who)
+
+## Денесін ауыстыру: бала Ерен, гоблин, серіктері (people.json ішіндегі аттар)
+func wear(who: String) -> void:
+	if rig.get_child_count():
+		rig.queue_free()
+		rig = WRig.new()
 	add_child(rig)
-	rig.build("beings", who, WLook.eren() if who == "eren" else WLook.qyrau())
+	var m := WLook.person(who)
+	var cloak: Dictionary = WMesh.info("people")[who].get("cloak", {})
+	if not cloak.is_empty():
+		m.cape = WLook.other("cape", {tone = Color(cloak.tone[0], cloak.tone[1], cloak.tone[2]), lining = Color(cloak.lining[0], cloak.lining[1], cloak.lining[2]), hood = 0.0})
+	rig.build("people", who, m)
 
 func ride(dt: float, d: WDragon) -> void:
 	var air := d.mode == WDragon.FLY
@@ -39,7 +50,8 @@ func astride(dt: float, at: Transform3D, v: float, bob: float, bank: float, turn
 		rig.turn("fore" + k, .55 + sin(_t * 1.7 + e) * .03, 0, e * -.12)
 		rig.turn("hand" + k, .1)
 	rig.flush(1.0 - exp(-dt * 12.0))
-	(rig.mats.cape as ShaderMaterial).set_shader_parameter("gust", gust)
+	if rig.mats.has("cape"):
+		(rig.mats.cape as ShaderMaterial).set_shader_parameter("gust", gust)
 
 func floor_at(p: Vector3) -> float:
 	var h := g.height(p.x, p.z)
@@ -132,4 +144,5 @@ func foot(dt: float, dir: Vector3, run: bool, jump: bool, water := 0.0) -> void:
 	if extra.is_valid():
 		extra.call(dt)
 	rig.flush(1.0 - exp(-dt * 16.0))
-	(rig.mats.cape as ShaderMaterial).set_shader_parameter("gust", clampf(v / 14.0 + (0.35 if not grounded else 0.0), 0.02, .6))
+	if rig.mats.has("cape"):
+		(rig.mats.cape as ShaderMaterial).set_shader_parameter("gust", clampf(v / 14.0 + (0.35 if not grounded else 0.0), 0.02, .6))

@@ -913,7 +913,6 @@ func add_qyrau(p: Vector3, face: Vector3) -> void:
 	qyrau = WEren.new()
 	add_child(qyrau)
 	qyrau.setup(g, "qyrau")
-	qyrau.rig.scale = Vector3(.93, .97, .93)
 	qyrau.global_position = p
 	qyrau.yaw = atan2(p.x - face.x, p.z - face.z)
 	var s := Node3D.new()
@@ -1003,19 +1002,9 @@ func _tug() -> void:                        # Ұланды құдықтан та
 	ui.meter = {}
 	hint("")
 
-## Бала Ерен: бойы кіші, шашы қара, сақалы жоқ
+## Бала Ерен: денесі бөлек (people.json: kid)
 func _child(on_: bool) -> void:
-	hero.rig.scale = Vector3.ONE * (.64 if on_ else 1.0)
-	var h: ShaderMaterial = hero.rig.mats.hair
-	h.set_shader_parameter("shave", 1.0 if on_ else 0.0)
-	var c := Color(.15, .085, .05) if on_ else Color(.33, .32, .31)
-	h.set_shader_parameter("tone", c)
-	h.set_shader_parameter("under", c)
-	h.set_shader_parameter("accent", c * .6)
-	(hero.rig.mats.cape as ShaderMaterial).set_shader_parameter("hood", 0.0 if on_ else 1.0)
-	var f: ShaderMaterial = hero.rig.mats.face
-	f.set_shader_parameter("accent", Color(.52, .34, .25) if on_ else Color(.42, .24, .17))
-	f.set_shader_parameter("bump", .06 if on_ else .25)
+	hero.wear("kid" if on_ else "eren")
 
 func _past() -> void:
 	w.day.hour = 8.6
@@ -2014,12 +2003,8 @@ func _spy(pit: Vector3) -> void:
 		var m := WEren.new()
 		add_child(m)
 		things.append(m)
-		m.setup(g)
-		var skin_ := Color(.20, .34, .12)
-		for k in ["tone", "under"]:
-			(m.rig.mats.face as ShaderMaterial).set_shader_parameter(k, skin_)
-		(m.rig.mats.cape as ShaderMaterial).set_shader_parameter("tone", Color(.10, .09, .08))
-		m.rig.scale = Vector3(1.0, .72 - i * .05, 1.0)
+		m.setup(g, "gob%d" % i)
+		m.rig.scale = Vector3.ONE * (.88 - i * .05)
 		m.global_position = on(at.x + rt.x * (i * 1.3 - .3), at.z + rt.z * (i * 1.3 - .3))
 		m.yaw = atan2(-to.x, -to.z) + (.5 if i == 0 else -.5)
 		extras.append(m)
