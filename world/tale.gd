@@ -2,7 +2,7 @@ class_name WTale extends Node3D
 ## Сюжеттің бірінші бөлігі ашық әлемнің өзінде (сценарийі docs/birinshi-bolik.md, мәтіні scripts/story1.gd).
 signal frame
 const SAVE := "user://tale.cfg"
-const ORDER := ["past", "home", "den", "hatch", "gorge", "pyraq", "storm", "shore"]
+const ORDER := ["past", "home", "den", "hatch", "gorge", "pyraq", "storm", "shore", "trail", "forge", "clock", "rise"]
 const BAG := {Шоқ = "Шоқты", Көмбе = "Көмбені", Аждар = "Аждарды"}
 # Шатқал: tools/world/places.py ішіндегі shatqal() осымен бірдей
 const GORGE := Vector2(12480, -20)
@@ -72,6 +72,9 @@ var _sounds := {}
 var press := Vector4.ZERO           # осы жердегі шөп жатып қалады: жақын кадрды жаппайды
 var extras: Array[WEren] = []       # жай тұрған адамдар
 var soft: OmniLight3D               # кино кезінде камерадан түсетін жұмсақ жарық: бет қап-қара болып қалмайды
+var lost := ""                      # Терең Тауда қалған естелік
+var hammer_k := 0.0                 # балға сермеу: 1 көтерілген, 0 соқты
+var deep: WDeep                     # 1-тараудың екінші бөлігі: world/deep.gd
 var stuck := false                  # Ұланның басы құдықта
 var _open := true
 
@@ -87,6 +90,7 @@ func _init(world) -> void:
 	g = w.ground
 	hero = w.me.eren
 	ui = WTalk.new(w.ui)
+	deep = WDeep.new(self)
 	w.ui.hud.add_child(ui)
 
 func start(from := "") -> void:
@@ -94,6 +98,7 @@ func start(from := "") -> void:
 	c.load(SAVE)
 	name_ = c.get_value("a", "name", "Балапан")
 	mem = c.get_value("a", "mem", []).duplicate()
+	lost = c.get_value("a", "lost", "")
 	if from == "":
 		from = c.get_value("a", "at", "past")
 	if not from in ORDER:
@@ -148,13 +153,14 @@ func _run(from: String) -> void:
 	mark("end")
 	w.end_tale()
 	w.ui.show_state("play")
-	w.ui.say("Бірінші бөлік аяқталды. Естелік: %d / 5. Жалғасы: Терең Тау" % mem.size(), 10.0)
+	w.ui.say("Терең Тау аяқталды. Естелік: %d / 5. Жалғасы: Тұман" % mem.size(), 10.0)
 
 func _store(at: String) -> void:
 	var c := ConfigFile.new()
 	c.set_value("a", "at", at)
 	c.set_value("a", "name", name_)
 	c.set_value("a", "mem", mem)
+	c.set_value("a", "lost", lost)
 	c.save(SAVE)
 
 func mark(t: String) -> void:
@@ -191,6 +197,7 @@ func tick(dt: float) -> void:
 	_baby(dt)
 	_ulan(dt)
 	_people(dt)
+	deep.tick(dt)
 	_flames(dt)
 	if cine:
 		var c: Camera3D = w.cam
@@ -234,10 +241,14 @@ func hint(t: String) -> void:
 	ui.base = t
 
 func aim(id: String) -> void:
-	ui.goal.text = "Мақсат: " + Story1.GOAL[id] if id != "" else ""
+	ui.goal.text = "Мақсат: " + Story1.GOAL.get(id, Story2.GOAL.get(id, "")) if id != "" else ""
+
+## Ойынды тоқтатпай айтылатын сөз: {ат} орнына балапанның аты
+func chat(list: Array) -> void:
+	ui.bark(list.map(func(q): return [q[0].replace("{ат}", name_), q[1].replace("{ат}", name_)]))
 
 func bark(id: String) -> void:
-	ui.bark(Story1.B[id].map(func(q): return [q[0].replace("{ат}", name_), q[1]]))
+	chat(Story1.B[id])
 	if Story1.B[id][0][0] == "{ат}":
 		sfx("chirp", 1.4 + randf() * .3, -9)
 
@@ -255,6 +266,11 @@ func bit(p: Vector3, t: String, line: Array, snd: String, id := "") -> void:
 		Kit.sparks(n, Color(1, .86, .5), 8, 1.6, .014, {speed = .45, radius = .25})
 		things.append(n)
 	bits.append({p = p, t = t, say = line, snd = snd, mem = id, n = n})
+
+## Көріністің ұсақ заттары. at: [x, z] орнын әлемдегі нүктеге айналдырады
+func keep_bit(list: Array, at: Callable) -> void:
+	for q in list:
+		bit(at.call(q[0]), q[1], q[2], q[3])
 
 func keep(p: Vector3, id: String) -> void:
 	var m: Array = Story1.MEM[id]
@@ -334,6 +350,11 @@ func put(p: Vector3, face: Vector3) -> void:
 	w.me._cam = Vector3.ZERO
 	w.me.on = "foot"
 
+## Баспалдақ не тақтай сияқты жерден биік нәрсенің үстіне қояды
+func put_on(p: Vector3, face: Vector3) -> void:
+	put(p, face)
+	hero.global_position = p
+
 func near(p: Vector3, r: float) -> bool:
 	return flat(hero.global_position - p).length() < r
 
@@ -359,6 +380,8 @@ func gorge_z(p: Vector3) -> float:
 	return (p.x - GORGE.x) * sin(a) + (p.z - GORGE.y) * cos(a)
 
 func _clear() -> void:
+	deep.clear()
+	hammer_k = 0.0
 	for f in foes:
 		f.queue_free()
 	foes.clear()
@@ -582,6 +605,10 @@ func _pose(dt: float) -> void:
 				r.turn("fore" + s, .9)
 		"sit":
 			_sit(r, hero._t)
+		"strike":
+			r.turn("armR", .85 + 1.75 * hammer_k, 0, .1)
+			r.turn("foreR", .5 + .7 * hammer_k)
+			r.turn("spine", -.26 + .16 * hammer_k)
 		"egg":
 			for s in ["L", "R"]:
 				var e := 1.0 if s == "L" else -1.0
@@ -895,6 +922,12 @@ func add_qyrau(p: Vector3, face: Vector3) -> void:
 	Kit.part(s, Kit.box(.19, .028, .04), mat(Color(.35, .30, .24), .4), Vector3(0, .11, 0))
 	Kit.part(s, Kit.cone(.016, .018, .20, 7), mat(Color(.16, .12, .10)))
 	qyrau.set_meta("sword", s)
+	var box := Node3D.new()                        # арқасындағы мұз қорап: ішінде қатқан бір сөз бар (2-тарауда ашылады)
+	qyrau.add_child(box)
+	Kit.part(box, Kit.box(.30, .24, .15), mat(Color(.62, .82, .95, 1.0), .12, .12))
+	for x in [-.10, .10]:
+		Kit.part(box, Kit.box(.035, .25, .16), mat(Color(.24, .15, .09), .7), Vector3(x, 0, 0))
+	qyrau.set_meta("box", box)
 	qyrau.set_meta("mode", "stand")
 	qyrau.extra = _q_pose
 
@@ -942,6 +975,8 @@ func _people(dt: float) -> void:
 	if mv == Vector3.ZERO and q_look != null:
 		var d: Vector3 = q_look - qyrau.global_position
 		qyrau.yaw = lerp_angle(qyrau.yaw, atan2(-d.x, -d.z), 1.0 - exp(-dt * 6.0))
+	var ch := qyrau.rig.at("chest").orthonormalized()
+	(qyrau.get_meta("box") as Node3D).global_transform = ch * Transform3D(Basis.from_euler(Vector3(-.08, 0, 0)), Vector3(0, -.06, .27))
 	var s: Node3D = qyrau.get_meta("sword")
 	if mode in ["guard", "fight"]:
 		var h := qyrau.rig.at("handR")
@@ -1998,8 +2033,6 @@ func _spy(pit: Vector3) -> void:
 	await wait(1.4)
 	await say(Story1.T.spy)
 	await fade(1.0, 1.4)
-	ui.big("Жалғасы бар", 3.4)
-	await wait(3.5)
 
 func _shore() -> void:
 	w.day.hour = 16.7
@@ -2194,3 +2227,16 @@ func _stand(b: WBeast) -> void:
 	b.position.y = g.height(b.position.x, b.position.z)
 	b._pose_ground()
 	b.rig.flush(1.0)
+
+# ================================================================ 8-11. Терең Тау: world/deep.gd
+func _trail() -> void:
+	await deep.trail()
+
+func _forge() -> void:
+	await deep.forge()
+
+func _clock() -> void:
+	await deep.clock()
+
+func _rise() -> void:
+	await deep.rise()

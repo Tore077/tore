@@ -151,6 +151,21 @@ func _fall() -> void:
 	fall.material_override = m
 	add_child(fall)
 
+## Таудың ішінде сырттағы әлем көрінбейді: оны мүлде салмаймыз. at: ішкі жердің ортасы
+var inside := false
+func indoors(on_: bool, at := Vector3.ZERO) -> void:
+	if inside == on_:
+		return
+	inside = on_
+	for k in places.mats:                    # ішінде қар да, мүк те жатпайды
+		(places.mats[k].solid as ShaderMaterial).set_shader_parameter("cave", Vector4(at.x, at.y, at.z, 190.0) if on_ else places.cave)
+	for n in [water, flora, cover, folk, life, storm]:
+		n.visible = not on_
+	for n in places.get_children():
+		if n is MultiMeshInstance3D:
+			var b: AABB = n.custom_aabb
+			n.visible = not on_ or b.size.length() < 2000.0 and b.get_center().distance_to(at) < b.size.length() * .5 + 130.0
+
 func _lake(p: Vector3) -> float:
 	for l in data.lakes:
 		if p.y < l.level + 3.0 and ground.height(p.x, p.z) < l.level and absf(p.x - (float(l.at[0]) * 10.0 - 16500.0) - 700.0) < 900.0 and absf(p.z - (float(l.at[1]) * 10.0 - 8000.0) - 700.0) < 900.0:
@@ -295,13 +310,16 @@ func _process(dt: float) -> void:
 	var p := cam.global_position
 	_weather(p, 99.0 if shots else dt)
 	ground.draw(cam)
-	water.follow(cam)
-	flora.follow(p, 400 if shots else 5)
+	if not inside:
+		water.follow(cam)
+		flora.follow(p, 400 if shots else 5)
 	places.follow(me.focus() if playing else p, dt, day.night())
-	cover.follow(cam, land, 9.0 if shots else dt, day.night(), tale.press if tale and tale.press.w > 0.0 else Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5))
-	folk.follow(p, dt, day.night())
+	if not inside:
+		cover.follow(cam, land, 9.0 if shots else dt, day.night(), tale.press if tale and tale.press.w > 0.0 else Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5))
+		folk.follow(p, dt, day.night())
 	if not shots:
-		life.follow(p, dt)
+		if not inside:
+			life.follow(p, dt)
 		sound.tick(self, dt)
 		_where(dt)
 		_pace(dt)
@@ -346,7 +364,7 @@ func _weather(p: Vector3, dt: float) -> void:
 	if s <= .12 and day.night() > .5 and id in ["tylsym", "sybyr", "pyraq", "qus"]:
 		kind = 4
 		amount = .16 * (1.0 - high)
-	fall.visible = amount > .01
+	fall.visible = amount > .01 and not inside
 	m.set_shader_parameter("kind", float(kind))
 	m.set_shader_parameter("amount", amount)
 	m.set_shader_parameter("day", 1.0 - day.night())

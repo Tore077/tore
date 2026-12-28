@@ -313,7 +313,7 @@ func _story() -> void:
 		w._settings()
 	w.to_tale(from)
 	var t: WTale = w.tale
-	t.bot = {on = true}
+	t.bot = {on = true, rough = w.args.has("rough")}
 	t.ui.auto = true
 	var seen := []
 	var n := 0
@@ -338,7 +338,12 @@ func _story() -> void:
 			seen.append(t.last)
 			if t.last == "lost":
 				lost += 1
+				t.last = "қайта"
+				if lost > 6:
+					ok(false, "%s: бот қайта-қайта жеңіліп жатыр" % from)
+					return
 				rough = false
+				t.bot.rough = false
 		if w.args.has("pics"):                    # арасын салмайды, тек әр --every секундтағы кадрды: баяу компьютерде де тез
 			var ev := int(float(w.args.get("every", "4")) * 30.0)
 			var m := n % ev
@@ -369,7 +374,7 @@ func _story() -> void:
 		t.bot.pet = not rough and t.scene == "gorge" and (t.fuss > .7 or t.bot.get("pet", false) and t.fuss > .1)
 		if t.scene == "storm" and not rough:
 			t.bot.fly = true
-		if rough and t.scene == "shore":
+		if rough and t.scene in ["shore", "rise"]:
 			continue
 		if t.control and t.bot.has("foe") and t.bot.foe:
 			var f: WFoe = t.bot.foe
@@ -387,13 +392,16 @@ func _story() -> void:
 			var d: Vector3 = to_ - t.hero.global_position
 			if Vector2(d.x, d.z).length() > .35:
 				me.look.x = atan2(-d.x, -d.z)
-				me.auto = Vector4(0, 1, 0, 1.0 if rough or t.scene in ["past", "home", "den"] else 0.0)
+				me.auto = Vector4(0, 1, 0, 1.0 if rough or t.scene in ["past", "home", "den", "clock", "rise"] else 0.0)
 			low = minf(low, t.hero.global_position.y - ground(t.hero.global_position))
 	print("  белгілер: ", seen)
 	ok(n < 36000, "сюжет соңына жетті: ойын уақыты %d с" % (n / 30))
-	for q in ["freed", "vow", "notches", "eggs", "born", "trust", "eye", "boss", "spark", "won", "camp", "spy", "end"]:
-		if from == "past" or q in ["boss", "spark", "won", "camp", "spy", "end"]:
-			ok(q in seen, "көрініс болды: " + q)
+	var must := {past = ["freed", "vow"], home = ["notches"], den = ["eggs"], hatch = ["born"], pyraq = ["trust"], storm = ["eye"], shore = ["boss", "spark", "won", "camp", "spy"],
+		trail = ["із 3"], forge = ["tuime", "key"], clock = ["cage", "open"], rise = ["lift", "price", "boy", "end"]}
+	for q in must:
+		if WTale.ORDER.find(q) >= WTale.ORDER.find(from):
+			for k in must[q]:
+				ok(k in seen, "көрініс болды: " + k)
 	if w.args.has("rough"):
 		ok(lost > 0, "ұқыпсыз ойнаса жеңіледі: %d рет" % lost)
 	if w.args.has("all") and from == "past":

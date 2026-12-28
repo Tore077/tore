@@ -65,7 +65,7 @@ func foot(dt: float, dir: Vector3, run: bool, jump: bool, water := 0.0) -> void:
 	if dir.length() > .05:
 		yaw = lerp_angle(yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 10.0))
 	var n := g.normal(p.x, p.z, 1.5)
-	if grounded and n.y < .62 and Vector2(vel.x, vel.z).dot(Vector2(n.x, n.z)) < 0:      # тым тік беткейге шыға алмайды
+	if grounded and p.y - g.height(p.x, p.z) < .4 and n.y < .62 and Vector2(vel.x, vel.z).dot(Vector2(n.x, n.z)) < 0:      # тым тік беткейге шыға алмайды (баспалдақ пен көпірге қатысы жоқ)
 		vel.x *= .25
 		vel.z *= .25
 	var mv := Vector3(vel.x, 0, vel.z) * dt

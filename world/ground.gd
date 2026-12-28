@@ -25,6 +25,7 @@ var _buf := PackedFloat32Array()
 var _planes: Array[Plane]
 var _eye := Vector3.ZERO
 var _n := 0
+var deck := Vector4.ZERO            # x, биіктігі, z, радиусы: сюжеттегі жерден биік алаң (сағаттың беті, көтергіш)
 
 func setup() -> void:
 	var img := Image.new()
@@ -89,7 +90,10 @@ func height(x: float, z: float) -> float:
 	var b := raw.decode_u16(o + 2)
 	var c := raw.decode_u16(o + W * 2)
 	var d := raw.decode_u16(o + W * 2 + 2)
-	return ((a * (1.0 - fx) + b * fx) * (1.0 - fy) + (c * (1.0 - fx) + d * fx) * fy) / 32.0 - 256.0
+	var y := ((a * (1.0 - fx) + b * fx) * (1.0 - fy) + (c * (1.0 - fx) + d * fx) * fy) / 32.0 - 256.0
+	if deck.w > 0.0 and Vector2(x - deck.x, z - deck.z).length_squared() < deck.w * deck.w:
+		return maxf(y, deck.y)
+	return y
 
 func normal(x: float, z: float, d := 4.0) -> Vector3:
 	return Vector3(height(x - d, z) - height(x + d, z), 2.0 * d, height(x, z - d) - height(x, z + d)).normalized()
