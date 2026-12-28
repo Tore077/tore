@@ -65,3 +65,41 @@ static func qyrau() -> Dictionary:
 	m.hair = skin({tone = Color(.52, .68, .82), under = Color(.52, .68, .82), accent = Color(.40, .56, .72), layer = 1.0, size_a = .12, size_b = .05, rough = .6})
 	m.cape = other("cape", {tone = Color(.62, .66, .70), lining = Color(.30, .36, .44)})
 	return m
+
+## Жер аңдары мен құбыжықтар (world/critter.gd)
+static func critter(k: String) -> Dictionary:
+	var horn := skin({tone = Color(.05, .045, .04), under = Color(.42, .36, .27), accent = Color(.12, .10, .08), layer = 1.0, size_a = .5, size_b = .2, rough = .45, horn = 1.0})
+	var dark := skin({tone = Color(.030, .025, .022), under = Color(.030, .025, .022), accent = Color(.05, .04, .035), layer = 3.0, size_a = .3, size_b = .1, bump = .4, rough = .5})
+	match k:
+		"sheep":
+			return {dark = dark, hide = skin({tone = Color(.70, .63, .50), under = Color(.075, .058, .048), accent = Color(.60, .50, .37), layer = 1.0, size_a = .26, size_b = .11, bump = .8, rough = .95, gloss = .1, eye = Vector3(.060, .938, -.655), eye_r = .014, iris = Vector3(.45, .30, .08)})}
+		"deer", "stag":
+			return {dark = dark, horn = skin({tone = Color(.34, .25, .16), under = Color(.34, .25, .16), accent = Color(.52, .43, .31), layer = 5.0, size_a = .4, size_b = .15, bump = .5, rough = .6}),
+				hide = skin({tone = Color(.46, .28, .145), under = Color(.74, .62, .46), accent = Color(.34, .19, .095), layer = 1.0, size_a = .42, size_b = .16, bump = .4, rough = .8, gloss = .25, eye = Vector3(.060, 1.678, -.868), eye_r = .017, iris = Vector3(.05, .025, .012)})}
+		"wolf":
+			return {dark = dark, hide = skin({tone = Color(.40, .38, .355), under = Color(.70, .66, .59), accent = Color(.16, .145, .135), layer = 1.0, size_a = .40, size_b = .15, bump = .8, rough = .9, gloss = .2, eye = Vector3(.066, 1.072, -.826), eye_r = .0135, iris = Vector3(.85, .55, .08)})}
+		"fox":
+			return {dark = dark, hide = skin({tone = Color(.62, .26, .075), under = Color(.80, .72, .62), accent = Color(.42, .12, .03), layer = 1.0, size_a = .30, size_b = .11, bump = .7, rough = .9, gloss = .2, eye = Vector3(.0325, .527, -.406), eye_r = .0075, iris = Vector3(.55, .30, .04)})}
+		"owlbear":
+			return {horn = horn, dark = dark, eye = _ball(Color(1.0, .50, .04), .5), pupil = _ball(Color(.01, .01, .01), 0.0), beak = skin({tone = Color(.50, .36, .15), under = Color(.50, .36, .15), accent = Color(.16, .12, .09), layer = 3.0, size_a = .4, bump = .2, rough = .35}),
+				hide = skin({tone = Color(.29, .175, .095), under = Color(.50, .36, .22), accent = Color(.10, .055, .03), layer = 1.0, size_a = .7, size_b = .26, bump = .9, rough = .92, gloss = .15}),
+				feather = other("feather", {tone = Color(.27, .17, .09), tip = Color(.09, .06, .04), bar = Color(.56, .42, .26)})}
+		"basilisk":
+			return {horn = horn, dark = dark, eye = _ball(Color(.55, 1.0, .15), 2.2), hide = skin({tone = Color(.22, .30, .13), under = Color(.50, .46, .25), accent = Color(.05, .11, .09), layer = 0.0, size_a = 1.0, size_b = .34, bump = 1.1, rough = .48})}
+		"hydra":
+			return {horn = horn, dark = dark, eye = _ball(Color(1.0, .75, .1), 1.6), hide = skin({tone = Color(.07, .24, .22), under = Color(.42, .44, .28), accent = Color(.14, .06, .14), layer = 0.0, size_a = 1.9, size_b = .55, bump = 1.1, rough = .40})}
+		"manticore":
+			return {horn = skin({tone = Color(.10, .035, .02), under = Color(.30, .22, .15), accent = Color(.12, .05, .03), layer = 1.0, size_a = .5, size_b = .2, rough = .4, horn = 1.0}), dark = dark, eye = _ball(Color(.80, .55, .12), .25), pupil = _ball(Color(.01, .01, .01), 0.0), web = other("web", {tone = Color(.22, .045, .035), thru = Color(1.0, .25, .10)}),
+				limb = skin({tone = Color(.24, .07, .04), under = Color(.24, .07, .04), accent = Color(.10, .03, .025), layer = 3.0, size_a = .7, size_b = .25, bump = .7, rough = .6}),
+				mane = other("feather", {tone = Color(.20, .055, .025), bar = Color(.42, .14, .05), hair = 1.0}), hide = skin({tone = Color(.54, .34, .15), under = Color(.58, .38, .26), accent = Color(.36, .16, .05), layer = 1.0, size_a = .5, size_b = .20, bump = .5, rough = .82, gloss = .25})}
+	return {}
+
+static func _ball(c: Color, e: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = .08
+	if e > 0.0:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = e
+	return m

@@ -12,6 +12,11 @@
 Қаріптер:
   Philosopher және Alegreya Sans, SIL Open Font License 1.1 (fonts/ ішіндегі OFL мәтіндері).
 
+Құбыжықтар (үкіаю, мантикора, гидра, василиск), тек идеясы. Денелері мен суреттері осы жобада жасалған:
+  This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC,
+  available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0
+  International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
 Қозғалтқыш:
   Godot Engine 4.4.1, MIT лицензиясы. https://godotengine.org/license
 

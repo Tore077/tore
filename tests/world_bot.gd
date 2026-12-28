@@ -84,6 +84,8 @@ func run() -> void:
 		await _fly(me)
 	if only in ["1", "jayau"]:
 		await _walk(me)
+	if only in ["1", "ang"]:
+		await _beasts(me)
 	if only in ["1", "oryn"]:
 		await _tour(me)
 	print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad, ", ", (Time.get_ticks_msec() - t0) / 1000, " с")
@@ -122,6 +124,47 @@ func _pics(me: WPlayer) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	await pic("home")
+
+## Аңдар: қойшы жақындағанда қайсысы қашады, қайсысы қарсы қарайды
+func _beasts(me: WPlayer) -> void:
+	print("— аңдар")
+	var wd: WWild = w.wild
+	ok(wd.herds.size() > 400, "үйір саны %d" % wd.herds.size())
+	for k in WCritter.KIND:
+		var h := {}
+		for q in wd.herds:
+			if q.k == k and (h.is_empty() or q.n > h.n):
+				h = q
+		if h.is_empty():
+			ok(false, k + " әлемде жоқ")
+			continue
+		me.place(h.at.x + 25.0, h.at.z + 25.0, 0.0, 0.0)
+		me.on = "foot"
+		me.eren.global_position = Vector3(h.at.x + 25.0, w.ground.height(h.at.x + 25.0, h.at.z + 25.0), h.at.z + 25.0)
+		me.dragon.put(Vector3(h.at.x + 900.0, 900.0, h.at.z), 0.0, 0.0)
+		await sec(2)
+		ok(h.live.size() == h.n, "%s: үйірде %d, шыққаны %d" % [k, h.n, h.live.size()])
+		var c: WCritter = h.live[0]
+		me.eren.global_position = c.position + Vector3(4, 0, 4)
+		var a := c.position
+		var near := 1e9
+		var wet := false
+		for i in 120:
+			await get_tree().process_frame
+			for q in h.live:
+				near = minf(near, Vector2(q.position.x - me.eren.global_position.x, q.position.z - me.eren.global_position.z).length())
+				wet = wet or q.position.y < (-1.3 if k == "hydra" else .5)
+		var l := Vector2(c.position.x - me.eren.global_position.x, c.position.z - me.eren.global_position.z).length()
+		if c.k.shy > 0.0:
+			ok(l > 9.0, "%s қашты: %d м" % [k, l])
+		else:
+			ok(c.gaze > .9 and absf(c.ang) < (1.0 if k != "wolf" else 2.3), "%s бұрылып қарады, арасы %.1f м, жылжыды %.1f м" % [k, l, c.position.distance_to(a)])
+		ok(not wet, k + " суға түспеді")
+	wd.tame = true
+	ok(true, "аңдар бітті")
+	me.on = "fly"
+	me.place(9400, -200, 200, 0)
+	await sec(1)
 
 func _fly(me: WPlayer) -> void:
 	print("— ұшу")

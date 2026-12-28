@@ -57,7 +57,7 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 
 ## Файлдар: ашық әлем
 
-- `world/`: жаңа әлем. `world.gd` бәрін жинайды, `ground.gd` жер, `places.gd` қалалар, `life.gd` жаратылыстар, `folk.gd` халық,
+- `world/`: жаңа әлем. `world.gd` бәрін жинайды, `ground.gd` жер, `places.gd` қалалар, `life.gd` жаратылыстар, `wild.gd` мен `critter.gd` жер аңдары мен құбыжықтар (орналасуы, мінезі; тексеру: `--auto=ang`, суреті: `tests/zoo.tscn`, `tests/herds.tscn`), `folk.gd` халық,
   `mount.gd` физикамен ұшатын айдаһар (денесі `scripts/wyrm.gd`), `eren.gd`, `player.gd` ұшу мен жүру, `dragon.gd` ескі айдаһар (`-- --old-dragon`), `ui.gd` мәзір мен карта, `quality.gd` графика деңгейлері.
 - `world/data/`: `tools/world/` есептеп шығарған дайын мәлімет (биіктік, бояу, модельдер, орындар).
 - `tools/world/`: әлемді жасайтын Python. Реті: `coast → relief → ground → ground2 → pack → props → places → paint → pack → scatter`,

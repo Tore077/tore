@@ -12,6 +12,7 @@ var flora := WFlora.new()
 var cover := WCover.new()
 var places := WPlaces.new()
 var life := WLife.new()
+var wild := WWild.new()
 var storm := WStorm.new()
 var folk := WFolk.new()
 var tale: WTale                     # сюжет жүріп жатса
@@ -121,6 +122,10 @@ func _build() -> void:
 	await _say(.88, "Жаратылыстар оянып жатыр")
 	add_child(life)
 	life.setup(ground, data, flora)
+	add_child(wild)
+	wild.setup(ground, data, places, _lake)
+	if ui:
+		wild.met.connect(ui.say.bind(6.0))
 	add_child(folk)
 	folk.setup(ground, places)
 	_fall()
@@ -159,7 +164,7 @@ func indoors(on_: bool, at := Vector3.ZERO) -> void:
 	inside = on_
 	for k in places.mats:                    # ішінде қар да, мүк те жатпайды
 		(places.mats[k].solid as ShaderMaterial).set_shader_parameter("cave", Vector4(at.x, at.y, at.z, 190.0) if on_ else places.cave)
-	for n in [water, flora, cover, folk, life, storm]:
+	for n in [water, flora, cover, folk, life, wild, storm]:
 		n.visible = not on_
 	for n in places.get_children():
 		if n is MultiMeshInstance3D:
@@ -320,6 +325,8 @@ func _process(dt: float) -> void:
 	if not shots:
 		if not inside:
 			life.follow(p, dt)
+			wild.tame = tale != null
+			wild.follow(p, dt, me.focus(), me.on != "foot")
 		sound.tick(self, dt)
 		_where(dt)
 		_pace(dt)
@@ -441,6 +448,7 @@ func _shots() -> void:
 		if args.has("life"):
 			for i in 40:
 				life.follow(cam.global_position, .25)
+				wild.follow(cam.global_position, .05, Vector3(1e6, 0, 0) if not args.has("near") else cam.global_position, false)
 		var t := Time.get_ticks_msec()
 		for i in int(args.get("frames", "6")):
 			await get_tree().process_frame
