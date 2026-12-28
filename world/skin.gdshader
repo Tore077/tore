@@ -4,7 +4,7 @@ render_mode depth_draw_opaque;
 // Тері, жүн, мата: сүйекке байланған дененің бастапқы орны (CUSTOM0) бойынша үш жақтан түсіріледі, тігісі көрінбейді.
 uniform sampler2DArray skins : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 tone : source_color = vec3(.10, .09, .085); uniform vec3 under : source_color = vec3(.32, .20, .13); uniform vec3 accent : source_color = vec3(.35, .10, .06);
-uniform float shave = 0.; uniform float layer = 3.; uniform float size_a = 1.1; uniform float size_b = .32; uniform float bump = 1.; uniform float rough = .55; uniform float gloss = .5; uniform float glow = 0.; uniform vec3 eye = vec3(0., -99., 0.); uniform float eye_r = .02; uniform vec3 iris = vec3(.35, .18, .03); uniform float horn = 0.;
+uniform float shave = 0.; uniform float layer = 3.; uniform float size_a = 1.1; uniform float size_b = .32; uniform float bump = 1.; uniform float rough = .55; uniform float gloss = .5; uniform float glow = 0.; uniform vec3 hot = vec3(0.); uniform vec3 eye = vec3(0., -99., 0.); uniform float eye_r = .02; uniform vec3 iris = vec3(.35, .18, .03); uniform float horn = 0.;
 varying vec3 rp; varying vec3 rn;
 void vertex() { rp = CUSTOM0.xyz; rn = horn > .5 ? NORMAL : COLOR.rgb * 2. - 1.; }
 vec4 tri(vec3 p, vec3 k, float l, out vec3 g) {
@@ -16,6 +16,6 @@ void fragment() {
 	if (shave > .5 && rp.y < 1.70 && rp.z < -.035) discard;          // бала Ереннің сақалы жоқ
 	vec3 n0 = normalize(rn), k = pow(abs(n0), vec3(5.)); k /= k.x + k.y + k.z + 1e-5; vec3 g1, g2; vec4 a = tri(rp / size_a, k, layer, g1), b = tri(rp / size_b, k, layer, g2); float be = horn > .5 ? COLOR.r : COLOR.a; float far = smoothstep(10., 70., length(VERTEX));
 	vec3 c = mix(tone, under, smoothstep(.15, .8, be)); float m = vnoise(rp.xz * 1.7 + rp.y) * .6 + vnoise(rp.yz * 4.3) * .4; c = mix(c, accent, smoothstep(.52, .80, m) * .55 * (1. - be)); c *= (.42 + a.w * 1.15) * mix(.6 + b.w * .8, 1., far); c *= mix(.45, 1.1, a.z);
-	ALBEDO = c; vec3 v = to_view((g1 * 1.2 + g2 * .7 * (1. - far)) * bump, rp, VERTEX); float vl = length(v); NORMAL = normalize(NORMAL + v * min(1., 1.6 / max(vl, .001))); ROUGHNESS = clamp(rough + (.5 - a.z) * .35, .1, 1.); SPECULAR = gloss; AO = mix(.5, 1., a.z); EMISSION = accent * glow * pow(max(0., .5 - a.z) * 2., 2.);
+	ALBEDO = c; vec3 v = to_view((g1 * 1.2 + g2 * .7 * (1. - far)) * bump, rp, VERTEX); float vl = length(v); NORMAL = normalize(NORMAL + v * min(1., 1.6 / max(vl, .001))); ROUGHNESS = clamp(rough + (.5 - a.z) * .35, .1, 1.); SPECULAR = gloss; AO = mix(.5, 1., a.z); EMISSION = accent * glow * pow(max(0., .5 - a.z) * 2., 2.); if (hot.r > 0.) { float w = far * be * (.02 + .10 * smoothstep(.35, .7, b.w)) + pow(smoothstep(.52, .16, a.z), 2.) * smoothstep(.35, .75, vnoise(rp.xz * .9 + rp.y * .7) * .7 + .3 * be) + be * .16 * smoothstep(.62, .30, a.z); EMISSION += hot * w * (.75 + .25 * sin(wind.w * 1.1 + rp.z * .8)); }
 	vec3 e = vec3(abs(rp.x), rp.yz) - eye; float ed = length(e); if (ed < eye_r) { ALBEDO = mix(vec3(.01), iris, smoothstep(eye_r * .45, eye_r * .8, ed)); ROUGHNESS = .08; NORMAL = normalize(NORMAL); }
 }

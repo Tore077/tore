@@ -36,6 +36,7 @@ var herds := []                          # {k, at, n, seed, live: []}
 var top := 26                            # бір мезгілде ең көбі
 var tame := false                        # сюжет жүріп жатса, қорқыныштылары шықпайды
 var lake := Callable()
+var lord := Callable()                    # қасиетті айдаһар қасында ма
 var _full := {}                          # үй мен тас тұрған жер, 4 метрлік торкөз
 var _near := []
 var _n := 0
@@ -172,6 +173,9 @@ func follow(p: Vector3, dt: float, foe: Vector3, high: bool) -> void:
 		left -= h.live.size()
 		for j in h.live.size():
 			var c: WCritter = h.live[j]
+			if (_n + j) % 20 == 0 and lord.is_valid():
+				var a: Variant = lord.call(c.position)
+				c.awe = a if a != null else Vector3(1e6, 0, 0)
 			c.see(foe, high)
 			var l := c.position.distance_to(p)
 			var skip := 1 if l < 70.0 else 2 if l < 160.0 else 4

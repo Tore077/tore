@@ -43,6 +43,14 @@ static func folded(r: WRig) -> Dictionary:
 	for k in ["L", "R"]:
 		var e := 1.0 if k == "L" else -1.0
 		var out := Vector3(e, .25, 0)
+		if r.id.has("h_arm" + k):                # дала айдаһарының артқы қанаты
+			w["h_arm" + k] = [Vector3(e * .30, .34, .88), out]
+			w["h_fore" + k] = [Vector3(e * .08, .14, -.98), out]
+			w["h_thumb" + k] = [Vector3(e * .2, -.5, -.8), out]
+			for i in 4:
+				var h: String = "h_" + ["fa", "fb", "fc", "fd"][i]
+				w[h + k] = [Vector3(e * (.08 - i * .03), -.12 - i * .10, .98 - i * .03), out]
+				w[h + "2" + k] = [Vector3(e * (.01 - i * .04), -.18 - i * .13, .97 - i * .06), out]
 		w["arm" + k] = [Vector3(e * .42, .50, .76), out]
 		w["fore" + k] = [Vector3(e * .10, .26, -.96), out]
 		w["thumb" + k] = [Vector3(e * .2, -.5, -.8), out]

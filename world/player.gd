@@ -24,6 +24,9 @@ var alone := false                  # сюжет: айдаһары әлі жоқ
 var eye_h := 1.62
 var reach := 4.0
 var jumps := true
+var bow_t := 0.0                    # бас иіп тұрған уақыты
+var shrine := Callable()            # E басылғанда ата айдаһарға бас ию керек пе
+var can_bow := Callable()
 
 func setup(ground: WGround, camera: Camera3D) -> void:
 	g = ground
@@ -84,6 +87,10 @@ func prompt() -> String:
 		return "Бос орын   ұшу          E   түсу" if dragon.speed < 3.0 else ""
 	if on == "foot":
 		var d := dragon.global_position.distance_to(eren.global_position)
+		if bow_t > 0.0:
+			return ""
+		if d >= 7.5 and can_bow.is_valid() and can_bow.call():
+			return "E   бас ию"
 		return "E   айдаһарға міну" if d < 7.5 and dragon.mode == WDragon.GROUND else "Q   айдаһарды шақыру" if d > 60.0 and dragon.mode == WDragon.GROUND else ""
 	return ""
 
@@ -146,6 +153,12 @@ func tick(dt: float) -> void:
 				eren.grounded = true
 		"foot":
 			water = lake.call(eren.global_position) if lake.is_valid() else 0.0
+			if bow_t > 0.0:
+				bow_t -= dt
+				dir = Vector3.ZERO
+				up = 0.0
+				if bow_t <= 0.0:
+					eren.extra = Callable()
 			eren.foot(dt, dir * slow, run and slow > .9, up > .5 and jumps, water)
 			if alone:
 				_camera(dt, run)
@@ -158,9 +171,31 @@ func tick(dt: float) -> void:
 				dragon.fetch_step(dt, eren.global_position + Vector3(cos(eren.yaw), 0, -sin(eren.yaw)) * 5.5)
 			else:
 				dragon.ground_step(dt, Vector3.ZERO, false)
-				if press_e and far < 7.5:
+				if press_e and far < 7.5 and bow_t <= 0.0:
 					on = "ride"
+				elif press_e and bow_t <= 0.0 and shrine.is_valid():
+					shrine.call()
 	_camera(dt, run)
+
+## Бір тізерлеп, басын иеді
+func kneel(yaw: float) -> void:
+	bow_t = 4.6
+	eren.vel = Vector3.ZERO
+	eren.extra = func(dt: float):
+		eren.yaw = lerp_angle(eren.yaw, yaw, 1.0 - exp(-dt * 6.0))
+		var k := smoothstep(0.0, .8, 4.6 - bow_t) * smoothstep(0.0, .8, bow_t)
+		eren.rig.sk.position.y -= .40 * k
+		eren.rig.turn("thighL", 1.45 * k)
+		eren.rig.turn("shinL", -1.50 * k)
+		eren.rig.turn("thighR", -.10 * k)
+		eren.rig.turn("shinR", -1.45 * k)
+		eren.rig.turn("footR", -.5 * k)
+		eren.rig.turn("spine", -.22 * k)
+		eren.rig.turn("chest", -.26 * k)
+		eren.rig.turn("neck", -.25 * k)
+		eren.rig.turn("head", -.35 * k)
+		eren.rig.turn("armL", .75 * k, 0, -.15)
+		eren.rig.turn("foreL", .9 * k)
 
 func _come(far: float) -> void:
 	note.emit("Айдаһар ысқырығыңды естіді")

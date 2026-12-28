@@ -13,6 +13,7 @@ var cover := WCover.new()
 var places := WPlaces.new()
 var life := WLife.new()
 var wild := WWild.new()
+var sacred := WSacred.new()
 var storm := WStorm.new()
 var folk := WFolk.new()
 var tale: WTale                     # сюжет жүріп жатса
@@ -66,6 +67,7 @@ func _ready() -> void:
 		me.place(p.x, p.z, 130.0, c.get_value("a", "yaw", .6))
 		day.hour = c.get_value("a", "hour", 9.0)
 		_seen = c.get_value("a", "seen", {})
+		sacred.known = c.get_value("a", "known", {})
 		(ui.menu.get_meta("first") as Button).text = "Ұшуды жалғастыру"
 	else:
 		me.place(9400.0, -200.0, 150.0, -.7)
@@ -91,6 +93,9 @@ func _build() -> void:
 		p.wx = p.at[0] * 10.0 - 16500.0
 		p.wz = p.at[1] * 10.0 - 8000.0
 		places_list.append(p)
+	for k in WSacred.ELDERS:                 # бес атаның ғибадат орны картада да тұрады
+		var e: Dictionary = WSacred.ELDERS[k]
+		places_list.append({id = "ata_" + k, n = e.name, t = "nest", x = "Ғибадат орны. Бұрын адамдар осында келіп, айдаһардың атасына сый қоятын. Жанына жаяу барып, бас и.", k = null, wx = e.at.x, wz = e.at.y, mx = (e.at.x + 16500.0) / 10.0, my = (e.at.y + 8000.0) / 10.0, at = [(e.at.x + 16500.0) / 10.0, (e.at.y + 8000.0) / 10.0], dir = rad_to_deg(e.yaw + PI)})
 	places_list.sort_custom(func(a, b): return WUi.RANK[a.t] < WUi.RANK[b.t])
 	WTex.begin()
 	await _say(.10, "Таулар көтеріліп жатыр")
@@ -126,12 +131,28 @@ func _build() -> void:
 	wild.setup(ground, data, places, _lake)
 	if ui:
 		wild.met.connect(ui.say.bind(6.0))
+	add_child(sacred)
+	sacred.setup(self, ground)
+	for e in sacred.old:                    # әр атаның қасында оған үйренген аңдар жайылады
+		var r := RandomNumberGenerator.new()
+		r.seed = hash(e.k)
+		for i in 30:
+			var v: Vector2 = Vector2(e.altar.x, e.altar.z) + Vector2.from_angle(r.randf() * TAU) * r.randf_range(26.0, 70.0)
+			if Vector2(e.pos.x, e.pos.z).distance_to(v) > 13.0 * e.size and wild._flat(v.x, v.y, 6.0):
+				wild._herd("deer", v, 5, r)
+				break
+	wild.lord = sacred.lord
+	life.heard = sacred._voice
+	if ui:
+		sacred.met.connect(ui.say.bind(7.0))
 	add_child(folk)
 	folk.setup(ground, places)
 	_fall()
 	add_child(me)
 	me.setup(ground, cam)
 	me.lake = _lake
+	me.shrine = sacred.bow
+	me.can_bow = sacred.can_bow
 	add_child(sound)
 	if not shots:
 		sound.setup()
@@ -164,7 +185,7 @@ func indoors(on_: bool, at := Vector3.ZERO) -> void:
 	inside = on_
 	for k in places.mats:                    # ішінде қар да, мүк те жатпайды
 		(places.mats[k].solid as ShaderMaterial).set_shader_parameter("cave", Vector4(at.x, at.y, at.z, 190.0) if on_ else places.cave)
-	for n in [water, flora, cover, folk, life, wild, storm]:
+	for n in [water, flora, cover, folk, life, wild, sacred, storm]:
 		n.visible = not on_
 	for n in places.get_children():
 		if n is MultiMeshInstance3D:
@@ -253,6 +274,7 @@ func _save() -> void:
 	c.set_value("a", "yaw", me.heading())
 	c.set_value("a", "hour", day.hour)
 	c.set_value("a", "seen", _seen)
+	c.set_value("a", "known", sacred.known)
 	c.save("user://saqtau.cfg")
 
 func _notification(what: int) -> void:
@@ -321,10 +343,14 @@ func _process(dt: float) -> void:
 	places.follow(me.focus() if playing else p, dt, day.night())
 	if not inside:
 		cover.follow(cam, land, 9.0 if shots else dt, day.night(), tale.press if tale and tale.press.w > 0.0 else Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5))
+		folk.lord = me.dragon.global_position if args.has("lord") or not shots and tale == null and me.on != "foot" and me.up_of(me.dragon.global_position) < 170.0 else Vector3(1e6, 0, 0)
 		folk.follow(p, dt, day.night())
 	if not shots:
 		if not inside:
-			life.follow(p, dt)
+			life.mates = {} if tale or me.on != "fly" else sacred.known
+			life.follow(p, dt, me.focus(), day.night())
+			sacred.off = tale != null
+			sacred.follow(p, dt, me.focus(), me.on == "foot")
 			wild.tame = tale != null
 			wild.follow(p, dt, me.focus(), me.on != "foot")
 		sound.tick(self, dt)
@@ -360,7 +386,7 @@ func _weather(p: Vector3, dt: float) -> void:
 	_air[0] = lerpf(_air[0], lerpf(a[0], 1.0, high * .7), k)
 	_air[1] = lerpf(_air[1], a[1] * (1.0 - high * .6), k)
 	_air[2] = _air[2].lerp(a[2], k)
-	_air[3] = lerpf(_air[3], 0.0 if _quiet(p) else a[3], k)
+	_air[3] = lerpf(_air[3], 0.0 if _quiet(p) else a[3] * (1.0 - .9 * sacred.hush), k)
 	day.haze = lerpf(_air[0], 26.0, s * s)
 	day.gloom = lerpf(_air[1], .97, s)
 	day.haze_col = _air[2].lerp(Color(.33, .37, .43), s)
@@ -447,8 +473,41 @@ func _shots() -> void:
 			_pose(int(v[6]), v[7] if v.size() > 7 else 0.0, deg_to_rad(v[8]) if v.size() > 8 else 0.0)
 		if args.has("life"):
 			for i in 40:
-				life.follow(cam.global_position, .25)
+				life.follow(cam.global_position, .25, cam.global_position, day.night())
+				sacred.follow(cam.global_position, .4, cam.global_position, args.has("foot"))
+				if args.has("bow") and i > 14 and sacred.near:
+					sacred.near.bent = true
 				wild.follow(cam.global_position, .05, Vector3(1e6, 0, 0) if not args.has("near") else cam.global_position, false)
+		if args.has("lord"):                  # қала халқы бас иіп тұр
+			me.dragon.put(cam.global_position - cam.global_basis.z * 30.0 + Vector3(0, 40, 0), cam.rotation.y, 30.0)
+			folk.lord = me.dragon.global_position
+			for i in 40:
+				folk.follow(cam.global_position, .1, 0.0)
+			var best := {}                    # ең жақын адамның алдына барамыз
+			for m in folk.men:
+				if best.is_empty() or Vector2(m.x - cam.global_position.x, m.z - cam.global_position.z).length() < Vector2(best.x - cam.global_position.x, best.z - cam.global_position.z).length():
+					best = m
+			if best:
+				var at := Vector3(best.x, ground.height(best.x, best.z) + .9, best.z)
+				var d := Vector3(-sin(best.yaw + .9), .22, -cos(best.yaw + .9))
+				cam.global_position = at + d * 4.2
+				cam.look_at(at)
+		if args.has("hero") and sacred.near:  # Ерен атаның алдында тізерлеп тұр
+			var e: Dictionary = sacred.near
+			var q: Vector3 = e.altar + e.f * 5.0
+			me.eren.visible = true
+			me.eren.global_position = Vector3(q.x, ground.height(q.x, q.z), q.z)
+			me.eren.vel = Vector3.ZERO
+			me.kneel(e.yaw + PI)
+			me.bow_t = 2.3
+			for i in 30:
+				me.eren.foot(.05, Vector3.ZERO, false, false, -99.0)
+		if args.has("over"):                  # төбеден өтіп барады
+			sacred.send(args.over, cam.global_position)
+			sacred._way[1] = -cam.global_basis.z * Vector3(1, 0, 1)
+			sacred._way[0] = cam.global_position - sacred._way[1] * 640.0
+			for i in 212:
+				sacred._pass(.1, cam.global_position, true)
 		var t := Time.get_ticks_msec()
 		for i in int(args.get("frames", "6")):
 			await get_tree().process_frame

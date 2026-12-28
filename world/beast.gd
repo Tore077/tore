@@ -17,9 +17,12 @@ var fold := {}
 var last := Vector3.ZERO
 var wyrm := false
 var step := 0.0
+var ang_ := -1.0
 var goal := Vector3.ZERO
 var pause := 0.0
 var sleep := false
+var lie := -1.0                      # 1: жатыр, бірақ басы көтерілген (doze-дан бөлек)
+var foot := 2.42                    # денесінің ортасынан жерге дейін
 var doze := -1.0                    # 0 ояу, 1 ұйқыда (сюжет өзі береді)
 
 func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
@@ -27,8 +30,12 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 	kind = k
 	size = s
 	add_child(rig)
-	wyrm = k == "wyrm"
-	if wyrm:
+	wyrm = k == "wyrm" or k == "drake"
+	if k == "drake":                     # бес түрдің әрқайсысының өз денесі
+		rig.build("drake", look + "_0", WLook.drake(look), look + "_1")
+		foot = WMesh.info("drake")[look + "_0"].foot
+		fold = WDragon.folded(rig)
+	elif wyrm:
 		rig.build("wyrm", "wyrm_0", WLook.wyrm(look), "wyrm_1")
 		fold = WDragon.folded(rig)
 	else:
@@ -42,6 +49,7 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 		fold = rig.aim(w)
 	rig.scale = Vector3.ONE * s
 	t = randf() * 60.0
+	ang_ = t * v / rad
 
 func tick(dt: float, detail: bool) -> void:
 	t += dt
@@ -57,7 +65,8 @@ func tick(dt: float, detail: bool) -> void:
 		rig.flush(1.0 - exp(-dt * 10.0))
 
 func _soar(dt: float) -> void:
-	var a := t * v / rad
+	ang_ += dt * v / rad
+	var a := ang_
 	var r := rad * (1.0 + .28 * sin(a * .5 + 1.0) + .12 * sin(a * 1.7))
 	var p := home + Vector3(cos(a) * r, 0, sin(a) * r)
 	var low := maxf(g.height(p.x, p.z), 0.0)
@@ -88,6 +97,17 @@ func _pose_air() -> void:
 				rig.turn(n + k, 0, e * a * .10 * c * i, e * a * .28 * sin(ph - 1.2 - i * .1))
 				rig.turn(n + "2" + k, 0, 0, e * a * .24 * sin(ph - 1.7 - i * .1))
 			rig.turn("thumb" + k)
+			if rig.id.has("h_arm" + k):              # артқы қанаты сәл кешігіп соғады
+				var h := ph - 1.1
+				rig.turn("h_arm" + k, a * .14 * cos(h), e * a * .12 * cos(h), e * (a * .50 * sin(h) - .02))
+				rig.turn("h_fore" + k, 0, e * -a * .2 * maxf(0.0, cos(h)), e * (a * .34 * sin(h - .7) - .04))
+				for i in 4:
+					rig.turn("h_" + ["fa", "fb", "fc", "fd"][i] + k, 0, 0, e * a * .26 * sin(h - 1.2 - i * .1))
+			if rig.id.has("f_thigh" + k):            # тас айдаһарының алдыңғы аяғы
+				rig.turn("f_thigh" + k, .75)
+				rig.turn("f_shin" + k, -.55)
+				rig.turn("f_foot" + k, .8)
+				rig.turn("f_toe" + k, .7)
 			rig.turn("thigh" + k, .95)
 			rig.turn("shin" + k, -.30)
 			rig.turn("foot" + k, 1.05)
@@ -123,7 +143,20 @@ func _pose_air() -> void:
 		if rig.id.has("tail1"):
 			rig.turn("tail1", .15 * sin(t * 1.3 - .6), sin(t * .8 - .6) * .20)
 
+var _foe := Vector3(1e6, 0, 0)
+var _shy := 0.0
+func scare(p: Vector3, r: float) -> void:
+	_foe = p
+	_shy = r
+
 func _walk(dt: float) -> void:
+	var run := Vector2(position.x - _foe.x, position.z - _foe.z)
+	if run.length() < _shy:                                  # қорқақ түрі қашады
+		var q := position + Vector3(run.x, 0, run.y).normalized() * 45.0
+		if g.height(q.x, q.z) > 1.5:
+			goal = Vector3(q.x, 0, q.z)
+			pause = 999.0
+	var fast := 5.0 if run.length() < _shy * 2.2 else 1.0
 	pause -= dt
 	var d := goal - position
 	d.y = 0
@@ -141,23 +174,25 @@ func _walk(dt: float) -> void:
 						break
 				pause = 999.0
 		elif pause > 100.0 or pause < 0.0:
-			sp = 1.6 * sqrt(size)
+			sp = 1.6 * sqrt(size) * fast
 			rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-dt * 1.6))
 	var f := Vector3(-sin(rotation.y), 0, -cos(rotation.y))
 	position += f * sp * dt
 	step += sp * dt * 2.1 / size
 	bank = lerpf(bank, sp, 1.0 - exp(-dt * 4.0))
-	position.y = g.height(position.x, position.z) + (2.42 * size if wyrm else 0.0)
+	position.y = g.height(position.x, position.z) + (foot * size if wyrm else 0.0)
 	var n := g.normal(position.x, position.z, 3.0)
 	rotation.x = lerpf(rotation.x, asin(clampf(-n.dot(f), -1, 1)) * .7, 1.0 - exp(-dt * 3.0))
 
 func _pose_ground() -> void:
 	var z := doze if doze >= 0.0 else float(sleep)
 	var m := clampf(bank / 1.4, 0, 1)
+	var low := z
+	z = maxf(z, lie)
 	var br := sin(t * 1.2 + home.x)
 	for b in fold:
 		rig.pose[b] = fold[b]
-	rig.position.y = br * .012 * size - 1.55 * size * z
+	rig.position.y = br * .012 * size - (foot - .87) * size * z
 	for k in ["L", "R"]:
 		var q := step + (0.0 if k == "L" else PI)
 		if wyrm:
@@ -165,6 +200,12 @@ func _pose_ground() -> void:
 			rig.turn("shin" + k, -maxf(0.0, cos(q)) * .7 * m - .55 * z)
 			rig.turn("foot" + k, maxf(0.0, cos(q)) * .5 * m + .5 * z)
 			rig.turn("toe" + k, .6 * z)
+			if rig.id.has("f_thigh" + k):
+				var f := q + PI * .55
+				rig.turn("f_thigh" + k, sin(f) * .34 * m + .9 * z)
+				rig.turn("f_shin" + k, -maxf(0.0, cos(f)) * .6 * m - .5 * z)
+				rig.turn("f_foot" + k, maxf(0.0, cos(f)) * .5 * m + .5 * z)
+				rig.turn("f_toe" + k, .6 * z)
 		elif rig.id.has("fleg" + k):
 			rig.turn("thigh" + k, sin(q) * .42 * m)
 			rig.turn("shin" + k, -maxf(0.0, cos(q)) * .55 * m)
@@ -172,7 +213,6 @@ func _pose_ground() -> void:
 			rig.turn("fleg" + k, sin(q + PI * .5) * .42 * m)
 			rig.turn("claw" + k, -maxf(0.0, cos(q + PI * .5)) * .7 * m)
 	if wyrm:
-		var low := z
 		for i in 5:
 			rig.turn("neck%d" % i, lerpf(.10 - i * .05 + br * .012, [-.55, -.30, -.12, .05, .10][i] + br * .02, low), lerpf(sin(t * .21 + i * .2) * .09, .26, low))
 		rig.turn("head", lerpf(-.15, .32, low), lerpf(sin(t * .23) * .2, .1, low))

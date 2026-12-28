@@ -9,6 +9,7 @@ var men := []
 var sets := []
 var most := 130
 var spots := []
+var lord := Vector3(1e6, 0, 0)          # төбеден өтіп бара жатқан айдаһар: халық тоқтап, бас иеді
 
 func setup(ground: WGround, places: WPlaces) -> void:
 	g = ground
@@ -57,6 +58,12 @@ func follow(p: Vector3, dt: float, night: float) -> void:
 			var q: Dictionary = men[i]
 			var w: PackedVector2Array = q.path
 			var v: float = q.v
+			var bow: float = q.get("bow", 0.0)
+			var awe: bool = q.has("x") and Vector2(lord.x - float(q.x), lord.z - float(q.z)).length() < 105.0 + 40.0 * float(q.hue)
+			bow = move_toward(bow, 1.0 if awe else 0.0, dt * (1.1 + q.hue) * (1.0 if awe else .35))
+			q.bow = bow
+			if bow > 0.0:
+				v = 0.0
 			if v > 0.0:
 				q.t += q.dir * v * dt
 				if q.t < 0.0 or q.t > q.len:
@@ -75,6 +82,10 @@ func follow(p: Vector3, dt: float, night: float) -> void:
 				continue
 			d *= q.dir
 			var to := atan2(-d.x, -d.y) if v > 0.0 else float(q.face)
+			q.x = at.x
+			q.z = at.y
+			if bow > 0.0:
+				to = atan2(-(lord.x - at.x), -(lord.z - at.y)) if awe else float(q.yaw)
 			q.yaw = lerp_angle(q.yaw, to, 1.0 - exp(-dt * 5.0))
 			q.ph += dt * v * 4.4 / BODY[q.race].y
 			var l := Vector3(at.x, y, at.y).distance_to(p)
@@ -86,7 +97,7 @@ func follow(p: Vector3, dt: float, night: float) -> void:
 			var co := cos(q.yaw)
 			var si := sin(q.yaw)
 			var z: Vector3 = BODY[q.race] * q.k
-			b[j].append_array([co * z.x, 0, si * z.z, at.x, 0, z.y, 0, y, -si * z.x, 0, co * z.z, at.y, q.hue, q.ph, q.race, v])
+			b[j].append_array([co * z.x, 0, si * z.z, at.x, 0, z.y, 0, y, -si * z.x, 0, co * z.z, at.y, q.hue, q.ph, q.race, v if bow <= 0.0 else -smoothstep(0.0, 1.0, bow)])
 			n[j] += 1
 	for j in 4:
 		sets[j].visible_instance_count = n[j]

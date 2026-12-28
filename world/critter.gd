@@ -25,6 +25,8 @@ var turn_ := 0.0
 var calm := 0.0
 var ang := 0.0                           # ойыншы қай жақта (өз бағытына қарағанда)
 var ftilt := 0.0
+var awe := Vector3(1e6, 0, 0)            # қасиетті айдаһар: соған қарап иіледі
+var bend := 0.0
 
 func setup(ground_: WGround, name_: String, _look := "", s := 1.0) -> void:
 	g = ground_
@@ -107,6 +109,13 @@ func tick(dt: float, detail: bool) -> void:
 		else:
 			dir = d.normalized()
 			want = float(k.walk) * sqrt(size) * (2.4 if d.length() > 40.0 else 1.0)
+	var bow := awe.x < 9e5 and kind != "hydra"
+	bend = move_toward(bend, 1.0 if bow and absf(sp) < .6 else 0.0, dt * .8)
+	if bow:
+		want = 0.0
+		fear = 0.0
+		gaze = 0.0
+		dir = Vector3(awe.x - position.x, 0, awe.z - position.z).normalized()
 	sp = move_toward(sp, want, dt * (float(k.run) * (1.6 if fear > 0.0 else .8)))
 	var yaw0 := rotation.y
 	if dir != Vector3.ZERO:
@@ -136,7 +145,9 @@ func tick(dt: float, detail: bool) -> void:
 	var close := bold > 0.0 and seen and l < bold * 1.7 + b and calm <= 0.0
 	rear = move_toward(rear, 1.0 if close and absf(sp) < 1.0 and kind in ["owlbear", "manticore"] and sin(t * .8) > -.2 else 0.0, dt * 1.5)
 	if detail:
-		_pose_all(close)
+		_pose_all(close and not bow)
+		if bend > 0.0 and rig.id.has("fleg" + "L") and kind != "hydra":
+			_kneel(smoothstep(0.0, 1.0, bend))
 		rig.flush(1.0 - exp(-dt * 12.0))
 
 func _dry(p: Vector3) -> bool:
@@ -151,6 +162,20 @@ func _pick() -> Vector3:
 		if _dry(q) and g.normal(q.x, q.z, 6.0).y > .84:
 			return Vector3(q.x, 0, q.z)
 	return Vector3.ZERO
+
+## Алдыңғы тізесін бүгіп, басын жерге салады
+func _kneel(q: float) -> void:
+	var h := float(k.leg) * size
+	rig.position.y -= .16 * h * q
+	rig.turn("hips", -.36 * q)
+	for s in ["L", "R"]:
+		rig.turn("thigh" + s, .36 * q)
+		rig.turn("shin" + s, -.30 * q)
+		rig.turn("paw" + s, .30 * q)
+		rig.turn("fleg" + s, 1.05 * q)
+		rig.turn("claw" + s, -2.05 * q)
+	rig.turn("neck", -.75 * q)
+	rig.turn("head", .45 * q)
 
 func _fast() -> float:
 	return smoothstep(float(k.walk) * 1.6, float(k.run) * .8, absf(sp))

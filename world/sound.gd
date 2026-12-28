@@ -9,6 +9,7 @@ var _step := 0.0
 func setup() -> void:
 	for n in ["sea", "birds", "night", "storm", "flame"]:
 		_loop(n, "res://world/data/%s.wav" % n)
+	_loop("hum", "res://world/data/hum.wav")
 	_loop("wind", "res://sounds/wind.wav")
 	_loop("calm", "res://sounds/calm.wav")
 	for i in 8:
@@ -49,18 +50,21 @@ func tick(w, dt: float) -> void:
 	var fly := me.on == "fly" or me.on == "land"
 	var up := me.up_of(p)
 	var sp := me.dragon.speed if fly else 0.0
-	_to("wind", clampf(sp / 95.0, 0, 1) * .75 + clampf(up / 500.0, 0, 1) * .12 + w.day.storm * .16, dt)
+	_to("wind", clampf(sp / 95.0, 0, 1) * .75 + clampf(up / 500.0, 0, 1) * .12 + w.day.storm * .16 * (1.0 - w.sacred.hush), dt)
 	loops.wind.pitch_scale = lerpf(.8, 1.5, clampf(sp / 110.0, 0, 1))
+	var hu: float = w.sacred.hush                  # қасиетті айдаһардың қасында бәрі тынады
+	var still := 1.0 - hu
+	_to("hum", hu * .42, dt)
 	var h: float = w.ground.height(p.x, p.z)
 	var coast: float = 1.0 - clampf((h - 1.0) / 14.0, 0, 1)
 	_to("sea", coast * clampf(1.0 - up / 260.0, 0, 1) * .55, dt)
 	var wood: float = 1.0 if w.land in ["sybyr", "taj", "qus", "tylsym", "pyraq", "aral", "alyp", "griffin"] else .15
 	var low := clampf(1.0 - up / 110.0, 0, 1) * (1.0 if h > 1.0 else 0.0)
-	_to("birds", wood * low * (1.0 - w.day.night()) * .42, dt)
-	_to("night", wood * low * w.day.night() * .30, dt)
+	_to("birds", wood * low * (1.0 - w.day.night()) * .42 * still, dt)
+	_to("night", wood * low * w.day.night() * .30 * still, dt)
 	_to("storm", w.storm.deep * .95, dt)
 	_to("flame", me.dragon.hot * .8, dt)
-	_to("calm", .16 if w.ui.state != "play" else .055, dt)
+	_to("calm", .16 if w.ui.state != "play" else .055 * still, dt)
 	for e in me.dragon.heard():                    # физикалық айдаһар: қанаты мен аяғы қашан соқса, дыбысы сонда
 		if e[0] == "gust" and me.on != "foot":
 			hit("res://world/data/flap.wav", linear_to_db(.25 + .55 * me.dragon.flap), e[1] * randf_range(1.1, 1.35))

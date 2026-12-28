@@ -8,6 +8,7 @@ var g: WGround
 var head: PackedInt32Array
 var blob: PackedByteArray
 var base := 0
+var open := []                      # [ортасы, радиусы]: ағаш өспейтін алаңдар (қасиетті орындар)
 var live := {}                      # шаршы -> MultiMeshInstance3D
 var data := {}                      # шаршы -> PackedFloat32Array
 var far_mat: ShaderMaterial
@@ -96,6 +97,16 @@ func _load(c: int) -> PackedFloat32Array:
 		var o := head[c * 3]
 		var n := head[c * 3 + 2]
 		data[c] = blob.slice(base + o, base + o + head[c * 3 + 1]).decompress(n * 64, FileAccess.COMPRESSION_DEFLATE).to_float32_array() if n else PackedFloat32Array()
+		var mid_ := Vector2((c % CW + .5) * CELL - 16500.0, (c / CW + .5) * CELL - 8000.0)
+		for q in open:
+			if mid_.distance_to(q[0]) > float(q[1]) + CELL * .75:
+				continue
+			var a: PackedFloat32Array = data[c]
+			var b := PackedFloat32Array()
+			for i in range(0, a.size(), 16):
+				if Vector2(a[i + 3], a[i + 11]).distance_to(q[0]) > float(q[1]):
+					b.append_array(a.slice(i, i + 16))
+			data[c] = b
 	return data[c]
 
 ## budget: бір кадрда неше шаршы жүктеуге болады

@@ -86,6 +86,8 @@ func run() -> void:
 		await _walk(me)
 	if only in ["1", "ang"]:
 		await _beasts(me)
+	if only in ["1", "ata"]:
+		await _sacred(me)
 	if only in ["1", "oryn"]:
 		await _tour(me)
 	print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad, ", ", (Time.get_ticks_msec() - t0) / 1000, " с")
@@ -124,6 +126,72 @@ func _pics(me: WPlayer) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	await pic("home")
+
+## Қасиетті айдаһарлар: ояну, тыныштық, бас ию, аңдар мен халық, төбеден өтетін алып
+func _sacred(me: WPlayer) -> void:
+	print("— аталар")
+	var s: WSacred = w.sacred
+	s.known = {}
+	for e in s.old:
+		var p: Vector3 = e.altar + e.f * 16.0
+		me.dragon.put(Vector3(p.x + 160.0, 700.0, p.z), 0.0, 0.0)
+		me.on = "foot"
+		me.eren.global_position = Vector3(p.x, w.ground.height(p.x, p.z), p.z)
+		me.eren.vel = Vector3.ZERO
+		await sec(1)
+		me.dragon.put(Vector3(p.x + 160.0, w.ground.height(p.x + 160.0, p.z), p.z), 0.0, 0.0, true)
+		ok(e.node != null, e.name + " орнында")
+		ok(e.altar.y > .8 and w._lake(e.altar) < e.altar.y, "%s құрғақ жерде, %.0f м" % [e.name, e.altar.y])
+		await sec(9)
+		ok(e.wake > .9 and s.hush > .8, "%s оянды, тыныштық %.2f" % [e.name, s.hush])
+		var h: Vector3 = s.head_of(e)
+		var top: float = h.y - w.ground.height(h.x, h.z)
+		ok(top > 1.2 * e.size, "%s басын көтерді: %.1f м" % [e.name, top])
+		var deer := 0
+		var bent := 0
+		for q in w.wild.herds:
+			for c in q.live:
+				if Vector2(c.position.x - e.pos.x, c.position.z - e.pos.z).length() < 200.0:
+					deer += 1
+					bent += int(c.bend > .8)
+		ok(deer == 0 or bent > deer / 2, "%s: қасындағы аң %d, иілгені %d" % [e.name, deer, bent])
+		ok(s.can_bow() and me.prompt().contains("бас ию"), "%s: бас июге болады (%s)" % [e.name, me.prompt()])
+		ok(s.bow(), "Ерен бас иді")
+		await sec(6)
+		h = s.head_of(e)
+		var low: float = h.y - w.ground.height(h.x, h.z)
+		ok(low < top * .72 and low > 0.1 * e.size, "%s басын иді: %.1f м" % [e.name, low])
+		ok(me.bow_t <= 0.0 and not me.eren.extra.is_valid(), "Ерен орнынан тұрды")
+	ok(s.known.size() == 5, "бес ата таныды")
+	# төбеден өтетін алып
+	me.eren.global_position = Vector3(10000, w.ground.height(10000, -300), -300)
+	await sec(8)
+	s.send("fire", me.eren.global_position)
+	var near := 1e9
+	var hush := 0.0
+	for i in 60 * 48:
+		await get_tree().process_frame
+		if s.over:
+			near = minf(near, s.over.position.distance_to(me.eren.global_position))
+			hush = maxf(hush, s.hush)
+	ok(near > 35.0 and near < 75.0 and hush > .9 and s.over == null, "алып төбеден өтті: %.0f м, тыныштық %.2f" % [near, hush])
+	# қала халқы: айдаһар төмен ұшса, бас иеді
+	var town: Dictionary
+	for q in w.places_list:
+		if q.t == "city":
+			town = q
+			break
+	me.on = "fly"
+	me.place(town.wx, town.wz, 60.0, 0.0)
+	var most := 0
+	for i in 200:
+		await get_tree().process_frame
+		me.dragon.put(Vector3(town.wx, w.ground.height(town.wx, town.wz) + 60.0, town.wz), 0.0, 0.0)
+		var n := 0
+		for m in w.folk.men:
+			n += int(m.get("bow", 0.0) > .8)
+		most = maxi(most, n)
+	ok(most > 8, "%s: бас иген адам %d / %d" % [town.n, most, w.folk.men.size()])
 
 ## Аңдар: қойшы жақындағанда қайсысы қашады, қайсысы қарсы қарайды
 func _beasts(me: WPlayer) -> void:

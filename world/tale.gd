@@ -875,9 +875,9 @@ func _baby(dt: float) -> void:
 func add_ulan(z: float) -> void:
 	ulan = WBeast.new()
 	add_child(ulan)
-	ulan.setup(g, "wyrm", "ulan", 1.45)
+	ulan.setup(g, "drake", "ulan", 1.45)
 	ulan.position = spot("ungir", -8.0, -37.0)
-	ulan.position.y += 2.42 * 1.45
+	ulan.position.y += ulan.foot * 1.45
 	var to := spot("ungir", 1.5, -14.0) - ulan.position
 	ulan.rotation.y = atan2(-to.x, -to.z)
 	ulan.doze = z

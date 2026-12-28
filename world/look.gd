@@ -8,6 +8,13 @@ static func skin(p: Dictionary) -> ShaderMaterial:
 		m.set_shader_parameter(k, p[k])
 	return m
 
+## Нағыз тас: жердің жартас текстурасымен
+static func rock(p: Dictionary) -> ShaderMaterial:
+	p.layer = 0.0
+	var m := skin(p)
+	m.set_shader_parameter("skins", load("res://world/data/tiles.webp"))
+	return m
+
 static func other(shader: String, p := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/%s.gdshader" % shader)
@@ -39,6 +46,46 @@ static func wyrm(k: String) -> Dictionary:
 	return {skin = skin({tone = c[0], under = c[1], accent = c[2], layer = 3.0, size_a = 1.5, size_b = .42, bump = 1.1, rough = .50}),
 		horn = skin({tone = Color(.05, .045, .04), under = Color(.30, .26, .20), accent = Color(.12, .10, .08), layer = 1.0, size_a = 1.0, size_b = .3, rough = .42, horn = 1.0}),
 		web = other("web", {tone = c[3], thru = c[4]}), eye = eye}
+
+## Бес түрдің және қарт Ұланның өз денесі (tools/world/drakes.py): терісі WYRM кестесінен, қосымшасы осы жерден
+static func drake(k: String) -> Dictionary:
+	var m := wyrm(k)
+	var c: Array = WYRM[k]
+	match k:
+		"ice":
+			m.skin = skin({tone = c[0], under = c[1], accent = c[2], layer = 3.0, size_a = 1.2, size_b = .34, bump = .9, rough = .30, gloss = .7})
+			m.horn = skin({tone = Color(.30, .42, .52), under = Color(.75, .85, .92), accent = Color(.3, .5, .65), layer = 1.0, size_a = 1.0, size_b = .3, rough = .25, horn = 1.0})
+			var g := StandardMaterial3D.new()
+			g.albedo_color = Color(.42, .74, .92)
+			g.roughness = .06
+			g.metallic_specular = .9
+			g.emission_enabled = true
+			g.emission = Color(.10, .42, .70)
+			g.emission_energy_multiplier = .35
+			g.rim_enabled = true
+			g.rim = .8
+			g.backlight_enabled = true
+			g.backlight = Color(.35, .65, .8)
+			m.gem = g
+		"stone":
+			m.web = other("web", {tone = Color(.34, .30, .25), thru = c[4]})
+			m.skin = skin({tone = Color(.33, .31, .28), under = Color(.46, .43, .37), accent = c[2], layer = 3.0, size_a = 2.6, size_b = .8, bump = 1.8, rough = .92, gloss = .2})
+			m.rock = rock({tone = Color(.20, .19, .175), under = Color(.42, .40, .35), accent = Color(.17, .23, .08), size_a = 2.4, size_b = .7, bump = 1.3, rough = .95, gloss = .15, horn = 1.0})
+			m.moss = other("feather", {tone = Color(.13, .22, .05), bar = Color(.30, .36, .10), hair = 1.0})
+		"fire":
+			m.skin = skin({tone = c[0], under = c[1], accent = Color(.05, .02, .02), layer = 3.0, size_a = 1.7, size_b = .5, bump = 1.4, rough = .5, hot = Vector3(4.0, .75, .07)})
+			m.horn = skin({tone = Color(.035, .025, .022), under = Color(.35, .10, .03), accent = Color(.10, .03, .02), layer = 1.0, size_a = 1.0, size_b = .3, rough = .38, horn = 1.0})
+		"wood":
+			m.web = other("web", {tone = Color(.22, .30, .10), thru = c[4]})
+			m.skin = skin({tone = Color(.20, .25, .11), under = Color(.42, .40, .22), accent = c[2], layer = 5.0, size_a = 1.5, size_b = .5, bump = .9, rough = .85, gloss = .2})
+			m.bark = skin({tone = Color(.16, .10, .055), under = Color(.34, .25, .14), accent = Color(.14, .20, .06), layer = 5.0, size_a = .7, size_b = .25, bump = 1.0, rough = .9, gloss = .15, horn = 1.0})
+			m.leaf = other("feather", {tone = Color(.12, .27, .045), tip = Color(.42, .30, .05), bar = Color(.28, .42, .08)})
+		"steppe":
+			m.skin = skin({tone = c[0], under = c[1], accent = c[2], layer = 1.0, size_a = .9, size_b = .30, bump = .8, rough = .7, gloss = .35})
+			m.mane = other("feather", {tone = Color(.42, .22, .05), bar = Color(.80, .52, .16), hair = 1.0})
+		"ulan":
+			m.mane = other("feather", {tone = Color(.42, .46, .42), bar = Color(.72, .76, .70), hair = 1.0})
+	return m
 
 static func eren() -> Dictionary:
 	return {cloth = skin({tone = Color(.17, .145, .12), under = Color(.17, .145, .12), accent = Color(.14, .115, .095), layer = 2.0, size_a = .35, size_b = .9, rough = .95, gloss = .15}),
