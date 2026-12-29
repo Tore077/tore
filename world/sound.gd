@@ -2,6 +2,7 @@ class_name WSound extends Node
 ## Жел, теңіз, орман, түн, дауыл дыбысы және қанат қағысы.
 var loops := {}
 var shots: Array[AudioStreamPlayer] = []
+var mood := .055                     # күй қаншалық қатты естіледі (сюжет өзгертеді)
 var _i := 0
 var _flap := 0.0
 var _step := 0.0
@@ -64,7 +65,7 @@ func tick(w, dt: float) -> void:
 	_to("night", wood * low * w.day.night() * .30 * still, dt)
 	_to("storm", w.storm.deep * .95, dt)
 	_to("flame", me.dragon.hot * .8, dt)
-	_to("calm", .16 if w.ui.state != "play" else .055 * still, dt)
+	_to("calm", .16 if w.ui.state != "play" else mood * still, dt)
 	for e in me.dragon.heard():                    # физикалық айдаһар: қанаты мен аяғы қашан соқса, дыбысы сонда
 		if e[0] == "gust" and me.on != "foot":
 			hit("res://world/data/flap.wav", linear_to_db(.25 + .55 * me.dragon.flap), e[1] * randf_range(1.1, 1.35))

@@ -2,7 +2,7 @@ class_name WTale extends Node3D
 ## Сюжеттің бірінші бөлігі ашық әлемнің өзінде (сценарийі docs/birinshi-bolik.md, мәтіні scripts/story1.gd).
 signal frame
 const SAVE := "user://tale.cfg"
-const ORDER := ["past", "home", "den", "hatch", "gorge", "pyraq", "storm", "shore", "trail", "forge", "clock", "rise"]
+const ORDER := ["past", "home", "den", "hatch", "gorge", "pyraq", "storm", "shore", "trail", "forge", "clock", "rise", "fog", "dream", "wake"]
 const BAG := {Шоқ = "Шоқты", Көмбе = "Көмбені", Аждар = "Аждарды"}
 # Шатқал: tools/world/places.py ішіндегі shatqal() осымен бірдей
 const GORGE := Vector2(12480, -20)
@@ -76,6 +76,10 @@ var soft: OmniLight3D               # кино кезінде камерадан
 var lost := ""                      # Терең Тауда қалған естелік
 var hammer_k := 0.0                 # балға сермеу: 1 көтерілген, 0 соқты
 var deep: WDeep                     # 1-тараудың екінші бөлігі: world/deep.gd
+var mist: WMist                     # 1-тараудың үшінші бөлігі: world/mist.gd
+var baby_run := 0.0                 # балапан жерде қанша жылдам жүреді (0: көрініске қарай)
+var baby_doze := 0.0                # балапан ұйықтап жатыр ма: 0..1
+var baby_hold := Callable()         # балапанды біреу ұстап тұр: орнын осы береді
 var stuck := false                  # Ұланның басы құдықта
 var _open := true
 
@@ -92,6 +96,7 @@ func _init(world) -> void:
 	hero = w.me.eren
 	ui = WTalk.new(w.ui)
 	deep = WDeep.new(self)
+	mist = WMist.new(self)
 	w.ui.hud.add_child(ui)
 
 func start(from := "") -> void:
@@ -129,6 +134,7 @@ func close() -> void:
 	w.me.alone = false
 	w.me.slow = 1.0
 	w.me.jumps = true
+	w.me.runs = true
 	w.me.eye_h = 1.62
 	w.me.reach = 4.0
 	w.me.dragon.visible = true
@@ -154,7 +160,7 @@ func _run(from: String) -> void:
 	mark("end")
 	w.end_tale()
 	w.ui.show_state("play")
-	w.ui.say("Терең Тау аяқталды. Естелік: %d / 5. Жалғасы: Тұман" % mem.size(), 10.0)
+	w.ui.say("Тұман артта қалды. Естелік: %d / 5. Жалғасы: Мәңгі ағаш" % mem.size(), 10.0)
 
 func _store(at: String) -> void:
 	var c := ConfigFile.new()
@@ -199,6 +205,7 @@ func tick(dt: float) -> void:
 	_ulan(dt)
 	_people(dt)
 	deep.tick(dt)
+	mist.tick(dt)
 	_flames(dt)
 	if cine:
 		# Ойыншының камерасы әр кадрда орнын қайта қояды (me.tick), сондықтан кадрдың өз орны _cin ішінде жүреді
@@ -252,7 +259,7 @@ func hint(t: String) -> void:
 	ui.base = t
 
 func aim(id: String) -> void:
-	ui.goal.text = "Мақсат: " + Story1.GOAL.get(id, Story2.GOAL.get(id, "")) if id != "" else ""
+	ui.goal.text = "Мақсат: " + Story3.GOAL.get(id, Story1.GOAL.get(id, Story2.GOAL.get(id, ""))) if id != "" else ""
 
 ## Ойынды тоқтатпай айтылатын сөз: {ат} орнына балапанның аты
 func chat(list: Array) -> void:
@@ -371,6 +378,10 @@ func gorge_z(p: Vector3) -> float:
 
 func _clear() -> void:
 	deep.clear()
+	mist.clear()
+	baby_run = 0.0
+	baby_doze = 0.0
+	baby_hold = Callable()
 	hammer_k = 0.0
 	for f in foes:
 		f.queue_free()
@@ -419,6 +430,7 @@ func _clear() -> void:
 	ui._chat_t = 0.0
 	w.me.slow = 1.0
 	w.me.jumps = true
+	w.me.runs = true
 	w.me.eye_h = 1.62
 	w.me.reach = 4.0
 
@@ -628,6 +640,8 @@ func _pose(dt: float) -> void:
 				r.turn("fore" + s, .9)
 		"sit":
 			_sit(r, hero._t)
+		"perch":
+			WMist.perch(hero, 1.0, hero._t)
 		"strike":
 			r.turn("armR", .85 + 1.75 * hammer_k, 0, .1)
 			r.turn("foreR", .5 + .7 * hammer_k)
@@ -867,15 +881,17 @@ func _baby(dt: float) -> void:
 		return
 	baby.t += dt
 	baby.bank = 0.0
-	baby.doze = 0.0
-	if baby_at == "shoulder":
+	baby.doze = move_toward(maxf(baby.doze, 0.0), baby_doze, dt * .5)
+	if baby_hold.is_valid():
+		baby.global_transform = baby_hold.call()
+	elif baby_at == "shoulder":
 		var c := hero.rig.at("chest")
 		var b := Basis(Vector3.UP, hero.global_rotation.y) if pose != "lie" else hero.global_basis.orthonormalized()
 		baby.global_transform = Transform3D(b, c * Vector3(.20, .235, -.02) + Vector3(0, 2.42 * baby.size, 0))
 	else:
 		var d := flat(baby_spot - baby.position)
 		if d.length() > .12:
-			var v := minf(4.6 if scene in ["hatch", "past"] and control else 1.1, d.length() * 3.0)
+			var v := minf(baby_run if baby_run > 0.0 else 4.6 if scene in ["hatch", "past"] and control else 1.1, d.length() * 3.0)
 			baby.position += d.normalized() * v * dt
 			baby.step += v * dt * 2.1 / baby.size * .35
 			baby.bank = 1.4
@@ -987,7 +1003,7 @@ func _people(dt: float) -> void:
 				best.damage(minf(2.5, best.hp - 4.0) if best.hp > 4.0 else 0.0)   # соңғы соққыны ойыншыға қалдырады
 	if qyrau.has_meta("goal"):
 		var d := flat(qyrau.get_meta("goal") - qyrau.global_position)
-		mv = d.normalized() * .8 if d.length() > .3 else Vector3.ZERO
+		mv = d.normalized() * minf(qyrau.get_meta("pace", .8), d.length() * 1.6) if d.length() > .3 else Vector3.ZERO
 	qyrau.foot(dt, mv, run, false)
 	if mv == Vector3.ZERO and q_look != null:
 		var d: Vector3 = q_look - qyrau.global_position
@@ -2282,3 +2298,13 @@ func _clock() -> void:
 
 func _rise() -> void:
 	await deep.rise()
+
+# ================================================================ 1-тараудың үшінші бөлігі: Тұман мен Қайсар (world/mist.gd)
+func _fog() -> void:
+	await mist.fog()
+
+func _dream() -> void:
+	await mist.dream()
+
+func _wake() -> void:
+	await mist.wake()

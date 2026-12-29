@@ -24,6 +24,7 @@ var alone := false                  # сюжет: айдаһары әлі жоқ
 var eye_h := 1.62
 var reach := 4.0
 var jumps := true
+var runs := true                    # false: жүгіре алмайды (тұман, түс)
 var bow_t := 0.0                    # бас иіп тұрған уақыты
 var shrine := Callable()            # E басылғанда ата айдаһарға бас ию керек пе
 var can_bow := Callable()
@@ -102,7 +103,7 @@ func tick(dt: float) -> void:
 	var mv := Vector2(float(key(KEY_D)) - float(key(KEY_A)), float(key(KEY_W)) - float(key(KEY_S))) + Vector2(pad(JOY_AXIS_LEFT_X), -pad(JOY_AXIS_LEFT_Y)) + Vector2(auto.x, auto.y)
 	mv = mv.limit_length(1.0)
 	var up := float(key(KEY_SPACE) or (free and Input.is_joy_button_pressed(0, JOY_BUTTON_A))) - float(key(KEY_C) or key(KEY_CTRL) or (free and Input.is_joy_button_pressed(0, JOY_BUTTON_B))) + auto.z
-	var run := key(KEY_SHIFT) or pad(JOY_AXIS_TRIGGER_RIGHT) > .3 or auto.w > .5
+	var run := (key(KEY_SHIFT) or pad(JOY_AXIS_TRIGGER_RIGHT) > .3 or auto.w > .5) and (runs or on != "foot")
 	var act := key(KEY_E) or (free and Input.is_joy_button_pressed(0, JOY_BUTTON_Y))
 	var call_ := key(KEY_Q) or (free and Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_UP))
 	var j := Vector2(pad(JOY_AXIS_RIGHT_X), pad(JOY_AXIS_RIGHT_Y)) * dt * 2.4 * sens

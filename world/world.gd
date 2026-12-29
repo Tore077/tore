@@ -52,6 +52,7 @@ func _ready() -> void:
 		ui = WUi.new(self)
 		add_child(ui)
 		ui.show_state("load")
+	get_viewport().disable_3d = args.has("at")          # сынақ суреті (--at): жүктеліп жатқанда 3D салынбайды, тез шығады
 	await _build()
 	ready_ = true
 	if shots:
@@ -349,6 +350,8 @@ func _process(dt: float) -> void:
 		water.follow(cam)
 		flora.follow(p, 400 if shots else 5)
 	places.follow(me.focus() if playing else p, dt, day.night())
+	for m in places.glows:
+		m.set_shader_parameter("murk", day.murk)
 	if not inside:
 		cover.follow(cam, land, 9.0 if shots else dt, day.night(), tale.press if tale and tale.press.w > 0.0 else Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5), flora.around)
 		folk.lord = me.dragon.global_position if args.has("lord") or not shots and tale == null and me.on != "foot" and me.up_of(me.dragon.global_position) < 170.0 else Vector3(1e6, 0, 0)
@@ -405,7 +408,7 @@ func _weather(p: Vector3, dt: float) -> void:
 	if s <= .12 and day.night() > .5 and id in ["tylsym", "sybyr", "pyraq", "qus"]:
 		kind = 4
 		amount = .16 * (1.0 - high)
-	fall.visible = amount > .01 and not inside
+	fall.visible = amount > .01 and not inside and day.murk < .002          # қою тұманда ұшқан тозаң көрінбейді
 	m.set_shader_parameter("kind", float(kind))
 	m.set_shader_parameter("amount", amount)
 	m.set_shader_parameter("day", 1.0 - day.night())

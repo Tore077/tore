@@ -61,9 +61,9 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
   `mount.gd` физикамен ұшатын айдаһар (денесі `scripts/wyrm.gd`), `eren.gd`, `player.gd` ұшу мен жүру, `dragon.gd` ескі айдаһар (`-- --old-dragon`), `ui.gd` мәзір мен карта, `quality.gd` графика деңгейлері.
 - `world/data/`: `tools/world/` есептеп шығарған дайын мәлімет (биіктік, бояу, модельдер, орындар).
 - `tools/world/`: әлемді жасайтын Python. Реті: `coast → relief → ground → ground2 → pack → props → places → paint → pack → scatter`,
-  бөлек: `tiles, skins, skynoise, treepack, wyrm, beings, folk, sounds`. Аралық файлдары `build/world/` ішінде.
+  бөлек: `tiles, skins, skynoise, treepack, wyrm, beings, sounds, sounds_mist` (соңғысы: қоңырау, қорыл, бесік жыры). Аралық файлдары `build/world/` ішінде.
   `people.py` (адамдар, MakeHuman) пен `sew.py` (шапан, жаға, бұрым), `crowd.py` (қала халқының жеңіл денелері, `people.py`-ға сүйенеді), `leaves.py` (жапырақ, ағаштың басы, алыс ағаштың суреті, орман өсімдігі; `crown`-нан кейін `far`-ды да қайта іске қос), `walls.py` (үйдің сегіз материалы), `texts.py` (атлас мәтіні ғана өзгерсе).
-  Заттар: `props_a.py` (үй, жәшік, арба), `props_b.py` (ірі құрылыс, Жүрексағат), `props_c.py`, `props_d.py` (қойшының үйі), `props_e.py` (сюжеттің ұсақ заттары), ортақ бөлшектері `bits.py`. Бәрін жинайтын `props.py`. Көру: `godot --path . res://tests/things.tscn -- --out=ҚАЛТА --only=tos,tor` (әр зат үш жақтан).
+  Заттар: `props_a.py` (үй, жәшік, арба), `props_b.py` (ірі құрылыс, Жүрексағат), `props_c.py`, `props_d.py` (қойшының үйі), `props_e.py` (сюжеттің ұсақ заттары), `props_f.py` (батпақ, қайықтар, шамдар, Қайсардың заттары, түстегі үйлер), ортақ бөлшектері `bits.py`. Бәрін жинайтын `props.py`. Көру: `godot --path . res://tests/things.tscn -- --out=ҚАЛТА --only=tos,tor` (әр зат үш жақтан).
 - `skin.gdshader`, `person.gdshader`, `hair.gdshader`: адамның терісі, киімі, шашы (денесін `look.gd` құрайды, `rig.gd` қозғайды). `world/fx.gd`: кино әсерлері (күн сәулесі, шаң, кино түсі), әрқайсысының баптауда қосқышы бар, тексеру: `--auto=aser`.
 - `atlas/`: әлем картасы (`world.js` ішінде барлық орынның мәтіні).
 - `unreal/`: Unreal жобасының жоспары, тексерілмеген.
@@ -71,7 +71,8 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 
 ## Файлдар: сюжет
 
-- `scripts/story1.gd`: бірінші бөліктің барлық диалогы. Кодқа тимей өзгертуге болады.
+- Ашық әлемдегі сюжет: `world/tale.gd` (алғашқы сегіз көрініс және ортақ құралдар: кадр, диалог, өлшеуіш), `world/deep.gd` (Терең Тау), `world/mist.gd` (Тұман мен Қайсар). Мәтіндері: `scripts/story1.gd`, `story2.gd`, `story3.gd`, кодқа тимей өзгертуге болады. Сценарийлері: `docs/birinshi-bolik.md`, `docs/tuman.md`.
+- Төмендегісі ескі нұсқа (`main.tscn`), мәтінін `story1.gd`-мен бөліседі:
 - `scripts/part1.gd`: жеті көріністің барысы мен механикасы.
 - `scripts/main.gd`: басқару, камера, шайқас. `scripts/ui.gd`, `ui/`: экран.
 - `scripts/land.gd`: ашық жердің негізі (рельеф, шөп, шырша, су). `jaylau.gd`, `coast.gd` осыдан шығады.
@@ -88,8 +89,10 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 ```
 godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto --windowed    # бот әлемді аралап шығады
 godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto=suiet --windowed    # сюжетті басынан аяғына дейін ойнайды
-#   --from=home|den|hatch|gorge|pyraq|storm|shore|trail|forge|clock|rise: осы көріністен; --one: тек соны; --all: бес естелікті де жинайды; --rough: ұқыпсыз ойнап, жеңілуді тексереді; --auto=mazir: сақтау мен жалғастыру
-#   --pics --every=4 --q=1 --out=қалта: әр 4 секунд сайын сурет (headless емес)
+#   --from=home|den|hatch|gorge|pyraq|storm|shore|trail|forge|clock|rise|fog|dream|wake: осы көріністен; --one: тек соны; --all: бес естелікті де жинайды; --rough: ұқыпсыз ойнап, жеңілуді тексереді; --auto=mazir: сақтау мен жалғастыру
+#   --stage=n: көріністің ішіндегі n-ші жерден (shore: boss, meet; fog: 1-5 шам; dream: 1 Түйме, 2 Гүлімай, 3 Қайсар, 4 есік, 5 қашу, 6 қоңырау)
+#   --pics --every=4 --q=1 --out=қалта: әр 4 секунд сайын сурет (headless емес); --pics --at=3,12.5: тек осы секундтарда, тез
+GODOT=godot tools/check/story.sh fog:--one "fog:--one --rough" dream:--one wake:--one      # бірнеше көріністі қатар тексереді
 godot --headless --fixed-fps 60 --path . -s tests/soar.gd      # айдаһардың жылдамдығы, қонуы, шақырғанда келуі: шын жерде өлшейді
 godot --headless --path . --fixed-fps 30 res://main.tscn -- --bot=part1         # бот бірінші бөлікті таза өтеді
 godot --headless --path . --fixed-fps 30 res://main.tscn -- --bot=loud          # қателесіп ойнайды: өлім мен қайта тұруды тексереді

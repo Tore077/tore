@@ -44,7 +44,7 @@ func tick(dt: float) -> void:
 			var mv := Vector3.ZERO
 			if m.has_meta("goal"):
 				var d := WTale.flat(m.get_meta("goal") - m.global_position)
-				mv = d.normalized() * .9 if d.length() > .35 else Vector3.ZERO
+				mv = d.normalized() * minf(m.get_meta("pace", .9), d.length() * 1.8) if d.length() > .35 else Vector3.ZERO
 			m.foot(dt, mv, m.has_meta("fast"), false)
 
 # ---------------------------------------------------------------- адамдар

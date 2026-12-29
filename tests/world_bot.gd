@@ -501,6 +501,15 @@ func _story() -> void:
 		if w.args.has("pics"):                    # арасын салмайды, тек әр --every секундтағы кадрды: баяу компьютерде де тез
 			var ev := int(float(w.args.get("every", "4")) * 30.0)
 			var m := n % ev
+			if w.args.has("at"):                  # --at=5,12.5: тек осы секундтарда
+				m = 0
+				var left := false
+				for q in String(w.args.at).split_floats(","):
+					left = left or n < int(q * 30.0) + 2
+					if n > int(q * 30.0) - 4 and n < int(q * 30.0):
+						m = ev - int(q * 30.0) + n
+				if not left:                      # соңғы сурет түсті: қалғанын ойнап отырмайды
+					return
 			get_viewport().disable_3d = m < ev - 3
 			if m == ev - 1:
 				await RenderingServer.frame_post_draw
@@ -528,7 +537,7 @@ func _story() -> void:
 		t.bot.pet = not rough and t.scene == "gorge" and (t.fuss > .7 or t.bot.get("pet", false) and t.fuss > .1)
 		if t.scene == "storm" and not rough:
 			t.bot.fly = true
-		if rough and t.scene in ["shore", "rise"]:
+		if rough and t.scene in ["shore", "rise", "fog"]:
 			continue
 		if t.control and t.bot.has("foe") and t.bot.foe:
 			var f: WFoe = t.bot.foe
@@ -545,13 +554,21 @@ func _story() -> void:
 						to_ = b.p
 			var d: Vector3 = to_ - t.hero.global_position
 			if Vector2(d.x, d.z).length() > .35:
+				if t.bot.get("gaze") != null:          # артына қарап тұрып жүреді (Албасты)
+					var gz: Vector3 = t.bot.gaze - t.hero.global_position
+					me.look = Vector2(atan2(-gz.x, -gz.z), -.05)
+					var fw := Vector2(-sin(me.look.x), -cos(me.look.x))
+					var dn := Vector2(d.x, d.z).normalized()
+					me.auto = Vector4(dn.dot(Vector2(-fw.y, fw.x)), dn.dot(fw), 0, 0)
+					continue
 				me.look.x = atan2(-d.x, -d.z)
 				me.auto = Vector4(0, 1, 0, 1.0 if rough or t.scene in ["past", "home", "den", "clock", "rise"] else 0.0)
 			low = minf(low, t.hero.global_position.y - ground(t.hero.global_position))
 	print("  белгілер: ", seen)
 	ok(n < 36000, "сюжет соңына жетті: ойын уақыты %d с" % (n / 30))
 	var must := {past = ["freed", "vow"], home = ["notches"], den = ["eggs"], hatch = ["born"], pyraq = ["trust"], storm = ["eye"], shore = ["boss", "spark", "won", "camp", "spy"],
-		trail = ["із 3"], forge = ["tuime", "key"], clock = ["cage", "open"], rise = ["lift", "price", "boy", "end"]}
+		trail = ["із 3"], forge = ["tuime", "key"], clock = ["cage", "open"], rise = ["lift", "price", "boy"],
+		fog = ["шам 5", "ұйқы 3", "бала", "eyes"], dream = ["қате tuime", "қате gul", "қате boy", "таңдау", "белгі", "шындық", "қоңырау соғылды"], wake = ["оянды", "тор", "жылу", "еркін", "ысқырық", "топ", "ата-ана", "соңы", "end"]}
 	for q in must:
 		if WTale.ORDER.find(q) >= WTale.ORDER.find(from):
 			for k in must[q]:

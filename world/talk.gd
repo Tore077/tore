@@ -30,6 +30,7 @@ var tip_t := 0.0
 var title := ""                     # «Мың жыл бұрын» сияқты үлкен жазу
 var title_t := 0.0
 var title_n := 1.0
+var lids := 0.0                     # қабақ: 0 көзі ашық, 1 жұмулы
 var _shown := 0.0
 var _dark := 0.0
 
@@ -153,6 +154,8 @@ func tick(dt: float) -> void:
 
 func _paint() -> void:
 	var s := art.size
+	if lids > .01:
+		_lids(s)
 	if chat.visible and chat.text != "":
 		_plate(chat.text, 25, chat.position.y + 17.0, 1.0)
 	if tip_t > 0.0 and want_bars < .5 and not talking and not asking:
@@ -189,6 +192,25 @@ func _paint() -> void:
 			var d := Vector2.RIGHT.rotated(k * PI / 2)
 			art.draw_line(c + d * r, c + d * (r + 8.0), Color(WUi.INK, .85), 2.0, true)
 		art.draw_circle(c, 1.7, WUi.INK)
+
+## Жұмылып бара жатқан қабақ: үстінен де, астынан да иілген қараңғы шет түседі
+func _lids(s: Vector2) -> void:
+	var o := (1.0 - lids) * 1.9
+	var ink := Color(.012, .010, .014)
+	var soft := s.y * lerpf(.16, .05, lids)
+	for i in 28:
+		var a := i / 28.0
+		var b := (i + 1) / 28.0
+		var ya := s.y * (.505 - o * .5 * (1.25 - .55 * pow(a * 2.0 - 1.0, 2.0)))
+		var yb := s.y * (.505 - o * .5 * (1.25 - .55 * pow(b * 2.0 - 1.0, 2.0)))
+		for f in [false, true]:                      # f: астыңғы қабақ
+			var q := [Vector2(a * s.x, -2.0), Vector2(b * s.x, -2.0), Vector2(b * s.x, yb), Vector2(a * s.x, ya), Vector2(b * s.x, yb + soft), Vector2(a * s.x, ya + soft)]
+			if f:
+				q = q.map(func(v): return Vector2(v.x, s.y - v.y))
+			if maxf(ya, yb) > -2.0:
+				art.draw_colored_polygon(PackedVector2Array([q[0], q[1], Vector2(q[2].x, maxf(q[2].y, .0) if not f else minf(q[2].y, s.y)), Vector2(q[3].x, maxf(q[3].y, .0) if not f else minf(q[3].y, s.y))]), ink)
+			if maxf(ya, yb) + soft > 0.0:
+				art.draw_polygon(PackedVector2Array([q[3], q[2], q[4], q[5]]), PackedColorArray([ink, ink, Color(ink, 0), Color(ink, 0)]))
 
 ## Жазудың астындағы күңгірт жолақ: жарық аспанда да анық оқылады
 func _plate(t: String, size_: int, y: float, a: float) -> void:

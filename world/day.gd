@@ -11,6 +11,7 @@ var haze_col := Color(.62, .70, .80)
 var storm := 0.2
 var murk := 0.0                      # қою тұман: 0 жоқ, .05 жиырма қадамнан әрі көрінбейді
 var murk_col := Color(.42, .50, .50)
+var murk_sun := 0.0                  # тұманнан күн қаншалық өтеді: 0 мүлде өтпейді, 1 ашық күндей (таңғы сирек тұман)
 var dream := 0.0                     # Жоқ қаланың аспаны
 var high := 1.0                      # күннің биіктігі: 1 төбеде, 0 көкжиекте
 var _t := 0.0
@@ -112,7 +113,7 @@ func apply(dt: float) -> void:
 	var fc := Color(.42, .64, .84).lerp(Color(.98, .58, .36), clampf(1.0 - absf(up) * 4.5, 0.0, 1.0) * .65).lerp(haze_col, gloom)
 	env.fog_light_color = fc.lerp(Color(.06, .09, .16), 1.0 - day)
 	env.fog_light_energy = lerpf(0.10, 0.85, day)
-	var mk := clampf(murk * 45.0, 0.0, 1.0)
+	var mk := clampf(murk * 110.0, 0.0, 1.0)
 	env.fog_sky_affect = mk
 	env.fog_aerial_perspective = lerpf(.55, 0.0, mk)
 	env.fog_density = maxf(env.fog_density, murk)
@@ -120,7 +121,7 @@ func apply(dt: float) -> void:
 	if mk > 0.0:
 		env.fog_light_color = env.fog_light_color.lerp(murk_col * lerpf(.55, 1.0, day), mk)
 		env.fog_light_energy = lerpf(env.fog_light_energy, lerpf(.11, .72, day), mk)
-		sun.light_energy *= 1.0 - .96 * mk               # тұманда күн де, көлеңке де жоқ
+		sun.light_energy *= 1.0 - .96 * mk * (1.0 - murk_sun)               # тұманда күн де, көлеңке де жоқ
 	sky.set_shader_parameter("murk", mk)
 	var mc := env.fog_light_color.srgb_to_linear() * env.fog_light_energy
 	sky.set_shader_parameter("murk_col", Vector3(mc.r, mc.g, mc.b))

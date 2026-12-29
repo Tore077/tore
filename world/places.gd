@@ -26,6 +26,7 @@ var shapes := {}
 var live := {}
 var _at := Vector3(1e9, 0, 0)
 var _lt := 0.0
+var glows: Array[ShaderMaterial] = []      # от пен шам жарқылының материалы
 var dim := 1.0                      # графика сапасы: алыс шекараны қысқартады
 
 func setup(ground: WGround) -> void:
@@ -132,6 +133,8 @@ func _sprites(b: PackedFloat32Array, shader: String) -> void:
 	mi.multimesh = mm
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/%s.gdshader" % shader)
+	if shader == "fire":
+		glows.append(m)
 	mi.material_override = m
 	mi.custom_aabb = AABB(Vector3(-20000, -100, -10000), Vector3(40000, 2000, 20000))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
