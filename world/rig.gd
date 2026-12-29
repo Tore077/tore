@@ -9,7 +9,12 @@ var tip := {}
 var mom := {}
 var mats := {}
 var nap := 0.0                       # 1: көзі жұмулы (ұйықтап жатыр)
+var jaw := 0.0                       # сөйлегенде ауызының ашылуы 0..1 (world/speech.gd)
+var purse := 0.0                     # ернін дөңгелетуі: о, ө, ұ, ү
+var mood := Vector3.ZERO             # x күлкі, y мұң, z қабағы түюлі (кері болса таңданған)
 var _lid := 0.0
+var _face := Vector4.ZERO
+var _purse := 0.0
 var _wink := 1.5                     # келесі жыпылықтауға дейінгі уақыт
 
 func build(pack: String, name_: String, materials: Dictionary, lod_name := "") -> void:
@@ -92,7 +97,7 @@ func flush(k := 1.0) -> void:
 		var i: int = id[b]
 		sk.set_bone_pose_rotation(i, q if k >= 1.0 else sk.get_bone_pose_rotation(i).slerp(q, k))
 
-## Көзін жыпылықтатады: адам 3-6 секундта бір рет жұмып ашады, кейде екі рет қатар
+## Беті: көзін жыпылықтатады (адам 3-6 секундта бір рет, кейде екі рет қатар), аузы мен көңіл күйін біртіндеп ауыстырады
 func blink(dt: float) -> void:
 	if not mats.has("skin"):
 		return
@@ -100,13 +105,26 @@ func blink(dt: float) -> void:
 	if _wink < -.16:
 		_wink = .22 if randf() < .16 else randf_range(2.2, 6.0)
 	var k := maxf(nap, 1.0 - absf(_wink + .08) / .08 if _wink < 0.0 else 0.0)
-	if k == _lid and k == 0.0:
+	var fast := 1.0 - exp(-dt * 22.0)
+	var slow := 1.0 - exp(-dt * 5.0)
+	var was := _face
+	_face = Vector4(lerpf(_face.x, jaw, fast), lerpf(_face.y, mood.x, slow), lerpf(_face.z, mood.y, slow), lerpf(_face.w, mood.z, slow))
+	_purse = lerpf(_purse, purse, fast)
+	if jaw + purse == 0.0 and mood == Vector3.ZERO and _face.length() + _purse < .004:          # беті тыныш: шейдерге есеп керек емес
+		_face = Vector4.ZERO
+		_purse = 0.0
+	if k == 0.0 and _lid == 0.0 and _face == Vector4.ZERO and was == Vector4.ZERO:
 		return
 	_lid = k
+	show_face()
+
+func show_face() -> void:
 	var b := sk.get_bone_global_pose(id.head).basis
-	for m in ["skin", "lash"]:
+	for m in ["skin", "brow", "lash", "beard", "teeth", "tongue"]:
 		if mats.has(m):
-			mats[m].set_shader_parameter("lids", k)
+			mats[m].set_shader_parameter("lids", _lid)
+			mats[m].set_shader_parameter("face", _face)
+			mats[m].set_shader_parameter("purse", _purse)
 			mats[m].set_shader_parameter("skull", b)
 
 func at(b: String) -> Transform3D:

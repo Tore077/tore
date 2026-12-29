@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Адам: терісі, киімі, шашы, көзі (tools/world/people.py). kind: 0 тері, 1 киім, 2 шаш (hair.gdshader), 3 көз
+#include "res://world/face.gdshaderinc"
+// Адам: терісі, киімі, шашы, көзі (tools/world/people.py). kind: 0 тері, 1 киім, 2 шаш (hair.gdshader), 3 көз, 4 тіс пен тіл. COLOR.a: ауыздың іші күңгірт
 uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic; uniform sampler2DArray skins : filter_linear_mipmap;
 uniform int kind = 1; uniform float bump = 0.; uniform float rough = .8; uniform vec3 tint = vec3(1.); uniform float hide = 0.;
-uniform float lids = 0.; uniform mat3 skull = mat3(1.);          // lids: 0 көзі ашық, 1 жұмулы. COLOR ішінде қабақтың жылжуы, бас сүйегімен бірге бұрылады
-void vertex() { if (lids > 0.) VERTEX += skull * ((COLOR.rgb - .5) * .04 * lids); }
+void vertex() { if (!still()) VERTEX += mimic(COLOR.rgb, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3); }          // тек people.dat ішіндегі сюжет адамдарында бар
 void fragment() {
 	if (hide > .5) discard;
 	vec4 c = texture(pic, UV); vec3 n = normalize(NORMAL); vec3 a = c.rgb; float l = dot(a, vec3(.3, .59, .11)), near = 1. - smoothstep(3., 14., length(VERTEX));
@@ -14,7 +14,9 @@ void fragment() {
 		n = normalize(n + (T * m.x - B * m.y) * k);
 	}
 	ALBEDO = a * tint; NORMAL = n; ROUGHNESS = rough; SPECULAR = .35; AO = 1.;
+	if (kind == 0 || kind == 4) { ALBEDO *= COLOR.a; AO = mix(.3, 1., COLOR.a); }
 	if (kind == 0) { ROUGHNESS = clamp(rough + (.35 - l) * .35, .3, .85); SPECULAR = .42; SSS_STRENGTH = .22; BACKLIGHT = vec3(.09, .035, .022) * tint; }
 	else if (kind == 1) { ROUGHNESS = clamp(rough + (.18 - l) * .5, .35, 1.); BACKLIGHT = a * .06; }
+	else if (kind == 4) { SPECULAR = .5 * COLOR.a; ROUGHNESS = .42; }
 	else { ALBEDO = mix(vec3(l), a, .62) * .62; SPECULAR = .6; ROUGHNESS = .12; }
 }

@@ -89,16 +89,34 @@ def make(J):
         f = glob.glob(f"{EXT}/user_default/mpfb/data/targets/*/{k}.target.gz") or glob.glob(f"{EXT}/user_default/mpfb/data/targets/expression/units/caucasian/{k}.target.gz"); assert f, k; TS.load_target(b, f[0], weight=1, name=k); kb = [x for x in b.data.shape_keys.key_blocks if x.name.endswith(k)][-1]; kb.slider_max = 2; kb.value = v
     r = HS.add_builtin_rig(b, "game_engine"); O = {"skin": b}; add = lambda f, t="Clothes": HS.add_mhclo_asset(D + f, b, asset_type=t, subdiv_levels=0, material_type="NONE")
     O["eye"] = add("eyes/high-poly/high-poly.mhclo", "Eyes"); O["brow"] = add(f"eyebrows/{J['brow']}/{J['brow']}.mhclo", "Eyebrows"); O["lash"] = add("eyelashes/eyelashes02/eyelashes02.mhclo", "Eyelashes")
+    if J.get("talk"): O["teeth"] = add("teeth/teeth_base/teeth_base.mhclo", "Teeth"); O["tongue"] = add("tongue/tongue01/tongue01.mhclo", "Tongue")
     for k, q in J["wear"].items(): O[k] = add(q[0], "Hair" if k == "hair" else "Clothes")
     if J["m"]["gender"] > .5: O.pop("lash")          # еркектерде қою кірпік бояу сияқты көрінеді
     if "robe" in O: skirt(O["robe"], r)
     pose(r); return r, O
-def lids(J):
-    """Көзі жұмылғандағы тері мен кірпіктің нүктелері: ойындағы жыпылықтау мен ұйқы осыдан шығады"""
-    r, O = make({**J, "t": {**J["t"], "eye-left-closure": 1., "eye-right-closure": 1.}}); dg = bpy.context.evaluated_depsgraph_get(); o = {}
-    for k in ("skin", "lash"):
-        if k in O: e = O[k].evaluated_get(dg); me = e.to_mesh(); c = np.empty(len(me.vertices) * 3, "f4"); me.vertices.foreach_get("co", c); w = np.array(e.matrix_world); o[k] = G(c.reshape(-1, 3) @ w[:3, :3].T + w[:3, 3])
+# Беттің қалыптары: көзін жұму, сөйлегенде ашылған ауыз, күлкі, мұң, қабақ түю (кері жүрсе таңдану), ернін дөңгелету (о, ө, ұ, ү)
+FACE = dict(shut={"eye-left-closure": 1., "eye-right-closure": 1.}, jaw={"mouth-open": .75}, smile={"mouth-corner-puller": 1., "eye-left-slit": .3, "eye-right-slit": .3},
+            sad={"eyebrows-left-inner-up": 1.2, "eyebrows-right-inner-up": 1.2, "mouth-depression": .7}, brow={"eyebrows-left-down": 1., "eyebrows-right-down": 1.}, purse={"mouth-pursing": 1.})
+SOFT = ("skin", "brow", "lash", "beard", "teeth", "tongue")
+def morphs(J):
+    """Әр қалып үшін бетті қайта құрып, нүктелерін алады; бастапқыдан айырмасын take() жазады. Ойында оларды face.gdshaderinc араластырады"""
+    K = {**J, "wear": {k: q for k, q in J["wear"].items() if k != "hair"}}; o = {}          # киімі де керек: кейбірі астындағы теріні алып тастайды, нүктелер саны бірдей болсын
+    for n, t in FACE.items():
+        r, O = make({**K, "t": {**J["t"], **t}}); dg = bpy.context.evaluated_depsgraph_get(); o[n] = {}
+        for k in SOFT:
+            if k in O: e = O[k].evaluated_get(dg); me = e.to_mesh(); c = np.empty(len(me.vertices) * 3, "f4"); me.vertices.foreach_get("co", c); w = np.array(e.matrix_world); o[n][k] = G(c.reshape(-1, 3) @ w[:3, :3].T + w[:3, 3])
     return o
+def cavity(p, tri, jaw):
+    """Ауыздың іші: алдынан ерін жауып тұрған нүктелер. 1 сыртта, терең болса күңгірт (COLOR.a)"""
+    a = np.ones(len(p), "f4"); f = np.flatnonzero((np.abs(p[:, 0]) < .012) & (jaw[:, 1] < -.004)); zf = p[f, 2].min(); low = f[p[f, 2] < zf + .022]; ym = p[low, 1].max()          # ерні түйісетін жер
+    c = np.flatnonzero((np.abs(p[:, 0]) < .042) & (np.abs(p[:, 1] - ym) < .034) & (p[:, 2] > zf + .004) & (p[:, 2] < zf + .09)); T = p[tri]; T = T[(np.abs(T[:, :, 0]).min(1) < .06) & (np.abs(T[:, :, 1] - ym).min(1) < .05) & (T[:, :, 2].min(1) < zf + .09)]
+    A, B, C = T[:, 0], T[:, 1], T[:, 2]; d = (B[:, 0] - A[:, 0]) * (C[:, 1] - A[:, 1]) - (C[:, 0] - A[:, 0]) * (B[:, 1] - A[:, 1]); ok = np.abs(d) > 1e-12; A, B, C, d = A[ok], B[ok], C[ok], d[ok]
+    for v in c:          # нүктеден алдыға (-Z) сәуле: бет жолықса, нүкте соның артында
+        x, y, z = p[v]; u = ((x - A[:, 0]) * (C[:, 1] - A[:, 1]) - (C[:, 0] - A[:, 0]) * (y - A[:, 1])) / d; w = ((B[:, 0] - A[:, 0]) * (y - A[:, 1]) - (x - A[:, 0]) * (B[:, 1] - A[:, 1])) / d; hit = (u > 1e-4) & (w > 1e-4) & (u + w < 1 - 1e-4)
+        if hit.any():
+            zz = (A[:, 2] + u * (B[:, 2] - A[:, 2]) + w * (C[:, 2] - A[:, 2]))[hit]; dep = z - zz.min()
+            if dep > .003: a[v] = max(.06, 1 - (dep - .003) / .012)
+    return a
 def skirt(o, r):
     """Ұзын көйлектің етегі екі шалбар болып бөлінбесін: екі санның арасы біртіндеп ауысады, тізеден төмен балтырға ілеседі"""
     W_ = r.matrix_world; at = lambda n: np.array(W_ @ r.data.bones[n].head_local); hip, kn = at("thigh_l"), at("calf_l"); half = abs(hip[0]) * 1.5; vg = {g.name: g for g in o.vertex_groups}; nm = {g.index: g.name for g in o.vertex_groups}; arm = ("arm", "hand", "clav", "index", "thumb", "middle", "ring", "pinky")
@@ -130,8 +148,8 @@ def lean(o, dg, n, keep=None):
         b = bmesh.new(); b.from_mesh(m); b.verts.ensure_lookup_table(); bmesh.ops.delete(b, geom=[v for v in b.verts if not mask[v.index]], context="VERTS"); c = bpy.data.meshes.new("part"); b.to_mesh(c); b.free(); x = bpy.data.objects.new("part", c); x.matrix_world = o.matrix_world.copy(); bpy.context.scene.collection.objects.link(x); [x.vertex_groups.new(name=g.name) for g in o.vertex_groups]
         c.calc_loop_triangles(); d = x.modifiers.new("d", "DECIMATE"); d.ratio = min(1., n * w / sum(sh) / max(len(c.loop_triangles), 1)); d.use_collapse_triangulate = True; bpy.context.view_layer.update(); g2 = bpy.context.evaluated_depsgraph_get(); F.from_mesh(bpy.data.meshes.new_from_object(x.evaluated_get(g2), preserve_all_data_layers=True, depsgraph=g2)); bpy.data.objects.remove(x)
     F.to_mesh(m); F.free(); m.update(); bpy.context.view_layer.update(); return q, bpy.context.evaluated_depsgraph_get()
-def take(r, O, goal=None, bare=(.155, .115), shut={}):
-    """Модельді сандарға айналдырады. goal: {зат: үшбұрыш саны} берілсе, соған дейін жеңілдетеді, ал терісі бет (head) пен қолға (arms) бөлінеді. bare: мойыннан төмен қанша тері көрінеді (ені, биіктігі). shut: көзі жұмылғандағы нүктелер, айырмасы COLOR ішіне жазылады"""
+def take(r, O, goal=None, bare=(.155, .115), face={}):
+    """Модельді сандарға айналдырады. goal: {зат: үшбұрыш саны} берілсе, соған дейін жеңілдетеді, ал терісі бет (head) пен қолға (arms) бөлінеді. bare: мойыннан төмен қанша тері көрінеді (ені, биіктігі). face: morphs() берген қалыптар"""
     dg = bpy.context.evaluated_depsgraph_get(); W_ = r.matrix_world; J_ = lambda n, t=0: G(np.array(W_ @ (r.pose.bones[n].tail if t else r.pose.bones[n].head)))
     feet = 1e9; S = []; neck = J_("neck_01"); bn = {x.name for x in r.data.bones}
     def mass(m, q): g = {v.index: v.name for v in q.vertex_groups}; w = np.zeros((len(m.vertices), len(NAMES)), "f4"); [w.__setitem__((v.index, NI[ours(g[x.group])]), w[v.index, NI[ours(g[x.group])]] + x.weight) for v in m.vertices for x in v.groups if g.get(x.group) in bn]; return w
@@ -155,10 +173,25 @@ def take(r, O, goal=None, bare=(.155, .115), shut={}):
         if k == "skin":                                                                       # киім астындағы тері керек емес
             hand = w[:, [NI["handL"], NI["handR"]]].sum(1) > .3; top = (p[:, 1] > neck[1] - .115) & (np.abs(p[:, 0]) < .155) & (w[:, NI["armL"]] + w[:, NI["armR"]] < .3); arm = w[:, [NI["foreL"], NI["foreR"]]].sum(1) > .6; ok = hand | top | arm; q = ok[t.reshape(-1, 3)].all(1).repeat(3); t, uv = t[q], uv[q]
         if k == "pants" and "robe" in O and goal is None: q = (p[t.reshape(-1, 3)][:, :, 1].max(1) < knee).repeat(3); t, uv = t[q], uv[q]
+        if k == "teeth":          # азу тістер көрінбейді; жоғарғы мен төменгі қызыл иекті жалғап тұрған үшбұрыш ауыз ашылғанда баған болып созылады
+            T3 = t.reshape(-1, 3); q = p[T3][:, :, 2].max(1) < p[:, 2].min() + .022
+            if face: dj = (face["jaw"][k] - p)[:, 1][T3]; q &= (dj.max(1) - dj.min(1) < .0045) & ((dj.min(1) > -.003) | (p[T3][:, :, 2].max(1) < p[:, 2].min() + .013))
+            q = q.repeat(3); t, uv = t[q], uv[q]
         if k == "eye": q = ~((uv[:, 0] > .85) & (uv[:, 1] < .15)).reshape(-1, 3).all(1).repeat(3); t, uv = t[q], uv[q]          # көздің мөлдір қабығы: суретте қара дақ
-        if k not in ("skin", "head", "arms"): feet = min(feet, p[:, 1].min())
+        if k not in ("skin", "head", "arms", "teeth", "tongue"): feet = min(feet, p[:, 1].min())
         key = np.concatenate([t[:, None].astype("f8"), np.round(uv * 8192)], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = t[first]; w = w[vi]; w[w.sum(1) < 1e-5, NI["hips"]] = 1; od = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, od, 1); ww /= ww.sum(1, keepdims=True)
-        lid = np.concatenate([(shut[k] - p)[vi] / .04 + .5, np.ones((len(vi), 1))], 1) if k in shut and len(shut[k]) == nv else None; S.append([k, p[vi], n[vi], np.stack([uv[first][:, 0], 1 - uv[first][:, 1]], 1), lid, inv.reshape(-1, 3)[:, ::-1] * 1, od, ww]); e.to_mesh_clear()
+        lid = M_ = None
+        if face and k in face["shut"]:
+            assert len(face["shut"][k]) == nv, k
+            D = {m: face[m][k] - p for m in face}; ao = cavity(p, t.reshape(-1, 3), D["jaw"]) if k == "skin" else 1 - .88 * np.clip((p[:, 2] - p[:, 2].min()) / (.017 if k == "teeth" else .030), 0, 1) if k in ("teeth", "tongue") else np.ones(nv)
+            if k == "teeth":          # әр тіс тұтас қозғалады: астыңғысы жақпен бірге түседі, үстіңгісі орнында
+                from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components as CC; T3 = t.reshape(-1, 3); lb = CC(coo_matrix((np.ones(len(T3) * 2), (np.r_[T3[:, 0], T3[:, 1]], np.r_[T3[:, 1], T3[:, 2]])), (nv, nv)), directed=False)[1]
+                for i in range(lb.max() + 1):
+                    if 3 < (lb == i).sum() < 200: D["jaw"][lb == i] = np.median(D["jaw"][lb == i], 0)
+                low = D["jaw"][:, 1:2] < -.003; drop = D["jaw"][low[:, 0]].mean(0); ao = ao * np.where(low[:, 0], .6, 1); p = p + np.where(low, [0, -.0062, .0010], [0, -.0044, 0]).astype("f4")          # сөйлегенде үстіңгі тістің ұшы ғана көрінеді, астыңғысы ерінмен тең
+            if k == "tongue": p = p + np.array([0, -.0065, .012], "f4"); D["jaw"] = np.tile(drop * .96, (nv, 1))          # тіл төменгі жақпен бірге түседі
+            lid = np.concatenate([D["shut"][vi] / .04 + .5, ao[vi][:, None]], 1); M_ = np.concatenate([D["jaw"], D["purse"][:, :1], D["smile"], D["purse"][:, 1:2], D["sad"], D["purse"][:, 2:], D["brow"], np.zeros((nv, 1))], 1)[vi]
+        S.append([k, p[vi], n[vi], np.stack([uv[first][:, 0], 1 - uv[first][:, 1]], 1), lid, inv.reshape(-1, 3)[:, ::-1] * 1, od, ww, None, M_]); e.to_mesh_clear()
     # үшбұрыштың айналу бағыты: нормальмен сәйкес (Godot сағат тілімен)
     for q in S: f = np.cross(q[1][q[5][:, 1]] - q[1][q[5][:, 0]], q[1][q[5][:, 2]] - q[1][q[5][:, 0]]); q[5] = q[5][:, ::-1] if (f * q[2][q[5][:, 0]]).sum(1).mean() > 0 else q[5]; q[1] = q[1] - np.array([0, feet, 0])
     P = dict(hips=("pelvis", "spine_01"), spine=("spine_01", "spine_02"), chest=("spine_02", "neck_01"), neck=("neck_01", "head"))
@@ -166,10 +199,11 @@ def take(r, O, goal=None, bare=(.155, .115), shut={}):
     y = np.array([0, feet, 0]); bones = [dict(n=x["n"], p=x["p"], a=(J_(P[x["n"]][0] if x["n"] in P else "head") - y).round(4).tolist(), b=(J_(P[x["n"]][1]) - y if x["n"] in P else J_("head", 1) - y).round(4).tolist()) for x in BONES]
     return S, bones, feet
 def build(pk, who, J):
-    shut = lids(J); r, O = make(J); S, bones, feet = take(r, O, shut=shut)
+    J = {**J, "talk": True}; face = morphs(J); r, O = make(J); S, bones, feet = take(r, O, face=face)
     mats = {}; sk = diffuse(f"skins/{J['skin']}/{J['skin']}.mhmat")
     mats["skin"] = dict(t=tex(sk, f"skin_{who}" if J.get("skin_c") else f"skin_{J['skin']}", J.get("skin_c"), 1024 if J.get("skin_c") else 2048, gam=1.5, bump=1.3), k="skin", r=.52, n=1, **({"c": TAN[who]} if who in TAN else {})); mats["eye"] = dict(t=tex(diffuse(f"eyes/materials/{J['eye']}.mhmat"), f"eye_{J['eye']}", None, 512), k="eye", r=.08)
     mats["brow"] = dict(t=tex(diffuse(f"eyebrows/{J['brow']}/{J['brow']}.mhclo"), f"{who}_brow", J["brow_c"], 256, True, .4), k="hair", r=.8); mats["lash"] = dict(t=tex(diffuse("eyelashes/eyelashes02/eyelashes02.mhclo"), "lash", (.02, .015, .012), 256, True, .3), k="hair", r=.8)
+    mats["teeth"] = dict(t=tex(D + "teeth/teeth_base/teeth.png", "teeth", None, 512), k="mouth", r=.30, c=[.44, .41, .36]); mats["tongue"] = dict(t=tex(D + "tongue/tongue01/tongue01_diffuse.png", "tongue", None, 256), k="mouth", r=.35, c=[.50, .36, .34])
     for k, q in J["wear"].items():
         fur = k in ("hair", "beard"); mats[k] = dict(t=tex(diffuse(q[0]), f"{who}_{k}", q[1], 1024, fur, .45 if fur else .6, 0 if fur else q[3]), k="hair" if fur else "cloth", r=q[2], **({} if fur else {"n": 1}))
     if J.get("cape"):          # шапан, жүн жаға, ұзын бұрым: sew.py

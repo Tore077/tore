@@ -37,8 +37,14 @@ static func make(pack: String, name: String, mats: Dictionary, cut := {}) -> Arr
 			a[Mesh.ARRAY_COLOR] = _cast(TYPE_PACKED_COLOR_ARRAY, b.slice(int(s.c), int(s.c) + v * 16), v)
 		var fl := 0
 		if s.has("b"):                    # бастапқы (сүйек қозғалмағандағы) орны текстура үшін керек
-			a[Mesh.ARRAY_CUSTOM0] = b.slice(int(s.p), int(s.p) + v * 12).to_float32_array()
-			fl = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+			if s.has("m0"):                  # сюжет адамдарының беті: сөйлеу, күлкі, мұң, қабақ (face.gdshaderinc)
+				for j in 4:
+					var at := int(s["m%d" % j])
+					a[Mesh.ARRAY_CUSTOM0 + j] = b.slice(at, at + v * 8)
+					fl |= Mesh.ARRAY_CUSTOM_RGBA_HALF << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + j * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+			else:
+				a[Mesh.ARRAY_CUSTOM0] = b.slice(int(s.p), int(s.p) + v * 12).to_float32_array()
+				fl = Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 			a[Mesh.ARRAY_BONES] = b.slice(int(s.b), int(s.b) + v * 16).to_int32_array()
 			a[Mesh.ARRAY_WEIGHTS] = b.slice(int(s.w), int(s.w) + v * 16).to_float32_array()
 		if s.has("e"):

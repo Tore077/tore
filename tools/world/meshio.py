@@ -12,6 +12,7 @@ class Pack:
             i = np.asarray(i, "<i4").ravel(); d["ni"] = len(i); put("i", i, "<i4")
             if len(q) > 6 and q[6] is not None: put("b", q[6], "<i4"); put("w", q[7], "<f4")
             if len(q) > 8 and np.any(q[8]): put("e", q[8] if np.ndim(q[8]) == 2 else np.stack([q[8], np.zeros(len(p))], 1), "<f4")
+            if len(q) > 9 and q[9] is not None: [put(f"m{j}", np.asarray(q[9], "f4")[:, j * 4:j * 4 + 4], "<f2") for j in range(4)]          # беттің қалыптары (people.py: morphs)
             o.append(d)
         s.idx[name] = dict(s=o, **meta)
     def keep(s, name, skip):
@@ -20,7 +21,7 @@ class Pack:
         for k, d in idx.items():
             if k == "_z" or k in skip: continue
             for q in d["s"]:
-                for a, n in dict(p=q["v"] * 12, n=q["v"] * 12, u=q["v"] * 8, c=q["v"] * 16, i=q["ni"] * 4, b=q["v"] * 16, w=q["v"] * 16, e=q["v"] * 8).items():
+                for a, n in dict(p=q["v"] * 12, n=q["v"] * 12, u=q["v"] * 8, c=q["v"] * 16, i=q["ni"] * 4, b=q["v"] * 16, w=q["v"] * 16, e=q["v"] * 8, m0=q["v"] * 8, m1=q["v"] * 8, m2=q["v"] * 8, m3=q["v"] * 8).items():
                     if a in q: o = q[a]; q[a] = len(s.b); s.b.extend(raw[o:o + n])
             s.idx[k] = d
     def save(s, name):

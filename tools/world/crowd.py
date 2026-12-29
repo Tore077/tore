@@ -53,7 +53,7 @@ def build(who):
     pk = Pack(True); pk.q = lambda a, k: np.round(np.asarray(a, "f8") * k * 16) / (k * 16)
     for lod, goal in enumerate(GOAL):
         S, bones, _ = PE.take(r, O, {k: (v * 2 // 3 if both and k == "robe" else v) for k, v in goal.items()}, (.13, .115) if J["wear"].get("tunic", SW) != SW else (.085, .055)); out = []; o = 0
-        for k, p, n, uv, _, I, b, w in S:
+        for k, p, n, uv, _, I, b, w in (x[:8] for x in S):
             if k in ("hair", "hood"): p = p + n * (.004, .009, .018)[lod]          # жеңілдеген шаштан бастың терісі шықпасын
             uv = np.asarray(uv, "f8"); names = parts(k, uv); src = "skin" if k in ("head", "arms") else k; q = np.zeros_like(uv)
             for nm, m in names:
