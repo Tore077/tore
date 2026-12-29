@@ -52,7 +52,7 @@ func _ready() -> void:
 		ui = WUi.new(self)
 		add_child(ui)
 		ui.show_state("load")
-	get_viewport().disable_3d = args.has("at")          # сынақ суреті (--at): жүктеліп жатқанда 3D салынбайды, тез шығады
+	get_viewport().disable_3d = args.has("at") or shots          # сынақ суреті (--at, --shots): жүктеліп жатқанда 3D салынбайды, тез шығады
 	await _build()
 	ready_ = true
 	if shots:
@@ -462,6 +462,7 @@ func _pace(dt: float) -> void:
 
 ## Сынақ: --shots=аты:x,z,биіктік,бағыт,еңіс,сағат;... --out=қалта (x,z карта бірлігімен, биіктік жерден, м)
 func _shots() -> void:
+	get_viewport().disable_3d = false
 	day.env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	day.murk = float(args.get("murk", "0"))                   # сынақ: --murk=.05 қою тұман, --dream түстің аспаны
 	day.dream = 1.0 if args.has("dream") else 0.0

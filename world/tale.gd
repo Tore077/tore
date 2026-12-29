@@ -653,9 +653,7 @@ func _pose(dt: float) -> void:
 				r.turn("fore" + s, 1.35, 0, e * -.85)
 			r.turn("head", -.18)
 	if touch != null:
-		var d: Vector3 = hero.global_basis.inverse() * (touch - hero.global_position - Vector3(0, 1.43 * r.scale.y, 0))
-		r.turn("armR", atan2(-d.z, -d.y) - .1, 0, .15)
-		r.turn("foreR", .12)
+		r.reach("R", r.sk.global_transform.affine_inverse() * (touch as Vector3))
 	if hush > .05:
 		r.turn("armL", .9 * hush, 0, -.2)
 		r.turn("foreL", 2.2 * hush, 0, -.55 * hush)

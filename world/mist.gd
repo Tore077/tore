@@ -163,8 +163,15 @@ func person(who: String, p: Vector3, face: Vector3, big := 1.0) -> WEren:
 	m.setup(t.g, who)
 	m.rig.scale = Vector3.ONE * big
 	t.deep.stand(m, p, face)
+	if who == "albasty":
+		m.extra = _clasp.bind(m)
 	crew.append(m)
 	return m
+
+## Екі қолын алдына айқастырып, сабырлы тұр
+func _clasp(_dt: float, m: WEren) -> void:
+	m.rig.reach("L", Vector3(.05, 1.06, -.22), -.6)
+	m.rig.reach("R", Vector3(-.05, 1.04, -.24), .6)
 
 ## Тақтайдың шетінде аяғын салбыратып отыру. k: 0 тұр, 1 отыр, nod: басы қаншалық салбырап кеткен
 static func perch(m: WEren, k: float, time: float, nod := 0.0, lean := 0.0) -> void:
@@ -266,7 +273,12 @@ func _skip(n: int) -> void:
 	if n > 4:
 		t.baby_doze = 1.0
 		asleep += 1
-	t.put_on(at(lamps[n - 1].m + 1.0), at(lamps[n - 1].m + 8.0))
+	var m0: float = lamps[n - 1].m
+	t.put_on(at(m0 + 1.0), at(m0 + 8.0))
+	if n < 2:
+		t.deep.stand(t.deep.tuime, at(m0 + 4.4, -.38), at(m0 + 9.0))
+	if n < 4:
+		t.deep.stand(t.qyrau, at(m0 + 3.0, .40), at(m0 + 9.0))
 	t.w.day.murk = THIN
 	t.fade(0.0, .5)
 
@@ -315,13 +327,17 @@ func _look_at_sleeper(i: int) -> void:
 func _lead(m: float, next: int) -> void:
 	var stop: float = lamps[next].m + 1.5 if next < 5 else L
 	if t.qyrau and not t.qyrau.has_meta("nap_to"):
-		t.qyrau.set_meta("goal", at(minf(m + 2.7, stop), .40))
-		t.qyrau.set_meta("pace", 1.5)
+		_pace(t.qyrau, minf(m + 2.7, stop), .40)
 		t.q_look = t.hero.global_position
 	var d: WEren = t.deep.tuime
 	if d and not d.has_meta("nap_to"):
-		d.set_meta("goal", at(minf(m + 4.2, stop + 1.0), -.38))
-		d.set_meta("pace", 1.5)
+		_pace(d, minf(m + 4.2, stop + 1.0), -.38)
+
+## Тақтайдың бойымен жүреді: бұрылыста батпақты кесіп өтпейді
+func _pace(p: WEren, m: float, side: float) -> void:
+	var c := metre(p.global_position)
+	p.set_meta("goal", at(clampf(m, c - 1.6, c + 1.6), side))
+	p.set_meta("pace", 1.5)
 
 func _ignite(i: int) -> void:
 	var q: Dictionary = lamps[i]
@@ -374,9 +390,9 @@ func _nod(m: WEren, i: int, talk: Array, cut: int, snd: String) -> void:
 	t.q_look = null
 	var other: WEren = t.qyrau if m != t.qyrau else null
 	var place := func(aside: bool) -> void:          # бетін жақыннан көрсеткенде қалғандары кадрдан шығып тұрады
-		t.put_on(at(q.m + (2.9 if aside else .8), -sd * .25), p)
+		t.put_on(at(q.m + (-2.7 if aside else .8), -sd * .25), p)
 		if other:
-			t.deep.stand(other, at(q.m - (3.6 if aside else 1.7), -sd * .30), p)
+			t.deep.stand(other, at(q.m - (4.4 if aside else 1.7), -sd * .30), p)
 			other.remove_meta("goal")
 	place.call(true)
 	var head: float = (m.rig.rest.head.y - m.rig.rest.hips.y) * m.rig.scale.y + .12
@@ -617,10 +633,8 @@ func _lying(_dt: float, m: WEren) -> void:
 	r.turn("chest", .05 + br)
 	r.turn("neck", -.16)
 	r.turn("head", -.14, .30, .05)
-	r.turn("armL", .30, 0, .04)              # бір қолы кеудесінде
-	r.turn("foreL", .85, 0, -1.25)
-	r.turn("armR", .10, 0, -.12)
-	r.turn("foreR", .28, 0, .14)
+	r.reach("L", Vector3(.02, 1.17, -.17 - br))          # бір қолы кеудесінде, екіншісі төсекте
+	r.reach("R", Vector3(-.22, .79, .02), .5)
 	r.turn("thighL", .10, 0, .10)
 	r.turn("shinL", -.14)
 	r.turn("thighR", .24, 0, -.12)
@@ -822,6 +836,8 @@ func dream() -> void:
 	t.w.me.slow = 1.28
 	t.w.sound.mood = .15
 	t.add_baby("ground", .55)
+	t.light(t.baby, Color(1, .90, .78), 3.2, 8.0, Vector3(1.3, 2.4, -2.6))          # түсте айдаһар қара сұлба болып қалмасын
+	t.light(t.baby, Color(.62, .82, 1.0), 2.6, 8.0, Vector3(-1.8, 2.2, 2.4))
 	t.baby_run = 3.4
 	t.put(o(Vector2(0, 3)), o(Vector2(0, -10)))
 	t.baby.position = o(Vector2(3.4, .2))
@@ -991,6 +1007,13 @@ func _lead_by(h: Vector3, f: Vector3, ahead: float) -> void:
 	t.baby_run = lerpf(3.2, 9.0, smoothstep(2.0, 10.0, ahead - fwd))
 
 ## Кадр ауысқанда балапанды орнына қояды
+## Кадр бірден ауысады, сосын камера ақырын жақындайды
+func _drift(a: Vector3, look: Vector3, fov: float, b: Vector3, rate := .5) -> void:
+	t.shot(a, look, fov)
+	await t.frame
+	await t.frame
+	t.shot(b, look, fov, rate)
+
 func _baby_to(p: Vector3, look: Vector3) -> void:
 	t.baby.position = Vector3(p.x, t.baby.position.y, p.z)
 	t.baby.rotation.y = atan2(p.x - look.x, p.z - look.z)
@@ -1116,8 +1139,8 @@ func _door() -> void:
 
 func _table() -> void:
 	put("dastarqan", o(C_), 90)
-	put("oryndyq", o(C_, -.95, 0))
-	put("oryndyq", o(C_, .95, 0)).scale.y = 1.34          # Ботаның орындығы биік: үстелге бойы жетпейді
+	put("oryndyq", o(C_, -.82, 0))
+	put("oryndyq", o(C_, .84, 0)).scale.y = 1.34          # Ботаның орындығы биік: үстелге бойы жетпейді
 	put("shamtag", o(C_, -2.6, -1.2), 150)
 	lit_by(o(C_, -2.3, -1.0, 1.75), WARM, 2.0, 8.0)
 	lit_by(o(C_, .3, .4, 1.6), Color(1, .70, .38), 1.7, 5.0)
@@ -1194,13 +1217,13 @@ func _faces() -> void:
 	await t.say(Story3.T.truth.slice(1, 3))
 	t.shot(o(D_, -.75, 1.75, 1.10), o(D_, 0, 3.3, .98), 34)
 	await t.say(Story3.T.truth.slice(3, 4))
-	t.shot(o(D_, .15, 3.0, 1.25), o(D_, .02, .5, 1.50), 36, .5)
+	await _drift(o(D_, .15, 3.1, 1.25), o(D_, .02, .5, 1.50), 38, o(D_, .12, 2.6, 1.28))
 	t.mark("шындық")
 	await t.say(Story3.T.truth.slice(4, 5))
 	_baby_to(o(D_, 2.3, 6.6), o(D_, 0, 2.6))                                             # балапан Ереннің үстінен еңкейеді
-	t.shot(o(D_, -1.5, .7, 1.05), o(D_, .35, 3.6, 1.50), 48)
+	t.shot(o(D_, -1.60, 1.50, 1.00), o(D_, .45, 3.7, 1.42), 48)
 	await t.say(Story3.T.truth.slice(5, 6))
-	t.shot(o(D_, .15, 3.0, 1.25), o(D_, .02, .5, 1.50), 32, .5)
+	await _drift(o(D_, .12, 2.7, 1.30), o(D_, .02, .5, 1.52), 34, o(D_, .08, 2.1, 1.34))
 	await t.say(Story3.T.truth.slice(6))
 	_baby_to(o(D_, 6.4, -4.0), o(D_, 0, 2.0))
 	t.shot(o(D_, 1.7, 5.0, 1.6), o(D_, -1.4, 1.6, 1.45), 50)
@@ -1308,8 +1331,8 @@ func _ring_it() -> void:
 	t.control = false
 	t.aim("")
 	_baby_to(o(E_, 7.5, -3.0), o(E_))
-	t.put(o(E_, .35, 1.0), o(E_))
-	t.touch = o(E_, .1, .1, 1.35)
+	t.put(o(E_, .10, .46), o(E_))
+	t.touch = o(E_, .01, .03, 1.24)          # арқанның ұшы
 	t.shot(o(E_, 2.6, 4.0, 1.4), o(E_, 0, .2, 1.35), 46)
 	await t.wait(.7)
 	t.sfx("bell", 1.0, 2.0)
@@ -1357,13 +1380,15 @@ func create_glow() -> Dictionary:
 var boy: WEren
 var net: Node3D
 var spark: Node3D                   # балапанның кішкентай оты
-var arm := {}                       # Қайсардың қолдары баратын жер (денесінің өз осі бойынша): L +X жағы, R -X жағы, null: бос
+var arm := {}                       # Қайсардың қолдары баратын жер (денесінің өз осі бойынша, w алақанының бұралуы): L +X жағы, R -X жағы, null: бос
+var gift := 0.0                     # от балапанның аузынан (0) алақанға (1) дейін қалқып барады
 var pipe: Node3D                    # сүйек ысқырық
 var blow := 0.0                     # 0 алақанында, 1 аузында
-const NET := Vector3(-.27, 1.07, -.36)               # тор ұстаған қолы
-const WARMTH := Vector3(.05, 1.02, -.40)             # отқа жылынған қолы
-const PALM := Vector3(.045, 1.19, -.31)              # ысқырыққа қарап тұр
-const LIPS := Vector3(.050, 1.365, -.225)            # ысқырықты аузына апарды
+const NET := Vector4(-.27, 1.07, -.36, 0)            # тор ұстаған қолы
+const WARMTH := Vector4(.05, 1.02, -.40, 1.6)        # алақанын жоғары қаратып, от тосты
+const PALM := Vector4(.045, 1.19, -.31, 1.4)         # ысқырыққа қарап тұр
+const LIPS := Vector4(.070, 1.352, -.235, -.35)      # ысқырықты аузына апарды
+const MOUTH := Vector3(.0, 1.378, -.198)
 
 func wake() -> void:
 	_load()
@@ -1394,6 +1419,13 @@ func wake() -> void:
 	t.things.append(net)
 	t.thing(net, "torqap", Vector3.ZERO, Vector3.ZERO, Vector3(1.12, 1.0, 1.12))
 	t.baby_hold = _in_net
+	if t.w.args.get("stage", "0") == "1":          # сынақ: бірден топтың жиналуы
+		arm = {R = null, L = null}
+		net.visible = false
+		t.baby_hold = Callable()
+		t.pose = ""
+		await _gather(e, f, rt)
+		return
 	t.ui.lids = 1.0
 	t.hero.rig.nap = 1.0
 	var hd: Vector3 = t.hero.global_position + Vector3(0, .86, 0)
@@ -1441,18 +1473,20 @@ func wake() -> void:
 	t.shot(bp + f * 1.45 + rt * .35 + Vector3(0, 1.34, 0), bp + Vector3(0, 1.28, 0), 36)
 	await t.say(Story3.PLEAD[i][1])
 	# Кішкентай от: ұрланған балапан ұрлаған баланың қолын жылытады
-	t.shot(at_net + f * 1.45 + rt * .10 + Vector3(0, 1.12, 0), at_net + rt * .14 + Vector3(0, .86, 0), 46)
+	t.shot(at_net + f * 1.80 + rt * .42 + Vector3(0, 1.30, 0), at_net + rt * .16 + Vector3(0, .98, 0), 46)
 	await t.say(Story3.T.hands.slice(0, 1))
 	spark = Node3D.new()
 	t.add_child(spark)
 	t.things.append(spark)
-	t.thing(spark, "jalyn", Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 1.1)
-	t.halo(spark, Vector3(0, .05, 0), .34)
-	t.light(spark, WARM, 1.5, 3.4, Vector3(0, .10, .0))
+	t.blaze(spark, 1, .058)
+	t.halo(spark, Vector3(0, .07, 0), .30)
+	t.light(spark, WARM, 1.1, 3.0, Vector3(0, .12, .0))
+	gift = 0.0
 	_glow_at()
-	t.sfx("fire", 1.9, -9)
-	await t.wait(.4)
 	arm.L = WARMTH
+	t.sfx("fire", 1.9, -9)
+	await t.wait(.7)
+	t.create_tween().tween_property(self, "gift", 1.0, 1.3).set_trans(Tween.TRANS_SINE)
 	await t.say(Story3.T.hands.slice(1, 2))
 	t.mark("жылу")
 	await t.wait(.9)
@@ -1479,11 +1513,12 @@ func wake() -> void:
 	blow = 0.0
 	t.shot(bp + f * 1.25 + rt * .42 + Vector3(0, 1.34, 0), bp + Vector3(0, 1.26, 0), 36)
 	await t.say(Story3.T.pipe)
+	t.shot(bp + f * .92 + rt * .90 + Vector3(0, 1.44, 0), bp + f * .10 + Vector3(0, 1.32, 0), 34)
 	arm.L = LIPS
 	blow = 1.0
 	await t.wait(1.7)                    # бір сәт бәрі соның аузына қарап тұрады
 	blow = 0.0
-	arm = {L = PALM + Vector3(.02, -.03, 0), R = Vector3(-.065, 1.16, -.31)}
+	arm = {L = Vector4(.045, 1.17, -.33, 1.6), R = Vector4(-.03, 1.25, -.33, 1.5)}          # екі алақанының арасына қысты
 	await t.wait(.8)
 	pipe.visible = false
 	t.sfx("stone", 2.3, -1)
@@ -1497,7 +1532,15 @@ func wake() -> void:
 
 func _glow_at() -> void:
 	if spark and is_instance_valid(spark) and boy:
-		spark.global_position = boy.global_transform * (WARMTH + Vector3(-.04, .13, -.03))
+		var a: Vector3 = t.baby.rig.at("head").origin + t.baby.global_basis * Vector3(0, 0, -.12)
+		spark.global_position = a.lerp(_palm().origin, gift) + Vector3(0, sin(gift * PI) * .10, 0)
+
+## Жоғары қараған алақанының үсті: от та, ысқырық та сонда жатады (x көлденең, y жоғары)
+func _palm() -> Transform3D:
+	var h: Vector3 = boy.rig.at("handL").origin
+	var d: Vector3 = (h - (boy.rig.at("foreL").origin as Vector3)).normalized()
+	var n := (Vector3.UP - d * d.y).normalized()
+	return Transform3D(Basis(d.cross(n), n, -d), h + d * .085 + n * .022)
 
 ## Тор Қайсардың қолында салбырап тұр, балапан ішінде отыр
 func _in_net() -> Transform3D:
@@ -1508,33 +1551,19 @@ func _in_net() -> Transform3D:
 	var y: float = boy.global_rotation.y + (-.5 if arm.L != null else -.25 + sin(t.time * .7) * .35)
 	return Transform3D(Basis(Vector3.UP, y) * Basis(Vector3.FORWARD, sw), p + Vector3(sw * .5, -.77 + 2.42 * t.baby.size, 0))
 
-## Қолын денесінің алдындағы нүктеге жеткізеді: иық пен шынтақтың бұрышын өзі есептейді
-static func reach(r: WRig, side: String, to: Vector3) -> void:
-	var a: Vector3 = r.rest["arm" + side]
-	var e0: Vector3 = r.rest["fore" + side]
-	var h0: Vector3 = r.rest["hand" + side]
-	var la := (e0 - a).length()
-	var lb := (h0 - e0).length() + .06          # алақанның ортасына дейін
-	var u := (to - a).normalized()
-	var l := clampf((to - a).length(), .14, la + lb - .004)
-	var x := (la * la + l * l - lb * lb) / (2.0 * l)
-	var pole := Vector3(.45 if side == "L" else -.45, -1, .30)          # шынтақ төмен әрі сыртқа қарайды
-	var e := a + u * x + (pole - u * pole.dot(u)).normalized() * sqrt(maxf(la * la - x * x, 0.0))
-	var q := Quaternion((e0 - a).normalized(), (e - a).normalized())
-	r.pose["arm" + side] = q
-	r.pose["fore" + side] = q.inverse() * Quaternion((h0 - e0).normalized(), (a + u * l - e).normalized())
-
 func _arms(dt: float, m: WEren) -> void:
 	var cold: float = 0.0 if arm.L != null else 1.0          # тоңып, қолы дірілдейді
 	var sh := Vector3(sin(m._t * 29.0), sin(m._t * 37.0), sin(m._t * 33.0)) * .007 * cold
 	if arm.R != null:
-		reach(m.rig, "R", arm.R + sh)
+		var q: Vector4 = arm.R
+		m.rig.reach("R", Vector3(q.x, q.y, q.z) + sh, q.w)
 	if arm.L != null:
-		reach(m.rig, "L", arm.L)
+		var q: Vector4 = arm.L
+		m.rig.reach("L", Vector3(q.x, q.y, q.z), q.w)
 		m.rig.turn("head", -.10, -.10)
 	if pipe and is_instance_valid(pipe):
-		var to := Transform3D(Basis(Vector3.UP, PI / 2), Vector3(.0, 1.392, -.200)) if blow > .5 else Transform3D(Basis.from_euler(Vector3(.2, .5, .15)), PALM + Vector3(-.02, .035, -.045))
-		pipe.transform = pipe.transform.interpolate_with(to, 1.0 - exp(-dt * 7.0)) if pipe.transform != Transform3D() else to
+		var to := Transform3D(Basis(Vector3.UP, PI / 2), MOUTH) if blow > .5 else boy.global_transform.affine_inverse() * _palm()
+		pipe.transform = pipe.transform.interpolate_with(to, 1.0 - exp(-dt * (7.0 if blow > .5 else 14.0))) if pipe.transform != Transform3D() else to
 
 ## Түйме мен Гүлімай оянып келеді. Топ енді төртеу
 func _gather(e: Vector3, f: Vector3, rt: Vector3) -> void:
@@ -1594,11 +1623,25 @@ func _gather(e: Vector3, f: Vector3, rt: Vector3) -> void:
 	t.mark("соңы")
 	await _far(e, f, rt)
 
-## Соңғы кадр: камера тұманнан жоғары көтеріледі
+## Соңғы кадр: камера тұманнан жоғары көтеріледі, сосын келесі жер көрінеді: таңғы Мәңгі ағаш
+const TREE := Vector3(-14200, 82, -400)
 func _far(e: Vector3, f: Vector3, rt: Vector3) -> void:
 	t.sfx("lull", 1.0, -10)
 	t.shot(e - f * 9.0 + rt * 3.0 + Vector3(0, 9.0, 0), e + f * 14.0 + Vector3(0, 1.0, 0), 54, .28)
-	await t.wait(3.4)
+	await t.wait(3.6)
+	t.ui.veil.color = Color(.93, .78, .56, 0.0)          # тұман бүкіл кадрды жабады да, басқа жерде ашылады
+	await t.fade(1.0, 1.0)
+	t.w.day.hour = 6.95
+	t.w.day.murk = .0016
+	t.w.day.murk_sun = .85
+	t.w.cam.far = 9000.0
+	var c := TREE + Vector3(-285, 0, 165)
+	c.y = t.g.height(c.x, c.z)
+	await _drift(c + Vector3(0, 20, 0), TREE + Vector3(0, 96, 0), 50, c + Vector3(0, 46, 0), .22)
+	await t.wait(.3)
+	t.fade(0.0, 1.4)
+	await t.wait(1.4)
 	t.ui.big("Жалғасы: Мәңгі ағаш", 3.6)
-	await t.wait(3.4)
+	await t.wait(3.6)
+	t.ui.veil.color = Color(.015, .018, .024, 0.0)
 	await t.fade(1.0, 1.2)

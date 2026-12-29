@@ -65,6 +65,26 @@ func aim(want: Dictionary) -> Dictionary:
 			glob[b] = up
 	return o
 
+## Қолын нүктеге жеткізеді: иық пен шынтақтың бұрышын өзі есептейді.
+## to: дененің өз осі бойынша (метр, алды -Z, L жағы +X). roll: алақанын бұрады, L үшін 1.6 алақаны жоғары, -1.6 төмен (R керісінше)
+func reach(side: String, to: Vector3, roll := 0.0) -> void:
+	var a: Vector3 = rest["arm" + side]
+	var e0: Vector3 = rest["fore" + side]
+	var h0: Vector3 = rest["hand" + side]
+	var la := (e0 - a).length()
+	var lb := (h0 - e0).length() + .06          # алақанның ортасына дейін
+	var u := (to - a).normalized()
+	var l := clampf((to - a).length(), .14, la + lb - .004)
+	var x := (la * la + l * l - lb * lb) / (2.0 * l)
+	var pole := Vector3(.45 if side == "L" else -.45, -1, .30)          # шынтақ төмен әрі сыртқа қарайды
+	var e := a + u * x + (pole - u * pole.dot(u)).normalized() * sqrt(maxf(la * la - x * x, 0.0))
+	var q := Quaternion((e0 - a).normalized(), (e - a).normalized())
+	pose["arm" + side] = q
+	var ax := (h0 - e0).normalized()
+	var half := Quaternion(ax, roll * .5)          # бұралу білек пен қолдың басына тең бөлінеді
+	pose["fore" + side] = q.inverse() * Quaternion(ax, (a + u * l - e).normalized()) * half
+	pose["hand" + side] = half
+
 ## k: қаншалық тез жаңа қалыпқа келеді (0..1)
 func flush(k := 1.0) -> void:
 	for b in pose:
