@@ -84,7 +84,7 @@ func mat(land: String) -> Dictionary:
 	if not mats.has(land):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://world/build.gdshader")
-		for k in ["skins", "tiles", "bark", "bark_n"]:
+		for k in ["skins", "tiles", "bark", "bark_n", "walls", "walls_n"]:
 			m.set_shader_parameter(k, load("res://world/data/%s.webp" % k))
 		m.set_shader_parameter("light_map", load("res://world/data/light.png"))
 		var s: Array = SKIN.get(land, SKIN.taj)

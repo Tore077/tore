@@ -116,6 +116,8 @@ func _build() -> void:
 	add_child(cover)
 	cover.setup(ground)
 	for p in places_list:
+		if p.id == "qoishy":
+			cover.room(Vector2(p.wx, p.wz), deg_to_rad(float(p.dir)), Vector2(3.9, 2.9))
 		if p.id == "ungir":                  # үңгірдің ішінде шөп өспейді, жері топырақ
 			var a := deg_to_rad(float(p.dir))
 			var b := Vector4(p.wx - 14.0 * sin(a), p.wz - 14.0 * cos(a), 40.0, 1.0)

@@ -12,7 +12,8 @@ uniform sampler2DArray tiles : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float forest_far = 2600.; uniform vec4 bare = vec4(0., 0., 1., 0.);          // bare: үңгір едені (x, z, радиус, күші): шөптің орнына топырақ
 varying vec3 wp;
 varying float near_;
-varying vec4 keep;                  // x күн, y ао, z сәуле өткізу, w жылтыр
+varying vec4 keep;                  // x күн, y жылтырдың күші, z сәуле өткізу, w жылтыр
+varying float lawn_;                // шөп: жылтырамайды, күнге қарсы қарағанда жарық өткізеді
 
 float texel(ivec2 p) { vec4 t = texelFetch(height_map, clamp(p, ivec2(0), ivec2(6599, 3199)), 0); return (t.r + t.a * 256.) * 255. / 32. - 256.; }
 float height(vec2 w) { vec2 q = (w + WORLD * .5) / 5. - .5; vec2 f = fract(q); ivec2 i = ivec2(floor(q)); return mix(mix(texel(i), texel(i + ivec2(1, 0)), f.x), mix(texel(i + ivec2(0, 1)), texel(i + ivec2(1, 1)), f.x), f.y); }
@@ -64,11 +65,11 @@ void fragment() {
 	float rough = mix(.96, .82, rock); rough = mix(rough, .62, snow); rough = mix(rough, .42, clamp(wet, 0., 1.) * .8); rough = mix(rough, .10 + .3 * (1. - soft.z), glass);
 	ALBEDO = clamp(alb, 0., 1.); ROUGHNESS = rough; SPECULAR = mix(.28, .6, glass); AO = lm.b * cav; AO_LIGHT_AFFECT = .35; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz);
 	float heat = lava * (.55 + .6 * vnoise(p / 6. + wind.w * .03)) * (1.2 - soft.z * dt); EMISSION = vec3(1., .22, .03) * pow(max(heat, 0.), 1.6) * 5.5 + vec3(1., .5, .1) * pow(max(heat - .55, 0.), 2.) * 14.;
-	keep = vec4(sun_open(lm.rg) * cloud_shade(p), cav, snow * .25 + sand * .08, rough);
+	lawn_ = gm; keep = vec4(sun_open(lm.rg) * cloud_shade(p), cav * (1. - max(gm, wood) * .92), snow * .25 + sand * .08, rough);
 }
 
 void light() {
 	float nl = dot(NORMAL, LIGHT), sh = LIGHT_IS_DIRECTIONAL ? keep.x : 1.; float d = clamp(mix(nl, (nl + .4) / 1.96, keep.z), 0., 1.);
 	vec3 h = normalize(VIEW + LIGHT); float nh = clamp(dot(NORMAL, h), 0., 1.), nv = max(dot(NORMAL, VIEW), .05), f = .04 + .96 * pow(1. - clamp(dot(VIEW, h), 0., 1.), 5.); vec3 l = LIGHT_COLOR * ATTENUATION * sh;
-	DIFFUSE_LIGHT += l * d / PI; SPECULAR_LIGHT += l * clamp(nl, 0., 1.) * ggx(nh, max(keep.w, .08)) * f / (4. * nv * max(nl, .05) + .1) * .5 * keep.y;
+	float back = pow(clamp(dot(-VIEW, LIGHT), 0., 1.), 4.); DIFFUSE_LIGHT += l * (d + vec3(.75, .85, .28) * back * lawn_ * .45) / PI; SPECULAR_LIGHT += l * clamp(nl, 0., 1.) * ggx(nh, max(keep.w, .08)) * f / (4. * nv * max(nl, .05) + .1) * .5 * keep.y;
 }

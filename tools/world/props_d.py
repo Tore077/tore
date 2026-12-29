@@ -14,28 +14,51 @@ def carve(fn, lo, hi, st, n):
 # ------------------------------------------------ қойшының үйі: 7 x 5 м, бір бөлме
 @part
 def qoishy():
-    k = Kit(200); r = k.r; W, D, H, T = 3.7, 2.7, 2.25, (1.02, .98, .90); th = .42
-    def wall(L, o, yaw, holes):             # тас қабырға: терезе мен есіктің орны ашық
+    k = Kit(200); r = k.r; W, D, H, T = 3.7, 2.7, 2.25, (1.06, 1.03, .96); th = .42; TS = lambda: np.array((1.10, 1.06, .97)) * r.uniform(.82, 1.12)
+    def wall(L, o, yaw, holes):             # дала тасынан қаланған қабырға: терезе мен есіктің орны ашық
         with k.at(yaw=yaw):
             xs = sorted({-L, L} | {q for h in holes for q in h[:2]})
             for a, b in zip(xs[:-1], xs[1:]):
                 c = (a + b) / 2; hh = [h for h in holes if h[0] <= c <= h[1]]; seg = [(-1.2, H)] if not hh else [(-1.2, hh[0][2]), (hh[0][3], H)]
                 for y0, y1 in seg:
                     if y1 - y0 < .02: continue
-                    k.poly([(a, y0, o), (b, y0, o), (b, y1, o), (a, y1, o)], "wall", T, out=(0, 0, 1)); k.poly([(a, y0, o - th), (b, y0, o - th), (b, y1, o - th), (a, y1, o - th)], "plaster", (.95, .92, .84), out=(0, 0, -1))
-            for a, b, y0, y1 in holes: [k.poly(q, "wall", np.array(T) * .85, out=n) for q, n in (([(a, y0, o), (a, y1, o), (a, y1, o - th), (a, y0, o - th)], (1, 0, 0)), ([(b, y0, o), (b, y1, o), (b, y1, o - th), (b, y0, o - th)], (-1, 0, 0)), ([(a, y1, o), (b, y1, o), (b, y1, o - th), (a, y1, o - th)], (0, -1, 0)), ([(a, y0, o), (b, y0, o), (b, y0, o - th), (a, y0, o - th)], (0, 1, 0)))]; k.beam((a - .25, y1 + .10, o - th / 2), (b + .25, y1 + .10, o - th / 2), .22, th + .10, "wood", (.75, .66, .56), up=(0, 1, 0)); [k.beam((q, y0, o - .08), (q, y1, o - .08), .09, .12, "wood", (.9, .8, .68), ends=False) for q in (a + .04, b - .04)]
+                    k.poly([(a, y0, o), (b, y0, o), (b, y1, o), (a, y1, o)], "rubble", T, out=(0, 0, 1)); k.poly([(a, y0, o - th), (b, y0, o - th), (b, y1, o - th), (a, y1, o - th)], "plaster", (.95, .92, .84), out=(0, 0, -1))
+            for a, b, y0, y1 in holes:
+                [k.poly(q, "plaster", (.80, .76, .68), out=n) for q, n in (([(a, y0, o), (a, y1, o), (a, y1, o - th), (a, y0, o - th)], (1, 0, 0)), ([(b, y0, o), (b, y1, o), (b, y1, o - th), (b, y0, o - th)], (-1, 0, 0)), ([(a, y1, o), (b, y1, o), (b, y1, o - th), (a, y1, o - th)], (0, -1, 0)), ([(a, y0, o), (b, y0, o), (b, y0, o - th), (a, y0, o - th)], (0, 1, 0)))]
+                k.beam((a - .27, y1 + .10, o - th / 2 + .03), (b + .27, y1 + .10, o - th / 2 + .03), .21, th + .06, "wood", (.80, .70, .58), up=(0, 1, 0)); [k.beam((q, y0, o - .08), (q, y1, o - .08), .09, .12, "wood", (.9, .8, .68), ends=False) for q in (a + .04, b - .04)]
+                with k.detail():            # жақтаудың бойындағы ірі тастар
+                    for q, e in ((a, -1), (b, 1)):
+                        if (b, e) == (.55, 1): k.box(.47, .80, y0 - .1, y1 - .01, o - .14, o + .045, "wood", (1.05, .96, .82)); continue          # бой өлшеген сызықтардың тақтайы
+                        if yaw == 0 and y0 > .3: break          # қақпақтың артында тас керек емес
+                        y = y0; j = 0
+                        while y < y1 - .10: h = min(r.uniform(.17, .30), y1 - y); w_ = r.uniform(.30, .42) if j % 2 else r.uniform(.15, .22); k.block(min(q, q + e * w_), max(q, q + e * w_), y + .012, y + h - .012, o - .06, o + r.uniform(.022, .050), "rock", TS(), .028, int(r.integers(1e6))); y += h; j += 1
+                    if y0 > .3: k.block(a - .16, b + .16, y0 - .13, y0 + .005, o - .10, o + .09, "rock", TS(), .025, 5)          # терезенің асты
     wall(W, D, 0, [(-.55, .55, .0, 1.95), (1.7, 2.7, .85, 1.7)]); wall(W, D, 180, [(-1.2, -.2, .9, 1.65)]); wall(D, W, 90, [(-.5, .5, .85, 1.65)]); wall(D, W, 270, [])
-    k.poly([(-W, .02, -D), (W, .02, -D), (W, .02, D), (-W, .02, D)], "wood", (.72, .64, .55), out=(0, 1, 0))
-    for s in (-1, 1): k.poly([(s * W, H, D), (s * W, H, -D), (s * W, H + 2.5, 0)], "wall", T, out=(s, 0, 0)); k.poly([(s * (W - th), H, D), (s * (W - th), H, -D), (s * (W - th), H + 2.5, 0)], "plaster", (.95, .92, .84), out=(-s, 0, 0))
-    for s in (-1, 1):                       # қамыс шатыр: қалың, шеті тегіс емес
-        f = lambda u, v, d=0.: (((u - .5) * (2 * W + 1.3)), H + 2.72 + d - v * 3.15 + .06 * math.sin(u * 23 + v * 5) * v - .05 * math.sin(math.pi * u), s * (v * (D + .75) + .05)); k.sheet(lambda u, v: f(u, v, .22), 16, 8, "thatch", (.92, .88, .76), out=(0, 1, 0)); k.sheet(lambda u, v: f(u, v, -.05), 12, 4, "wood", (.6, .5, .42), out=(0, -1, 0)); [k.poly([f(i / 16, 1, .22), f((i + 1) / 16, 1, .22), f((i + 1) / 16, 1, -.05), f(i / 16, 1, -.05)], "thatch", (.7, .66, .55), out=(0, 0, s)) for i in range(16)]; [k.poly([f(u, i / 8, .22), f(u, (i + 1) / 8, .22), f(u, (i + 1) / 8, -.05), f(u, i / 8, -.05)], "thatch", (.7, .66, .55), out=(1 if u else -1, 0, 0)) for u in (0, 1) for i in range(8)]
-    k.tube([(-W - .6, H + 2.98, 0), (0, H + 2.92, 0), (W + .6, H + 2.98, 0)], .17, 7, "thatch", (.85, .8, .66)); [k.beam((x, H + 3.02, 0), (x + .02, H + 2.0, s * .98), .06, .06, "wood", (.9, .8, .7)) for x in np.linspace(-3.4, 3.4, 7) for s in (-1, 1)]; [k.beam((x, H - .02, -D + .1), (x, H - .02, D - .1), .16, .18, "wood", (.7, .6, .5)) for x in (-1.9, 0, 1.9)]
+    for sx in (-1, 1):                      # бұрыштың тастары: бірі ұзын, бірі қысқа
+        for sz in (-1, 1):
+            y = -.5; j = 0
+            while y < H - .12: h = r.uniform(.22, .34); a, b = (.52, .27) if j % 2 else (.27, .52); a, b = a * r.uniform(.85, 1.15), b * r.uniform(.85, 1.15); o = r.uniform(.025, .055); X_, Z_ = sorted((sx * (W + o), sx * (W - a))), sorted((sz * (D + o), sz * (D - b))); k.block(*X_, y + .012, min(y + h, H) - .012, *Z_, "rock", TS(), .034, int(r.integers(1e6))); y += h; j += 1
+    with k.detail():                        # қабырғаның түбі мен бетінен шығып тұрған бірен-саран тас
+        for L, o, yaw in ((W, D, 0), (W, D, 180), (D, W, 90), (D, W, 270)):
+            with k.at(yaw=yaw):
+                x = -L + .3
+                while x < L - .3: w_ = r.uniform(.28, .62); (None if yaw == 0 and abs(x + w_ / 2) < 1.0 else k.block(x, x + w_ - .03, -.4, r.uniform(.08, .24), o - .1, o + r.uniform(.05, .13), "rock", TS(), .045, int(r.integers(1e6)))); x += w_
+    k.poly([(-W, .02, -D), (W, .02, -D), (W, .02, D), (-W, .02, D)], "wood", (.92, .84, .75), out=(0, 1, 0))
+    for s in (-1, 1): k.poly([(s * W, H, D), (s * W, H, -D), (s * W, H + 2.5, 0)], "rubble", T, out=(s, 0, 0)); k.poly([(s * (W - th), H, D), (s * (W - th), H, -D), (s * (W - th), H + 2.5, 0)], "plaster", (.95, .92, .84), out=(-s, 0, 0))
+    k.thatch(2 * W, 2 * D, 2.5, .62, .58, .34, H, (.78, .74, .68), seed=5); [k.beam((x, H - .02, -D + .1), (x, H - .02, D - .1), .16, .18, "wood", (.8, .7, .6)) for x in (-1.9, 0, 1.9)]
+    with k.detail():                        # терезенің қақпағы
+        for q, yaw in ((1.62, 158), (2.78, 22)):
+            with k.at(q, .85, D + .05, yaw=yaw): k.box(0, .50, .0, .85, -.018, .018, "wood", (.86, .92, .86), skip=""); [k.box(.02, .48, y, y + .08, .018, .042, "wood", (.72, .76, .70), skip="n") for y in (.12, .64)]
     with k.at(-.50, 0, D - .08, yaw=-64):    # ашық тұрған есік, жақтауында бой өлшеген сызықтар
         k.box(0, 1.0, .05, 1.92, -.04, .04, "wood", (.95, .82, .66), skip=""); [k.box(.05, .95, y, y + .14, .04, .08, "wood", (.75, .64, .52), skip="") for y in (.35, 1.45)]
-    for i, y in enumerate((.82, .93, 1.02, 1.13, 1.21, 1.32, 1.40, 1.86)): k.box(.56, .72 if i < 7 else .80, y, y + .018, D - .02, D + .008, "paint", (.16, .13, .11), skip="")
-    chimney(k, -W + .1, 0, -1, H + 3.7, .95, (.95, .92, .88), .8); k.box(-W + th, -W + 1.0, 0, 1.0, -.7, .7, "wall", (.8, .76, .7)); k.poly([(-W + 1.01, .15, -.42), (-W + 1.01, .15, .42), (-W + 1.01, .75, .3), (-W + 1.01, .75, -.3)], "glow", (1., .45, .12), out=(1, 0, 0)); k.lamps.append((-1.8, 1.0, 0, 1., .55, .25, 1.6))
+    for i, y in enumerate((.82, .93, 1.02, 1.13, 1.21, 1.32, 1.40, 1.86)): k.box(.54, .68 if i < 7 else .76, y, y + .016, D + .03, D + .050, "paint", (.16, .13, .11), skip="")
+    chimney(k, -W + .1, 0, -1, H + 3.7, .95, (1.0, .97, .92), .8, "rubble"); [k.box(-W + th, -W + 1.0, 0, 1.0, *sorted((q * .44, q * .72)), "rubble", (.9, .86, .8)) for q in (-1, 1)]; k.box(-W + th, -W + 1.0, .74, 1.0, -.44, .44, "rubble", (.9, .86, .8), skip=""); k.block(-W + th, -W + 1.08, 1.0, 1.10, -.8, .8, "rock", (.95, .92, .85), .03, 8); k.block(-W + th, -W + 1.22, .0, .07, -.62, .62, "rock", (.62, .58, .54), .02, 9)
+    k.poly([(-W + th + .012, 0, -.44), (-W + th + .012, 0, .44), (-W + th + .012, .74, .44), (-W + th + .012, .74, -.44)], "plaster", (.16, .14, .13), out=(1, 0, 0)); [k.tube([(-W + .60 + i * .10, .12 + (i % 2) * .07, -.26 + i * .03), (-W + .72 - i * .06, .12 + (i % 2) * .07, .27 - i * .02)], .045, 6, "log", (.42, .36, .32)) for i in range(3)]; [k.lump and k.box(-W + .54 + r.uniform(0, .26), -W + .58 + r.uniform(0, .26) + .04, .07, .10, z, z + .05, "glow", (1., .36, .08)) for z in np.linspace(-.24, .20, 7)]; k.fire(-W + .66, .14, 0, .30)
+    k.lamps.append((-1.8, 1.0, 0, 1., .55, .25, 1.6))
     k.box(1.3, 3.1, .45, .55, -2.2, -1.3, "wood", (.95, .82, .66), skip=""); [k.box(x - .05, x + .05, 0, .45, z - .05, z + .05, "wood") for x in (1.4, 3.0) for z in (-2.1, -1.4)]; k.sheet(lambda u, v: (1.35 + u * 1.7, .58 + .07 * math.sin(math.pi * v), -2.15 + v * .82), 4, 4, "fur", (1.15, 1.1, 1.0), out=(0, 1, 0)); k.box(.9, 1.9, .72, .78, .5, 1.2, "wood", (.95, .82, .66), skip=""); [k.box(x - .04, x + .04, 0, .72, z - .04, z + .04, "wood") for x in (1.0, 1.8) for z in (.6, 1.1)]; k.lathe([(.07, .78), (.10, .84), (.09, .90)], 9, "wood", (1.1, .9, .7)); k.box(2.3, 2.75, 0, .42, .6, 1.0, "wood")
-    for i in range(7): k.box(-.75 + r.uniform(-.1, .1), .75 + r.uniform(-.1, .1), -.3, -.02 - i * .03, D + .1 + i * .72, D + .62 + i * .72, "rock", (1.05, 1.02, .96), skip="b")          # тас жол
+    for i in range(7):                      # тас жол
+        x = -.72 + r.uniform(-.1, .1); c = r.uniform(-.15, .25)
+        for a, b in ((x, c - .02), (c + .02, .74 + r.uniform(-.1, .1))): k.block(a, b, -.3, -.02 - i * .03 + r.uniform(-.012, .012), D + .12 + i * .72 + r.uniform(-.04, .04), D + .74 + i * .72 + r.uniform(-.05, .03), "rock", TS(), .045, int(r.integers(1e6)), .8)
     [k.tube([(W + .7 + r.uniform(-.05, .05), .16 + (i // 5) * .29, -1.6 + (i % 5) * .32), (W + 1.75, .16 + (i // 5) * .29, -1.6 + (i % 5) * .32)], .145, 7, "bark", (1.1, 1., .9)) for i in range(15)]; k.beam((W + 1.0, 0, .5), (W + .5, 1.6, .55), .05, .05, "wood"); k.box(-2.9, -1.3, .35, .45, D + .35, D + .8, "wood", (.95, .85, .72), skip=""); [k.box(x - .07, x + .07, -.2, .35, D + .4, D + .75, "wood") for x in (-2.7, -1.5)]; [_rock(k, x, .0, z, .28, i, "rock", (1, 1, .95), (1, .7, 1)) for i, (x, z) in enumerate(((W + .3, D + .3), (-W - .3, D + .2), (W + .3, -D - .3), (-W - .4, -D)))]; k.lamp(.9, 1.7, D + .5, e=.6); return k
 @part
 def drywall():                              # қойшының тас қоршауы, 4 м

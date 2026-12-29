@@ -22,6 +22,12 @@ func setup(ground: WGround) -> void:
 	for i in 3:
 		_stone(_rock(i), [900, 700, 420][i], [70.0, 150.0, 340.0][i], [Vector2(.08, .5), Vector2(.3, 1.8), Vector2(1.0, 6.5)][i])
 
+## Үйдің ішінде шөп пен тас шықпасын
+func room(at: Vector2, yaw: float, half: Vector2) -> void:
+	for m in mats + stones:
+		m.set_shader_parameter("room", Vector4(at.x, at.y, cos(yaw), sin(yaw)))
+		m.set_shader_parameter("room_h", half)
+
 func _multi(mesh: Mesh, n: int, tile: float, mat: Material, seed_: int) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

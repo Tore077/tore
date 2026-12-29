@@ -15,8 +15,8 @@ def facade(k, L, h, r, wall, wt, beams, win=True, door=None, gap=2.3, dark=(.40,
                 q = (cuts[1] - cuts[0]) * .8; b((cuts[0], h * .52), (cuts[0] + q * .45, .1), .13); b((cuts[-1], h * .52), (cuts[-1] - q * .45, .1), .13)
                 for i, x in enumerate(xs):
                     if r.random() < .5: b((cuts[i], .85), (cuts[i + 1], .85), .12)
-def chimney(k, x, z, y0, y1, w=.7, tint=(.9, .84, .8), smoke=.7):
-    k.box(x - w / 2, x + w / 2, y0, y1, z - w / 2, z + w / 2, "wall", tint); k.box(x - w / 2 - .1, x + w / 2 + .1, y1, y1 + .18, z - w / 2 - .1, z + w / 2 + .1, "wall", np.array(tint) * .8); k.box(x - .16, x + .16, y1 + .18, y1 + .5, z - .16, z + .16, "roof", (.8, .6, .5))
+def chimney(k, x, z, y0, y1, w=.7, tint=(.9, .84, .8), smoke=.7, lay="wall"):
+    k.box(x - w / 2, x + w / 2, y0, y1, z - w / 2, z + w / 2, lay, tint); k.block(x - w / 2 - .09, x + w / 2 + .09, y1 - .02, y1 + .13, z - w / 2 - .09, z + w / 2 + .09, "rock", np.array(tint) * .95, .03, 3); k.lathe([(.17, y1 + .12), (.13, y1 + .44), (.155, y1 + .47), (.155, y1 + .52), (.10, y1 + .52), (.09, y1 + .3), (0, y1 + .3)], 10, "plaster", (.72, .46, .34), cap=False) if 0 else k.box(x - .16, x + .16, y1 + .13, y1 + .45, z - .16, z + .16, "plaster", (.70, .44, .32))
     if smoke: k.smoke(x, y1 + .5, z, smoke)
 def dormer(k, x, y, z, w, d, h, wall, wt, rt, lit):
     with k.at(x, y, z):
@@ -24,12 +24,12 @@ def dormer(k, x, y, z, w, d, h, wall, wt, rt, lit):
         k.poly([(-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, h, 0), (0, h + w * .55, 0), (-w / 2, h, 0)], wall, wt, out=(0, 0, 1)); k.win(0, .25, 0, w * .55, h * .75, lit=lit)
         for s in (-1, 1): k.poly([(s * (w / 2 + .2), h - .22, .25), (0, h + w * .55 + .05, .25), (0, h + w * .55 + .05, -d - 1.), (s * (w / 2 + .2), h - .22, -d)], "roof", rt, out=(s, 1, 0)); k.poly([(s * (w / 2 + .2), h - .32, .24), (0, h + w * .55 - .05, .24), (0, h + w * .55 + .05, .25), (s * (w / 2 + .2), h - .22, .25)], "wood", (.7, .6, .5), out=(0, 0, 1))
 def house(k, w, d, fl, seed, stone=1, jet=.35, rh=None, wall="plaster", wt=(1, 1, 1), rt=(1, 1, 1), beams=True, chim=1, hip=0., dorm=1, lit=(1., .62, .28), found=2.8, fh=2.7, lay="roof", st=(1, 1, 1), over=.45, dark=(.8, .75, .7)):
-    r = np.random.default_rng(seed); k.box(-w / 2 - .14, w / 2 + .14, -found, .42, -d / 2 - .14, d / 2 + .14, "wall", np.array(st) * .85); y = .42; W, D = w / 2, d / 2
+    r = np.random.default_rng(seed); k.box(-w / 2 - .14, w / 2 + .14, -found, .42, -d / 2 - .14, d / 2 + .14, "rubble" if lay == "thatch" else "wall", np.array(st) * (.95 if lay == "thatch" else .85)); y = .42; W, D = w / 2, d / 2
     for f in range(fl):
         if f and jet: k.poly([(-W - jet, y, -D - jet), (W + jet, y, -D - jet), (W + jet, y, D + jet), (-W - jet, y, D + jet)], "wood", (.7, .6, .5), out=(0, -1, 0)); W += jet; D += jet
         if f and jet and w > 5:
             with k.detail(): [k.beam((x, y - .1, D - jet - .05), (x, y - .1, D + .06), .16, .18, "wood", dark) for x in np.linspace(-W + .3, W - .3, int(w / 1.3))]
-        m, t = ("wall", st) if f < stone else (wall, wt)
+        m, t = ("rubble" if lay == "thatch" else "wall", st) if f < stone else (wall, wt)
         for i, (L, o) in enumerate(((2 * W, D), (2 * D, W), (2 * W, D), (2 * D, W))):
             with k.at(yaw=i * 90):
                 with k.at(0, y, o): facade(k, L, fh, r, m, t, beams and f >= stone, door=int(r.integers(0, 9)) if f == 0 and i == 0 else None, lit=lit, dark=dark)
@@ -166,8 +166,11 @@ def stall():
         for i in range(12):
             with k.at(r.uniform(-1.4, 1.4), 1.03, r.uniform(.35, .95)): k.lump(r.uniform(.07, .13), "paint", (r.uniform(.5, 1.), r.uniform(.25, .7), .15), i, .1, 6)
     return k
+def well_rim(k):                            # құдықтың жиегі: жонылған тастар
+    for i in range(12):
+        with k.at(yaw=i * 30 + 4): k.block(-.255, .255, .80, .95 + (i * 7 % 5) * .006, .76, 1.07, "rock", np.array((1.02, 1.0, .95)) * (.88 + (i * 5 % 7) * .035), .03, i)
 @part
-def well(): k = Kit(); k.lathe([(1.05, -1), (1.0, .9), (.78, .9), (.74, .1), (0, .1)], 14, "wall", (.95, .93, .9), cap=False); [k.beam((x, 0, 0), (x, 2.4, 0), .13, .13, "wood") for x in (-.95, .95)]; k.gable(2.5, 1.7, .7, .1, .1, .06, "roof", (.8, .68, .6), "wood", (1, 1, 1), 2.4); k.beam((-.95, 1.8, 0), (.95, 1.8, 0), .16, .16, "wood"); k.beam((0, 1.8, 0), (0, 1.1, 0), .03, .03, "cloth"); k.lathe([(.16, .8), (.19, 1.1)], 8, "wood"); return k
+def well(): k = Kit(); k.lathe([(1.05, -1), (1.0, .82), (.80, .82), (.74, .1), (0, .1)], 18, "rubble", (1.0, .98, .94), cap=False); well_rim(k); [k.beam((x, 0, 0), (x, 2.4, 0), .13, .13, "wood") for x in (-.95, .95)]; k.gable(2.5, 1.7, .7, .1, .1, .06, "roof", (.8, .68, .6), "wood", (1, 1, 1), 2.4); k.beam((-.95, 1.8, 0), (.95, 1.8, 0), .16, .16, "wood"); k.beam((0, 1.8, 0), (0, 1.1, 0), .03, .03, "cloth"); k.lathe([(.16, .8), (.19, 1.1)], 8, "wood"); return k
 @part
 def crates():
     k = Kit(7); r = k.r
@@ -200,7 +203,7 @@ def hay(): k = Kit(); k.lathe([(1.5, -.2), (1.7, .8), (1.35, 2.0), (.5, 3.0), (0
 @part
 def sign(): k = Kit(2); k.beam((0, -.4, 0), (0, 2.5, 0), .13, .13, "wood"); [k.box(-.1 + (i % 2) * -.9, .9 - (i % 2) * .9 + .1, 1.6 + i * .32, 1.86 + i * .32, .07, .12, "wood", (1.1, .95, .75)) for i in range(3)]; return k
 @part
-def post(): k = Kit(); k.beam((0, -.5, 0), (0, 3.0, 0), .14, .14, "wood", (.75, .65, .55)); k.beam((0, 2.9, 0), (.7, 2.9, 0), .10, .10, "wood", (.75, .65, .55)); k.box(.52, .82, 2.3, 2.75, -.15, .15, "win", (1.4, .9, .45), skip=""); k.box(.48, .86, 2.75, 2.82, -.19, .19, "metal", skip=""); k.lamp(.67, 2.5, 0, e=1.0); return k
+def post(): k = Kit(); k.beam((0, -.5, 0), (0, 3.0, 0), .14, .14, "wood", (.75, .65, .55)); k.beam((0, 2.9, 0), (.7, 2.9, 0), .10, .10, "wood", (.75, .65, .55)); k.beam((0, 2.35, 0), (.42, 2.86, 0), .07, .07, "wood", (.7, .6, .5)); k.lantern(.62, 2.22, 0, .26, .36, hang=.10); k.lamp(.62, 2.42, 0, e=1.0); return k
 @part
 def camp(): k = Kit(); [k.lump(.17, "rock", (.8, .78, .75), i, .2, 7) if 0 else None for i in range(1)]; k.r; [(_rock(k, math.cos(a) * .75, .05, math.sin(a) * .75, .17, i)) for i, a in enumerate(np.arange(9) / 9 * 6.283)]; [k.beam((math.cos(a) * .55, .0, math.sin(a) * .55), (math.cos(a + 2.9) * .12, .5, math.sin(a + 2.9) * .12), .12, .12, "wood", (.4, .35, .3)) for a in np.arange(5) / 5 * 6.283]; k.fire(0, .15, 0, 1.); k.smoke(0, 1.6, 0, .5); return k
 def _rock(k, x, y, z, r, s, lay="rock", tint=(1, 1, 1), sq=(1, .7, 1), flat=False, cut=6, rough=.2, n=10, yaw=0):
