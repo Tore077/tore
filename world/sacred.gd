@@ -11,6 +11,8 @@ const ELDERS := {
 }
 const MOTE := {ice = Color(.75, .92, 1.0), stone = Color(.75, .70, .58), fire = Color(1.0, .42, .08), wood = Color(.65, 1.0, .30), steppe = Color(1.0, .82, .35)}
 const ROCK := {ice = [Color(.34, .40, .46), Color(.78, .84, .90), Color(.45, .58, .70)], stone = [Color(.24, .22, .20), Color(.46, .42, .36), Color(.18, .22, .10)], fire = [Color(.075, .06, .06), Color(.20, .15, .13), Color(.30, .07, .03)], wood = [Color(.20, .21, .16), Color(.24, .34, .10), Color(.14, .22, .06)], steppe = [Color(.36, .30, .22), Color(.60, .52, .38), Color(.34, .34, .14)]}
+# мойнының бес буыны (жоғары +), басы, бүйіріне қаншалық иіледі
+const POSE := {ice = [[-.16, .10, .20, -.04, -.24], .0, 1.0], stone = [[-.10, .02, .06, .02, -.06], .0, .5], fire = [[-.08, .20, .24, -.12, -.32], .0, -1.0], wood = [[-.02, .16, .18, -.06, -.24], .0, .8], steppe = [[.02, .22, .22, -.12, -.34], .0, -.8]}
 const PITCH := {ice = 1.0, stone = .8, fire = .85, wood = .9, steppe = .9, ulan = .8}
 const FAR := 1500.0
 signal met(text: String)
@@ -99,7 +101,7 @@ func _wake_up(e: Dictionary) -> void:
 	b.ground = true
 	b.sleep = true
 	b.home = e.pos
-	b.position = e.pos + Vector3(0, b.foot * e.size, 0)
+	b.position = e.pos + Vector3(0, (b.foot - .22) * e.size, 0)          # кеудесі жерге батыңқы: ауада ілініп тұрғандай болмасын
 	var n := g.normal(e.pos.x, e.pos.z, 14.0)
 	b.rotation = Vector3(asin(clampf(-n.dot(e.f), -.3, .3)) * .8, e.yaw, 0)
 	b.doze = 1.0
@@ -228,13 +230,16 @@ func _tick(e: Dictionary, dt: float, hero: Vector3, l: float, foot: bool) -> voi
 	b._pose_ground()
 	var k := smoothstep(0.0, 1.0, e.wake)
 	var d := smoothstep(0.0, 1.0, e.bow)
-	var up: Array = [.34, .30, .14, -.10, -.26]
+	var up: Array = POSE[e.k][0]                              # ояу кездегі мойын: аққудың мойнындай иіледі
 	var dn: Array = [-.50, -.34, -.08, .14, .22]
+	var bend := (sin(b.t * .11 + e.yaw) * .35 + .65) * k * (1.0 - d) * float(POSE[e.k][2])          # бүйіріне де сәл иіледі, баяу ауысады
+	var sum := b.rotation.x
 	for i in 5:
 		var x := lerpf(lerpf([-.55, -.30, -.12, .05, .10][i], up[i] + e.pit * .10, k), dn[i], d) + sin(b.t * .8 + i * .4) * .012
 		x += e.up * [.45, .30, .10, -.25, -.35][i]
-		b.rig.turn("neck%d" % i, x, lerpf(.26 * (1.0 - k), 0.0, d) + e.ang * .17)
-	b.rig.turn("head", lerpf(lerpf(.32, -.30 + e.pit * .45, k), .20, d), e.ang * .15, sin(b.t * .3) * .05 * k * (1.0 - d))
+		sum += x
+		b.rig.turn("neck%d" % i, x, lerpf(.26 * (1.0 - k), 0.0, d) + e.ang * .17 + [.26, .20, -.04, -.22, -.24][i] * bend)
+	b.rig.turn("head", lerpf(lerpf(.32, clampf(e.pit * .9 - .05 + float(POSE[e.k][1]) - sum, -.95, .8), k), .20, d), e.ang * .15, (sin(b.t * .3) * .05 + bend * .16) * k * (1.0 - d))
 	b.rig.turn("jaw", -.0 + (.30 if e.show > 3.4 and e.show < 6.4 else 0.0) * k)
 	if e.open > 0.0:                                          # қанатын бір жайып, қайта жинайды
 		var o := smoothstep(0.0, 1.0, e.open) * .92
