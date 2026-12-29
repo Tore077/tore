@@ -14,6 +14,8 @@ var base := ""                      # көріністің өз жазуы
 var extra := ""                     # қасындағы заттың жазуы: басымырақ
 var chat: Label                     # ойын тоқтамай айтылатын сөз
 var queue := []
+var voice := ["", "", ""]          # қазір айтылып тұрған сөз: кім, не, көңіл күйі (world/speech.gd оқиды)
+var voice_id := 0
 var _chat_t := 0.0
 var talking := false
 var asking := false
@@ -70,7 +72,12 @@ func _init(u: WUi) -> void:
 	for l in [who, line, more]:
 		l.hide()
 
-func say(name_: String, text: String) -> void:
+func _voice(name_: String, text: String, mood: String) -> void:
+	voice = [name_, text, mood]
+	voice_id += 1
+
+func say(name_: String, text: String, mood := "") -> void:
+	_voice(name_, text, mood)
 	who.text = name_
 	line.text = text
 	line.visible_characters = 0
@@ -91,6 +98,7 @@ func bark(list: Array) -> void:
 
 func quiet() -> void:
 	talking = false
+	voice[1] = ""
 	for l in [who, line, more]:
 		l.hide()
 
@@ -141,10 +149,13 @@ func tick(dt: float) -> void:
 	if not talking:
 		_chat_t -= dt
 	if _chat_t <= 0.0:
+		if chat.text != "" and not talking:
+			voice[1] = ""
 		chat.text = ""
 		if queue and not talking and not asking:
 			var q: Array = queue.pop_front()
-			chat.text = "%s: %s" % q
+			chat.text = "%s: %s" % q.slice(0, 2)
+			_voice(q[0], q[1], q[2] if q.size() > 2 else "")
 			_chat_t = 1.7 + chat.text.length() * .055
 	chat.visible = not talking and not asking and want_bars < .5
 	title_t = maxf(title_t - dt, 0.0)

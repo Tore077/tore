@@ -477,6 +477,8 @@ func _story() -> void:
 	var rough: bool = w.args.has("rough")      # ұқыпсыз ойын: бір рет жеңілгенше
 	var lost := 0
 	var told_nan := false
+	var line_id := 0
+	var line_at := -9
 	while is_instance_valid(t) and w.tale == t and n < 36000:
 		await get_tree().process_frame
 		if not is_instance_valid(t) or w.tale != t:
@@ -510,6 +512,13 @@ func _story() -> void:
 						m = ev - int(q * 30.0) + n
 				if not left:                      # соңғы сурет түсті: қалғанын ойнап отырмайды
 					return
+			if w.args.has("lines"):               # --lines: айтылған әр сөзге бір сурет, сөздің жартысы өткенде
+				if t.ui.voice_id != line_id:
+					line_id = t.ui.voice_id
+					line_at = n + int((t.ui.voice[1].length() + 10) / 42.0 * 30.0 * .72) if t.ui.voice[1] != "" else -9
+				m = ev - 1 - (line_at - n) if line_at - n in [0, 1] else 0
+				if w.args.has("near"):            # --near=60: алысты салмайды, сурет бірнеше есе тез шығады
+					w.cam.far = minf(w.cam.far, float(w.args.near))
 			get_viewport().disable_3d = m < ev - 3
 			if m == ev - 1:
 				await RenderingServer.frame_post_draw

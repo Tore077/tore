@@ -24,6 +24,7 @@ var scene := ""
 var name_ := "Балапан"
 var calm := 0.0                     # дауылдың ортасындағы тыныштық
 var cine = null                     # {pos, look, fov, rate}
+var shot_t := 0.0                   # соңғы кадр қойылған сәт
 var _cin := {}                      # кино камерасының қазіргі орны
 var hp := 5
 var full := 5
@@ -77,6 +78,8 @@ var lost := ""                      # Терең Тауда қалған ест�
 var hammer_k := 0.0                 # балға сермеу: 1 көтерілген, 0 соқты
 var deep: WDeep                     # 1-тараудың екінші бөлігі: world/deep.gd
 var mist: WMist                     # 1-тараудың үшінші бөлігі: world/mist.gd
+var speech: WSpeech                 # сөйлеген адамның беті, тыңдағанның көзі: world/speech.gd
+var lens: WLens                     # әңгіменің камерасы: world/lens.gd
 var baby_run := 0.0                 # балапан жерде қанша жылдам жүреді (0: көрініске қарай)
 var baby_doze := 0.0                # балапан ұйықтап жатыр ма: 0..1
 var baby_hold := Callable()         # балапанды біреу ұстап тұр: орнын осы береді
@@ -97,6 +100,8 @@ func _init(world) -> void:
 	ui = WTalk.new(w.ui)
 	deep = WDeep.new(self)
 	mist = WMist.new(self)
+	speech = WSpeech.new(self)
+	lens = WLens.new(self)
 	w.ui.hud.add_child(ui)
 
 func start(from := "") -> void:
@@ -127,6 +132,12 @@ func close() -> void:
 	_clear()
 	_nest(true)
 	hero.extra = Callable()
+	hero.talk = Callable()
+	hero.mind = {}
+	hero.rig.jaw = 0.0
+	hero.rig.purse = 0.0
+	hero.rig.mood = Vector3.ZERO
+	hero.rig.look = Vector2.ZERO
 	hero.rig.rotation = Vector3.ZERO
 	hero.rig.position = Vector3.ZERO
 	hero.rig.sk.position = Vector3.ZERO
@@ -185,6 +196,7 @@ func tick(dt: float) -> void:
 	used = e and not _e
 	_e = e
 	_near_bits()
+	speech.tick(dt)
 	var me: WPlayer = w.me
 	if scene != "storm":
 		var was := hero.global_position
@@ -194,7 +206,7 @@ func tick(dt: float) -> void:
 		else:
 			hero._t += dt
 			_pose(dt)
-			hero.rig.flush(1.0 - exp(-dt * 10.0))
+			hero.finish(dt, 10.0)
 		_noise_of_steps(was, dt)
 	if armed:
 		_bow(dt)
@@ -226,7 +238,7 @@ func tick(dt: float) -> void:
 	else:
 		_cin = {}
 	soft.global_position = w.cam.global_position + Vector3(0, .5, 0)
-	soft.light_energy = lerpf(2.6, .35, w.day.night()) if cine else 0.0
+	soft.light_energy = lerpf(2.6, .35, w.day.night()) * clampf(pow(cine.pos.distance_to(cine.look) / 2.8, 1.7), .14, 1.0) if cine else 0.0          # жақын кадрда бетті ағартып жібермесін
 	ui.want_bars = 1.0 if cine else 0.0
 	ui.tick(dt)
 	frame.emit()
@@ -237,12 +249,21 @@ func wait(sec: float) -> void:
 		await frame
 		t += get_process_delta_time()
 
-func say(list: Array) -> void:
-	for q in list:
-		ui.say(q[0].replace("{ат}", name_), q[1].replace("{ат}", name_))
+func people() -> Array:
+	return get_tree().get_nodes_in_group("adam").filter(func(m): return not m.is_queued_for_deletion())
+
+## wide: әдейі алыстан көрсетілетін кадр, камера сөйлегенге жақындамайды
+func say(list: Array, wide := false) -> void:
+	lens.begin()
+	for i in list.size():
+		var q: Array = list[i]
+		if not wide:
+			lens.line(q[0].replace("{ат}", name_), i)
+		ui.say(q[0].replace("{ат}", name_), q[1].replace("{ат}", name_), q[2] if q.size() > 2 else "")
 		sfx("tick", 1.0, -16)
 		await ui.done
 	ui.quiet()
+	lens.done()
 
 func fade(to: float, sec := .8) -> void:
 	var a := ui.veil.color.a
@@ -263,7 +284,7 @@ func aim(id: String) -> void:
 
 ## Ойынды тоқтатпай айтылатын сөз: {ат} орнына балапанның аты
 func chat(list: Array) -> void:
-	ui.bark(list.map(func(q): return [q[0].replace("{ат}", name_), q[1].replace("{ат}", name_)]))
+	ui.bark(list.map(func(q): return q.map(func(s): return s.replace("{ат}", name_))))
 
 func bark(id: String) -> void:
 	chat(Story1.B[id])
@@ -329,6 +350,7 @@ func toast(t: String, sec := 5.0) -> void:
 
 func shot(pos: Vector3, look: Vector3, fov := 46.0, rate := 99.0) -> void:
 	cine = {pos = pos, look = look, fov = fov, rate = rate}
+	shot_t = time
 
 func free_hands() -> void:
 	cine = null
@@ -904,8 +926,8 @@ func _baby(dt: float) -> void:
 			baby.rig.turn("neck%d" % i, -.42 + sin(time * 14.0) * .02, sin(time * 9.0 + i) * .06)
 		for i in 7:
 			baby.rig.turn("tail%d" % i, .12, sin(time * 10.0 - i * .5) * .16)
-	elif scene == "past" and ui.talking and ui.who.text == "Ұлан":
-		baby.rig.turn("jaw", .10 + .13 * absf(sin(time * 7.0)))
+	else:
+		speech.beast(baby, dt)
 	baby.rig.flush(1.0 - exp(-dt * 9.0))
 
 func add_ulan(z: float) -> void:
@@ -934,8 +956,7 @@ func _ulan(dt: float) -> void:
 		for b in ["armL", "armR"]:
 			var e := 1.0 if b == "armL" else -1.0
 			ulan.rig.pose[b] = Quaternion(Vector3.BACK, e * .75 * lift * (1.0 if e > 0 else .35)) * Quaternion(ulan.rig.pose[b])
-	if ui.talking and ui.who.text == "Ұлан":
-		ulan.rig.turn("jaw", .10 + .13 * absf(sin(time * 6.0)))
+	speech.beast(ulan, dt)
 	ulan.rig.flush(1.0 - exp(-dt * 5.0))
 
 func add_pyraq(p: Vector3, face: Vector3) -> void:
@@ -1407,7 +1428,7 @@ func _hatch() -> void:
 	var i: int = await ui.done
 	name_ = Story1.NAMES[i][0]
 	_store("hatch")
-	await say([["{ат}", Story1.NAMES[i][1]]])
+	await say([["{ат}", Story1.NAMES[i][1], Story1.NAMES[i][2]]])
 	await _frolic()
 	ulan.set_meta("want", .1)
 	ulan.set_meta("lift", 1.0)

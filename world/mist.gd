@@ -64,8 +64,7 @@ func tick(dt: float) -> void:
 			m._t += dt
 			if m.extra.is_valid():
 				m.extra.call(dt)
-			m.rig.flush(1.0 - exp(-dt * 8.0))
-			m.rig.blink(dt)
+			m.finish(dt, 8.0)
 			continue
 		var mv := Vector3.ZERO
 		if m.has_meta("goal"):
@@ -1178,7 +1177,7 @@ func _house() -> void:
 		for i in S.size():
 			if S[i].m == "skin":
 				m.rig.mesh.set_surface_override_material(i, blank)
-			elif S[i].m in ["eye", "brow", "lash"]:
+			elif S[i].m in ["eye", "brow", "lash", "teeth", "tongue"]:
 				m.rig.mesh.set_surface_override_material(i, none)
 		twin(m)
 
@@ -1592,7 +1591,7 @@ func _gather(e: Vector3, f: Vector3, rt: Vector3) -> void:
 	t.shot(e + f * .75 + rt * .35 + Vector3(0, 1.70, 0), qp + rt * .25 + Vector3(0, 1.40, 0), 44)
 	await t.say(Story3.T.up.slice(2, 3))
 	var bp: Vector3 = boy.global_position
-	t.shot((h + bp) * .5 - f * 2.05 + Vector3(0, 1.50, 0), (h + bp) * .5 + Vector3(0, 1.32, 0), 42)
+	t.shot(e + f * .10 + rt * 1.62 + Vector3(0, 1.62, 0), h + Vector3(0, 1.48, 0), 40)          # балапан отырған иығының екінші жағынан
 	await t.say(Story3.T.up.slice(3, 4))
 	t.shot(tp + f * 1.35 - rt * .45 + Vector3(0, 1.12, 0), tp + Vector3(0, 1.02, 0), 40)
 	await t.say(Story3.T.up.slice(4, 5))
@@ -1621,7 +1620,7 @@ func _gather(e: Vector3, f: Vector3, rt: Vector3) -> void:
 	t.deep.stand(t.deep.tuime, e + f * 1.35 + rt * 1.25, e + f * 9.0)
 	t.deep.stand(boy, e + f * 1.30 - rt * 1.45, e + f * 9.0)
 	t.shot(e - f * 3.4 + rt * .5 + Vector3(0, 2.3, 0), e + f * 6.0 + Vector3(0, .9, 0), 52)
-	await t.say(Story3.T.last)
+	await t.say(Story3.T.last, true)
 	t.mark("соңы")
 	await _far(e, f, rt)
 

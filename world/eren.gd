@@ -13,13 +13,18 @@ var sink := 0.0                      # жүргенде дененің көте�
 var leg := Vector2(.42, .42)         # сан мен балтырдың ұзындығы
 var _t := 0.0
 var extra := Callable()              # сюжет: садақ, қол созу, жату сияқты қосымша қалып
+var talk := Callable()               # сюжет: сөйлеу мен тыңдау (world/speech.gd)
+var mind := {}                       # сол сөйлеудің есте сақтағаны
+var body := ""                       # people.json ішіндегі аты
 
 func setup(ground: WGround, who := "eren") -> void:
 	g = ground
+	add_to_group("adam")
 	wear(who)
 
 ## Денесін ауыстыру: бала Ерен, гоблин, серіктері (people.json ішіндегі аттар)
 func wear(who: String) -> void:
+	body = who
 	if rig.get_child_count():
 		rig.queue_free()
 		rig = WRig.new()
@@ -64,9 +69,15 @@ func astride(dt: float, at: Transform3D, v: float, bob: float, bank: float, turn
 		rig.turn("arm" + k, .72 + v * .35 + bob, e * -.10, e * -.05)
 		rig.turn("fore" + k, .55 + sin(_t * 1.7 + e) * .03, 0, e * -.12)
 		rig.turn("hand" + k, .1)
-	rig.flush(1.0 - exp(-dt * 12.0))
-	rig.blink(dt)
+	finish(dt, 12.0)
 	_blow(gust)
+
+## Қалып дайын болған соң: сөйлеуі, көзі, беті
+func finish(dt: float, rate: float) -> void:
+	if talk.is_valid():
+		talk.call(dt)
+	rig.flush(1.0 - exp(-dt * rate))
+	rig.blink(dt)
 
 func _blow(k: float) -> void:
 	for n in ["cape", "braid", "tuft", "tie"]:
@@ -164,6 +175,5 @@ func foot(dt: float, dir: Vector3, run: bool, jump: bool, water := 0.0) -> void:
 	rig.sk.position.y = sink
 	if extra.is_valid():
 		extra.call(dt)
-	rig.flush(1.0 - exp(-dt * lerpf(16.0, 30.0, w)))
-	rig.blink(dt)
+	finish(dt, lerpf(16.0, 30.0, w))
 	_blow(clampf(v / 14.0 + (0.35 if not grounded else 0.0), 0.02, .6))

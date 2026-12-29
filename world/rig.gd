@@ -12,6 +12,8 @@ var nap := 0.0                       # 1: көзі жұмулы (ұйықтап 
 var jaw := 0.0                       # сөйлегенде ауызының ашылуы 0..1 (world/speech.gd)
 var purse := 0.0                     # ернін дөңгелетуі: о, ө, ұ, ү
 var mood := Vector3.ZERO             # x күлкі, y мұң, z қабағы түюлі (кері болса таңданған)
+var look := Vector2.ZERO             # көзінің қарашығы қанша жылжиды, метр
+var _look := Vector2.ZERO
 var _lid := 0.0
 var _face := Vector4.ZERO
 var _purse := 0.0
@@ -47,6 +49,9 @@ func _part(pack: String, n: String, m: Dictionary) -> MeshInstance3D:
 	mi.skin = sk.create_skin_from_rest_transforms()
 	mi.extra_cull_margin = 6.0
 	return mi
+
+static func quat(v) -> Quaternion:
+	return v if v is Quaternion else Quaternion.from_euler(v)
 
 func turn(b: String, x := 0.0, y := 0.0, z := 0.0) -> void:
 	pose[b] = Vector3(x, y, z)
@@ -101,6 +106,9 @@ func flush(k := 1.0) -> void:
 func blink(dt: float) -> void:
 	if not mats.has("skin"):
 		return
+	if mats.has("eye") and _look.distance_to(look) > .00004:          # көз баққа қарағанда лезде секіреді
+		_look = _look.lerp(look, 1.0 - exp(-dt * 34.0))
+		mats.eye.set_shader_parameter("look", _look)
 	_wink -= dt
 	if _wink < -.16:
 		_wink = .22 if randf() < .16 else randf_range(2.2, 6.0)
