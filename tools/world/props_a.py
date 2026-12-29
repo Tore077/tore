@@ -45,6 +45,7 @@ def house(k, w, d, fl, seed, stone=1, jet=.35, rh=None, wall="plaster", wt=(1, 1
     for i in range(chim): chimney(k, (W - .9) * (1 if (seed + i) % 2 else -1), -D * .30, y - 1, y + rh + .9, st and .72)
     k.top = y + rh; return k
 def prop(name, seed=1): k = Kit(seed); k.name = name; return k
+from bits import *
 PARTS = {}
 def part(f): PARTS[f.__name__] = f; return f
 def variants(base, fn, n):
@@ -175,14 +176,33 @@ def well(): k = Kit(); k.lathe([(1.05, -1), (1.0, .82), (.80, .82), (.74, .1), (
 def crates():
     k = Kit(7); r = k.r
     for x, y, z, s, a in ((0, 0, 0, .95, 8), (1.1, 0, .2, .8, -12), (.3, .95, 0, .7, 25), (-1.1, 0, .1, .7, 40)):
-        with k.at(x, y, z, yaw=a): k.box(-s / 2, s / 2, 0, s, -s / 2, s / 2, "wood", (1.05, .95, .8)); [k.beam((q * s / 2, .05, p * s / 2), (q * s / 2, s, p * s / 2), .09, .09, "wood", (.75, .65, .55)) for q in (-1, 1) for p in (-1, 1)]
-    for x, z in ((-.4, 1.1), (.5, 1.25)): k.at; [k.lathe([(.27, .0), (.36, .35), (.36, .6), (.27, .95)], 10, "wood", (.85, .72, .58)) for _ in (0,)] if x < 0 else None
+        with k.at(x, y, z, yaw=a):
+            h = s / 2; W = np.array((1.02, .92, .78)) * r.uniform(.85, 1.1)
+            with k.distant(): k.box(-h, h, 0, s, -h, h, "wood", W * .8)
+            with k.detail():                # тақтайдан қағылған: арасы ашық, қиғаш тіреуі, шегесі бар
+                k.box(-h + .05, h - .05, .04, s - .04, -h + .05, h - .05, "wood", (.16, .14, .12)); n = max(3, round(s / .21)); w = (s - .02) / n; m = .055
+                for f in range(4):
+                    with k.at(yaw=90 * f):
+                        [stick(k, (-h + .01 + w * (i + .5), .015, h - .035), (-h + .01 + w * (i + .5), s - .015 - r.uniform(0, .012), h - .035), w - .014, .030, "log", W * r.uniform(.78, 1.12), .005, (0, 0, 1)) for i in range(n)]
+                        [stick(k, (-h - .004, q, h - .006), (h - .034 + .03, q, h - .006), .105, .034, "log", W * r.uniform(.70, .92), .006, (0, 0, 1)) for q in (m, s - m)]; [dome(k, (u, q, h + .011), (0, 0, 1), .010, m=4) for u in (-h + .06, h - .06) for q in (m, s - m)]
+                        if f % 2 == 0: stick(k, (-h + .06, m + .06, h - .008), (h - .06, s - m - .06, h - .008), .085, .028, "log", W * .82, .005, (0, 0, 1))
+                [stick(k, (-h + .01 + w * (i + .5), s - .012, -h + .012), (-h + .01 + w * (i + .5), s - .012, h - .012), w - .012, .030, "log", W * r.uniform(.8, 1.14), .005) for i in range(n)]; [stick(k, (-h + .03, s + .014, q * (h - .13)), (h - .03, s + .014, q * (h - .13)), .09, .026, "log", W * .8, .005) for q in (-1, 1)]
     return k
 @part
 def barrels():
-    k = Kit()
+    k = Kit(9); r = k.r; P = [(.268, 0), (.318, .16), (.352, .34), (.360, .50), (.352, .66), (.318, .84), (.268, 1.0)]
     for x, z, q in ((0, 0, 0), (.8, .15, 0), (.35, .75, 0), (-.7, .5, 90)):
-        with k.at(x, .37 if q else 0, z, roll=q, yaw=q * .3): k.lathe([(.27, 0), (.36, .3), (.37, .5), (.36, .7), (.27, 1.0)], 10, "wood", (.9, .76, .6)); [k.lathe([(a + .012, y - .04), (a + .012, y + .04)], 10, "metal", (.8, .75, .7), cap=False) for a, y in ((.325, .18), (.325, .82))]
+        W = np.array((.94, .80, .64)) * r.uniform(.85, 1.12)
+        with k.at(x, .37 if q else 0, z, roll=q, yaw=q * .3):
+            with k.distant(): k.lathe(P[::2] + [P[-1]], 9, "wood", W)
+            with k.detail():                # тақтайшалары бөлек, құрсауы шығып тұр, қақпағы ішке батқан
+                n = 16; a = np.arange(n + 1) / n * 2 * np.pi
+                for i in range(n):
+                    t = W * r.uniform(.76, 1.12); g = .05 * (a[1] - a[0]); u = r.uniform(0, 3)
+                    for (r0, y0), (r1, y1) in zip(P[:-1], P[1:]): q_ = [(math.sin(b) * c, y, math.cos(b) * c) for b, c, y in ((a[i] + g, r0, y0), (a[i + 1] - g, r0, y0), (a[i + 1] - g, r1, y1), (a[i] + g, r1, y1))]; k.poly(q_, "log", t, [(u, y0), (u + .13, y0), (u + .13, y1), (u, y1)], out=(math.sin(a[i] + .2), 0, math.cos(a[i] + .2)))
+                k.lathe([(c - .010, y) for c, y in P], n, "wood", W * .22, cap=False); [band(k, c + .008, y - .028, y + .028, .012, tint=IRON, n=n) for c, y in ((.296, .075), (.339, .235), (.339, .765), (.296, .925))]; [dome(k, (math.sin(b) * (c + .008), y, math.cos(b) * (c + .008)), (math.sin(b), 0, math.cos(b)), .009, tint=T(IRON, 1.3), m=5) for c, y, b in ((.292, .075, .4), (.334, .235, .5), (.334, .765, .3), (.292, .925, .6))]
+                for y, o in ((.955, 1), (.045, -1)): [k.poly([(max(-e, x0 + .003), y, -math.sqrt(max(e * e - x0 * x0, 0))), (x0 + .003, y, math.sqrt(max(e * e - x0 * x0, 0))), (x1 - .003, y, math.sqrt(max(e * e - x1 * x1, 0))), (x1 - .003, y, -math.sqrt(max(e * e - x1 * x1, 0)))], "log", W * r.uniform(.8, 1.1), out=(0, o, 0)) for e in (.262,) for x0, x1 in zip(np.linspace(-.258, .258, 7)[:-1], np.linspace(-.258, .258, 7)[1:])]
+                k.lathe([(.028, .0), (.028, .02), (0, .022)], 8, "log", W * .6) if q else None
     return k
 @part
 def cart():

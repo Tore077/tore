@@ -8,7 +8,7 @@ void fragment() {
 	vec4 c = texture(pic, UV); vec3 n = normalize(NORMAL); vec3 a = c.rgb; float l = dot(a, vec3(.3, .59, .11)), near = 1. - smoothstep(3., 14., length(VERTEX));
 	if (bump > 0. || kind == 1) {          // бедері: тангенссіз, туындымен
 		vec3 dp1 = dFdx(VERTEX), dp2 = dFdy(VERTEX); vec2 d1 = dFdx(UV), d2 = dFdy(UV); vec3 q1 = cross(dp2, n), q2 = cross(n, dp1); vec3 T = q1 * d1.x + q2 * d2.x, B = q1 * d1.y + q2 * d2.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
-		vec2 m = (texture(relief, UV).xy * 2. - 1.) * bump; if (kind == 1) { vec4 w = texture(skins, vec3(UV * 9., 2.)); m += (w.xy - .5) * .5 * near; a *= mix(1., .72 + w.w * .56, near); } else { vec4 w = texture(skins, vec3(UV * 34., 3.)); m += (w.xy - .5) * .16 * near; }
+		vec2 m = (texture(relief, UV).xy * 2. - 1.) * bump; if (kind == 1) { vec4 w = texture(skins, vec3(UV * 9., 2.)), w2 = texture(skins, vec3(UV.yx * 27., 2.)); m += ((w.xy - .5) * .26 + (w2.xy - .5) * .34) * near; a *= mix(1., .80 + w.w * .16 + w2.w * .24, near); } else { vec4 w = texture(skins, vec3(UV * 34., 3.)); m += (w.xy - .5) * .16 * near; }
 		n = normalize(n + (T * m.x - B * m.y) * k);
 	}
 	ALBEDO = a * tint; NORMAL = n; ROUGHNESS = rough; SPECULAR = .35; AO = 1.;

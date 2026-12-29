@@ -288,28 +288,7 @@ func keep(p: Vector3, id: String) -> void:
 	bit(p, "алу: " + m[0], ["Ерен", m[1]], "chirp" if id == "scale" else "tick", id)
 
 func _token(n: Node3D, id: String) -> void:
-	var wood := mat(Color(.62, .38, .20), .7)
-	match id:
-		"bell":
-			var m := mat(Color(.86, .62, .22), .3)
-			Kit.part(n, Kit.cone(.05, .11, .15, 14), m)
-			Kit.part(n, Kit.ball(.03, 8, 5), mat(Color(.3, .2, .1)), Vector3(0, -.09, 0))
-			Kit.part(n, Kit.ball(.03, 8, 5), m, Vector3(0, .09, 0))
-		"toy":
-			Kit.part(n, Kit.tube([Vector3(0, .02, .26), Vector3(0, 0, .1), Vector3(0, .02, -.08), Vector3(0, .13, -.18), Vector3(0, .16, -.28)], .045, .04, 7), wood)
-			for s in [-1, 1]:
-				Kit.part(n, Kit.box(.24, .012, .13), wood, Vector3(.13 * s, .07, .02), Vector3(0, 0, 24 * s))
-				for z in [-.05, .12]:
-					Kit.part(n, Kit.cone(.014, .018, .12, 5), wood, Vector3(.04 * s, -.07, z))
-		"scale":
-			Kit.part(n, Kit.ball(.13, 12, 8), mat(Color(.12, .42, .56), .25), Vector3.ZERO, Vector3(60, 20, 0), Vector3(1, .16, 1.3))
-		"plume":
-			for i in 7:
-				Kit.part(n, Kit.box(.10 - absf(i - 2.5) * .014, .006, .07), mat(Color(.94, .95, .98), .8), Vector3(0, i * .012, (i - 3) * .062), Vector3(-10 + i * 3, 0, 0))
-		"bottle":
-			Kit.part(n, Kit.cone(.055, .055, .20, 12), mat(Color(.25, .52, .40), .1), Vector3.ZERO, Vector3(80, 25, 0))
-			Kit.part(n, Kit.cone(.02, .035, .10, 10), mat(Color(.25, .52, .40), .1), Vector3(-.06, .03, -.13), Vector3(-100, 25, 0))
-			Kit.part(n, Kit.box(.05, .05, .15), mat(Color(.95, .90, .74)), Vector3.ZERO, Vector3(0, 25, 0))
+	thing(n, "est_" + id, Vector3.ZERO, Vector3(24 if id == "scale" else 0, 0, 0))
 
 func _near_bits() -> void:
 	ui.extra = ""
@@ -454,6 +433,39 @@ func mat(c: Color, rough := .8, glow := 0.0) -> StandardMaterial3D:
 		m.emission_energy_multiplier = glow
 	return m
 
+var _things := {}
+## Ұсақ заттың нағыз моделі: tools/world/props_e.py
+func thing(p: Node3D, part: String, pos := Vector3.ZERO, deg := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
+	if not _things.has(part):
+		_things[part] = WMesh.make("props", part, w.places.mat("zat"))
+	return Kit.part(p, _things[part], null, pos, deg, scl)
+
+var _halo: StandardMaterial3D
+## Шамның айналасындағы жұмсақ шұғыла
+func halo(p: Node3D, at: Vector3, r := .5) -> MeshInstance3D:
+	if _halo == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, .10, .34, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1), Color(.52, .52, .52), Color(.13, .13, .13), Color(0, 0, 0)])
+		var x := GradientTexture2D.new()
+		x.gradient = g
+		x.fill = GradientTexture2D.FILL_RADIAL
+		x.fill_from = Vector2(.5, .5)
+		x.fill_to = Vector2(1, .5)
+		_halo = StandardMaterial3D.new()
+		_halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_halo.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_halo.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		_halo.disable_fog = true
+		_halo.albedo_color = Color(1, .56, .22)
+		_halo.albedo_texture = x
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2) * r
+	var n := Kit.part(p, q, _halo, at)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
 func light(p: Node3D, c: Color, e: float, r: float, at := Vector3.ZERO) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.light_color = c
@@ -560,12 +572,7 @@ func campfire(at: Vector3) -> void:
 	add_child(fire)
 	things.append(fire)
 	fire.global_position = at
-	for i in 9:
-		var a := TAU * i / 9.0
-		Kit.part(fire, Kit.ball(.17, 7, 5), mat(Color(.36, .34, .32), .95), Vector3(cos(a) * .72, .04, sin(a) * .72), Vector3(0, i * 40, 0), Vector3(1.1, .75, .9))
-	for i in 5:
-		var a := TAU * i / 5.0
-		Kit.part(fire, Kit.cone(.05, .06, .95, 7), mat(Color(.13, .09, .07), .95), Vector3(cos(a) * .22, .22, sin(a) * .22), Vector3(48 * sin(a), 0, -48 * cos(a)))
+	thing(fire, "oshaq")
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)
 	var mm := MultiMesh.new()
@@ -752,8 +759,7 @@ func _loose(k: float) -> void:
 	var from := hero.global_position + Vector3(0, 1.45, 0) - hero.global_basis.z * .5
 	var n := Node3D.new()
 	add_child(n)
-	Kit.part(n, Kit.cone(.008, .008, .8, 5), mat(Color(.5, .38, .24)), Vector3.ZERO, Vector3(90, 0, 0))
-	Kit.part(n, Kit.cone(.0, .022, .09, 5), mat(Color(.55, .56, .6), .3), Vector3(0, 0, -.44), Vector3(-90, 0, 0))
+	thing(n, "jebe")
 	n.global_position = from
 	arrows.append({n = n, v = (to - from).normalized() * lerpf(34.0, 58.0, k), t = 0.0, d = 6.0 + 11.0 * k})
 	sfx("shoot")
@@ -786,7 +792,7 @@ func _throw() -> void:
 		return
 	_stone = 1.2
 	var d: Vector3 = -Basis.from_euler(Vector3(clampf(w.me.look.y + .42, -.2, 1.0), w.me.look.x, 0)).z
-	var n := Kit.part(self, Kit.ball(.075, 7, 5), mat(Color(.5, .42, .34), .95), hero.global_position + Vector3(0, 1.6, 0))
+	var n := thing(self, "tas", hero.global_position + Vector3(0, 1.6, 0))
 	sfx("dodge", 1.4)
 	_fly_stone(n, d * 17.0)
 
@@ -928,15 +934,11 @@ func add_qyrau(p: Vector3, face: Vector3) -> void:
 	qyrau.yaw = atan2(p.x - face.x, p.z - face.z)
 	var s := Node3D.new()
 	qyrau.add_child(s)
-	Kit.part(s, Kit.box(.045, .92, .010), mat(Color(.74, .79, .86), .22), Vector3(0, .58, 0))
-	Kit.part(s, Kit.box(.19, .028, .04), mat(Color(.35, .30, .24), .4), Vector3(0, .11, 0))
-	Kit.part(s, Kit.cone(.016, .018, .20, 7), mat(Color(.16, .12, .10)))
+	thing(s, "qylysh")
 	qyrau.set_meta("sword", s)
 	var box := Node3D.new()                        # арқасындағы мұз қорап: ішінде қатқан бір сөз бар (2-тарауда ашылады)
 	qyrau.add_child(box)
-	Kit.part(box, Kit.box(.30, .24, .15), mat(Color(.62, .82, .95, 1.0), .12, .12))
-	for x in [-.10, .10]:
-		Kit.part(box, Kit.box(.035, .25, .16), mat(Color(.24, .15, .09), .7), Vector3(x, 0, 0))
+	thing(box, "muzquty")
 	qyrau.set_meta("box", box)
 	qyrau.set_meta("mode", "stand")
 	qyrau.extra = _q_pose
@@ -1283,8 +1285,7 @@ func _hatch() -> void:
 		add_child(n)
 		things.append(n)
 		n.global_position = spot("ungir", q[0], q[1], .09)
-		for i in 3:
-			Kit.part(n, Kit.cone(.06, .07, .95, 7), mat(Color(.30, .20, .13), .95), Vector3(0, .17 if i == 2 else .06, (i - .5) * .14 if i < 2 else 0.0), Vector3(0, 0, 90))
+		thing(n, "otyn")
 		logs.append(n)
 	pose = "egg"
 	egg.visible = true
@@ -1679,6 +1680,55 @@ func _flee(m: Vector3, n: int) -> void:
 func drift(s: float) -> Vector2:              # жарық ағынның жолдан ауытқуы
 	return Vector2(sin(s * .0062) * 8.0 + sin(s * .0147 + 1.0) * 4.0, sin(s * .0083 + 2.0) * 5.0 + sin(s * .019) * 2.0) * smoothstep(60.0, 260.0, s)
 
+func _bolt_mat(kind: int) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://world/bolt.gdshader")
+	m.set_shader_parameter("kind", kind)
+	m.set_shader_parameter("k", 0.0)                # берілмеген параметрді tween таппайды
+	return m
+
+## Екі нүктенің арасын қайта-қайта бөліп сындырады: ірі де, ұсақ та ирегі бар
+static func _zigzag(a: Vector3, b: Vector3, deep: int) -> Array:
+	var pts := [a, b]
+	var k := a.distance_to(b) * .13
+	for d in deep:
+		var out := []
+		for i in pts.size() - 1:
+			out.append(pts[i])
+			out.append((pts[i] + pts[i + 1]) * .5 + Vector3(randf() - .5, (randf() - .5) * .4, randf() - .5) * k)
+		out.append(pts[-1])
+		pts = out
+		k *= .56
+	return pts
+
+## Найзағай түсті: ирек діңі мен бұтақтары бірнеше рет жарқ етіп өшеді
+func _bolt(n: Node3D, warned: ShaderMaterial) -> void:
+	var core := _bolt_mat(1)
+	var halo := _bolt_mat(2)
+	var pts := _zigzag(Vector3((randf() - .5) * 40.0, 92, (randf() - .5) * 40.0), Vector3.ZERO, 6)
+	pts.pop_back()
+	pts.append_array(_zigzag(Vector3.ZERO, Vector3((randf() - .5) * 30.0, -84, (randf() - .5) * 30.0), 6))
+	var parts := [Kit.part(n, Kit.tube(pts, .13, .09, 5), core), Kit.part(n, Kit.tube(pts, 1.5, 1.0, 8), halo)]
+	for i in 9:
+		var p: Vector3 = pts[8 + i * 11]
+		var a := randf() * TAU
+		var arm := _zigzag(p, p + Vector3(cos(a), -.75 - randf() * .6, sin(a)) * (12.0 + randf() * 20.0), 4)
+		parts.append(Kit.part(n, Kit.tube(arm, .075, .012, 4), core))
+		parts.append(Kit.part(n, Kit.tube(arm, .7, .2, 6), halo))
+	for q in parts:
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var l := light(n, Color(.7, .82, 1.0), 3.2, 130.0)
+	l.omni_attenuation = .6
+	var tw := n.create_tween()
+	for e in [[1.0, .02], [.25, .07], [.95, .03], [.35, .08], [.75, .03], [0.0, .30]]:
+		tw.tween_method(func(v: float):
+			core.set_shader_parameter("k", v)
+			halo.set_shader_parameter("k", v)
+			warned.set_shader_parameter("k", v * .4)
+			l.light_energy = 3.2 * v, float(l.get_meta("v", 0.0)), e[0], e[1])
+		l.set_meta("v", e[0])
+	tw.tween_callback(n.queue_free)
+
 func _storm() -> void:
 	w.day.hour = 16.0
 	add_baby("shoulder")
@@ -1765,25 +1815,16 @@ func _storm() -> void:
 			var at_s := s + 34.0 * 1.45
 			var o := drift(at_s) if randf() < .65 else off + v * .5
 			var q: Transform3D = frame_at.call(at_s)
-			var gm := mat(Color(.5, .64, 1.0, 0.0))
-			gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			gm.disable_fog = true
-			var n := Kit.part(self, Kit.cone(1.6, 1.6, 170, 12), gm, q.origin + q.basis.x * o.x + q.basis.y * o.y)
+			var gm := _bolt_mat(0)
+			var n := Kit.part(self, Kit.cone(1.7, 1.7, 170, 20), gm, q.origin + q.basis.x * o.x + q.basis.y * o.y)
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			n.create_tween().tween_property(gm, "albedo_color:a", .40, 1.0)
+			n.create_tween().tween_property(gm, "shader_parameter/k", 1.0, 1.0)
 			things.append(n)
 			warn.append({s = at_s, o = o, n = n, m = gm, t = time + 1.3})
 		for b in warn.duplicate():
 			if time > b.t:
 				warn.erase(b)
-				b.m.albedo_color = Color(.85, .92, 1.0, 1.0)
-				var l := light(b.n, Color(.7, .82, 1.0), 9.0, 120.0)
-				l.create_tween().tween_property(l, "light_energy", 0.0, .45)
-				var tw: Tween = b.n.create_tween()
-				tw.tween_property(b.m, "albedo_color:a", 0.0, .45)
-				tw.tween_callback(b.n.queue_free)
+				_bolt(b.n, b.m)
 				sfx("thunder", 1.0 + randf() * .25)
 				if absf(b.s - s) < 18.0 and off.distance_to(b.o) < 4.0:
 					power = maxf(power - .32, 0.0)
@@ -2176,7 +2217,7 @@ func _shore() -> void:
 	campfire(pit)
 	heat = .9
 	for sd in [-1, 1]:
-		var n := Kit.part(self, Kit.cone(.22, .24, 1.7, 10), mat(Color(.24, .17, .12), .95), on(pit.x + sd * 2.0, pit.z) + Vector3(0, .24, 0), Vector3(90, 0, 0))
+		var n := thing(self, "boren", on(pit.x + sd * 2.0, pit.z) + Vector3(0, .235, 0), Vector3(0, 90 - sd * 90, 0))
 		things.append(n)
 	put(on(pit.x - 1.95, pit.z), pit)
 	pose = "sit"

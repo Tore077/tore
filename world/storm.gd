@@ -7,20 +7,21 @@ func setup(d: Dictionary, cloud: ImageTexture3D) -> void:
 	for p in d.storm:
 		line.append(Vector2(p[0] * 10.0 - 16500.0, p[1] * 10.0 - 8000.0))
 	line = _round(line, 5)
+	var fine := _fine(line, 4)            # перденің қыры сынық емес, жатық болуы үшін жиірек
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := line.size()
+	var n := fine.size()
 	var base := 0
 	var rounds := Vector4.ZERO          # әр қабаттың ұзындығы, км
 	for l in [3, 2, 1, 0]:
 		var run := 0.0
 		for i in n + 1:
-			var a := line[i % n]
-			var tg := (line[(i + 1) % n] - line[(i - 1 + n) % n]).normalized()
+			var a := fine[i % n]
+			var tg := (fine[(i + 1) % n] - fine[(i - 1 + n) % n]).normalized()
 			var nr := Vector2(tg.y, -tg.x)
 			var p: Vector2 = a + nr * (l - 1.5) * 95.0
 			if i:
-				run += a.distance_to(line[(i - 1) % n]) / 1000.0
+				run += a.distance_to(fine[(i - 1) % n]) / 1000.0
 			for j in 7:
 				var y := j / 6.0
 				st.set_normal(Vector3(nr.x, 0, nr.y))
@@ -55,6 +56,15 @@ static func _round(src: PackedVector2Array, r: int) -> PackedVector2Array:
 			p += src[posmod(i + k, n)] * w
 			s += w
 		out.append(p / s)
+	return out
+
+## Әр кесіндіні k бөлікке бөліп, қисықпен жүргізеді (Катмулл мен Ром)
+static func _fine(src: PackedVector2Array, k: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := src.size()
+	for i in n:
+		for j in k:
+			out.append(src[i].cubic_interpolate(src[(i + 1) % n], src[(i - 1 + n) % n], src[(i + 2) % n], float(j) / k))
 	return out
 
 ## Камера дауылға қаншалық жақын

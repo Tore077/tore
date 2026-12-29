@@ -58,6 +58,11 @@ func _wear(m: WEren, bone: String, mesh: Mesh, c: Material, at: Vector3, deg := 
 		b.bone_name = bone
 	return Kit.part(b, mesh, c, at, deg, scl)          # at: сүйектің басынан санағанда
 
+## Сүйекке ілінген дайын зат (tools/world/props_e.py)
+func hold(m: WEren, bone: String, part: String, at: Vector3, deg := Vector3.ZERO) -> MeshInstance3D:
+	t.thing(m, part).queue_free()                   # моделін бір рет оқып алады
+	return _wear(m, bone, t._things[part], null, at, deg)
+
 func goblin(p: Vector3, face: Vector3, kind := 0) -> WEren:
 	var m := WEren.new()
 	t.add_child(m)
@@ -94,8 +99,7 @@ func add_tuime(p: Vector3, face: Vector3) -> void:
 	stand(tuime, p, face)
 
 func hammer(m: WEren) -> void:
-	_wear(m, "chest", Kit.cone(.017, .020, .66, 8), t.mat(Color(.34, .21, .11), .8), Vector3(0, .05, .19), Vector3(0, 0, 38))
-	_wear(m, "chest", Kit.box(.11, .12, .24), t.mat(Color(.17, .17, .19), .45), Vector3(-.20, .31, .19), Vector3(0, 90, 38))
+	hold(m, "chest", "balga", Vector3(0, .05, .19), Vector3(0, 0, 38))
 
 func add_toq(p: Vector3, face: Vector3) -> void:
 	toq = goblin(p, face, 1)
@@ -121,10 +125,10 @@ func _lantern(p: Vector3, e := 1.5, r := 9.0) -> OmniLight3D:
 	t.add_child(n)
 	t.things.append(n)
 	n.global_position = p
-	Kit.part(n, Kit.cone(.03, .04, 1.5, 7), t.mat(Color(.16, .10, .06), .9), Vector3(0, .75, 0))
-	Kit.part(n, Kit.box(.15, .20, .15), t.mat(Color(1, .62, .24), .5, 2.6), Vector3(0, 1.6, 0))
-	Kit.part(n, Kit.cone(.02, .13, .10, 6), t.mat(Color(.10, .08, .07), .6), Vector3(0, 1.75, 0))
-	return t.light(n, Color(1, .60, .28), e, r, Vector3(0, 1.75, 0))
+	t.thing(n, "shamtag")
+	t.halo(n, Vector3(.248, 1.62, 0), .55)
+	n.rotation.y = p.x * 3.7 + p.z                  # ілгегі әр жаққа қарайды
+	return t.light(n, Color(1, .60, .28), e, r, Vector3(.40, 1.62, 0))
 
 func prop(part: String, p: Vector3, deg: float, land := "terentau", solid := false) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -286,7 +290,8 @@ func forge() -> void:
 	await t.fade(1.0, .5)
 	stand(tuime, f.call(2.9, 8.6), anvil)
 	t.put(f.call(.5, 8.6), anvil)
-	t.qyrau.global_position = f.call(1.6, 11.6)
+	t.qyrau.global_position = f.call(-.75, 7.5)            # камераның алдына шықпасын: ол (1.6, 11.7)-де тұр
+	t.q_look = anvil
 	t.free_hands()
 	t.pose = "strike"
 	t.shot(anvil + out * 3.1 + Vector3(0, 1.75, 0), anvil + Vector3(0, .95, 0), 46)
@@ -306,13 +311,8 @@ func _anvil(p: Vector3) -> void:
 	t.things.append(n)
 	n.global_position = p
 	n.rotation.y = deg_to_rad(41.3)
-	var iron: Material = t.mat(Color(.17, .17, .19), .4)
-	Kit.part(n, Kit.cone(.27, .31, .46, 12), t.mat(Color(.28, .18, .10), .95), Vector3(0, .23, 0))
-	Kit.part(n, Kit.box(.34, .10, .22), iron, Vector3(0, .50, 0))
-	Kit.part(n, Kit.box(.18, .12, .15), iron, Vector3(0, .60, 0))
-	Kit.part(n, Kit.box(.52, .12, .22), iron, Vector3(0, .71, 0))
-	Kit.part(n, Kit.cone(.01, .09, .26, 10), iron, Vector3(.38, .71, 0), Vector3(0, 0, -90), Vector3(.7, 1, 1))
-	Kit.part(n, Kit.box(.30, .025, .04), t.mat(Color(1, .42, .12), .5, 3.0), Vector3(-.02, .785, 0))
+	t.thing(n, "tos")
+	t.thing(n, "kilt", Vector3(-.03, .787, 0))
 
 ## Түйме балға соғып тұр
 func _smith(dt: float) -> void:
@@ -404,7 +404,7 @@ func _guards() -> void:
 		m.extra = _ears.bind(m)
 		var l: OmniLight3D = t.light(m, Color(1, .62, .30), 1.7, 8.0, Vector3(.35, 1.0, -.5))
 		l.shadow_enabled = false
-		_wear(m, "handR", Kit.box(.10, .15, .10), t.mat(Color(1, .62, .24), .5, 2.4), Vector3(0, -.12, 0))
+		t.halo(hold(m, "handR", "qolsham", Vector3(0, -.075, 0)), Vector3(0, -.21, 0), .55)
 		gobs.append(m)
 
 ## Күзетші ары-бері жүреді де, тоқтап, есікке қарайды
@@ -636,7 +636,7 @@ func _plank() -> void:                          # баспалдақтан са�
 	n.global_position.y = t.g.deck.y + .72
 	var u := dial(10) - dial(0)
 	n.rotation.y = atan2(u.x, u.z)
-	Kit.part(n, Kit.box(2.6, .14, 7.6), t.mat(Color(.36, .23, .13), .9))
+	t.thing(n, "kopir")
 
 func _cage(p: Vector3) -> Node3D:
 	var n := Node3D.new()
@@ -645,29 +645,11 @@ func _cage(p: Vector3) -> Node3D:
 	n.global_position = p
 	var d := dial(12) - dial(0)
 	n.rotation.y = atan2(d.x, d.z)
-	var iron: Material = t.mat(Color(.20, .19, .20), .45)
-	Kit.part(n, Kit.cone(1.05, 1.1, .10, 20), t.mat(Color(.30, .20, .12), .9), Vector3(0, .05, 0))
-	for y in [.95, 1.55]:
-		var o := TorusMesh.new()
-		o.inner_radius = 1.0 if y < 1.2 else .84
-		o.outer_radius = 1.06 if y < 1.2 else .90
-		if y > 1.2:
-			Kit.part(n, o, iron, Vector3(0, y, 0))
+	t.thing(n, "tor")
 	var door := Node3D.new()
 	n.add_child(door)
 	door.position = Vector3(-.62, 0, .82)
-	for i in 18:
-		var a := TAU * i / 18.0
-		var q := Vector3(sin(a), 0, cos(a))
-		var pts := [q * 1.03 + Vector3(0, .05, 0), q * 1.05 + Vector3(0, .9, 0), q * .87 + Vector3(0, 1.55, 0), q * .45 + Vector3(0, 1.88, 0), Vector3(0, 1.98, 0)]
-		var gate := absf(wrapf(a, -PI, PI)) < .65
-		if gate:                                    # есік: алдыңғы шыбықтар
-			for k in 3:
-				pts[k] -= door.position
-			Kit.part(door, Kit.tube(pts.slice(0, 3), .022, .022, 6), iron)
-		else:
-			Kit.part(n, Kit.tube(pts, .022, .022, 6), iron)
-	Kit.part(door, Kit.box(.17, .22, .07), t.mat(Color(.80, .55, .18), .3), Vector3(1.18, .72, .24))
+	t.thing(door, "toresik")
 	n.set_meta("door", door)
 	t.things.append(t.light(t, Color(1, .74, .45), 1.6, 6.0, p + d.normalized() * 1.6 + Vector3(0, 2.2, 0)))
 	return n
@@ -817,24 +799,15 @@ func _lift(p: Vector3) -> void:
 	t.add_child(n)
 	t.things.append(n)
 	n.global_position = p
-	var wood: Material = t.mat(Color(.36, .23, .13), .9)
-	var rope: Material = t.mat(Color(.55, .43, .26), .95)
 	var o: Vector3 = t.spot("saghat")
 	n.rotation.y = atan2(p.x - o.x, p.z - o.z)
 	var q := Node3D.new()                           # баспалдақтан салынған көпір: орнында қалады
 	t.add_child(q)
 	t.things.append(q)
 	q.global_transform = n.global_transform
-	Kit.part(q, Kit.box(1.3, .10, 4.4), wood, Vector3(0, -.06, 3.6))
-	for i in 7:
-		Kit.part(n, Kit.box(.40, .09, 2.9), wood, Vector3((i - 3) * .42, -.05, 0))
-	for x in [-1.38, 1.38]:
-		Kit.part(n, Kit.box(.07, .07, 2.8), wood, Vector3(x, .9, 0))
-		for z in [-1.35, 1.35]:
-			Kit.part(n, Kit.cone(.04, .05, 1.0, 7), wood, Vector3(x, .45, z))
-			Kit.part(n, Kit.tube([Vector3(x, .9, z), Vector3(0, 3.6, 0)], .018, .018, 5), rope)
-	Kit.part(n, Kit.tube([Vector3(0, 3.6, 0), Vector3(0, 120.0, 0)], .035, .035, 5), rope)
-	Kit.part(n, Kit.box(.15, .20, .15), t.mat(Color(1, .62, .24), .5, 2.6), Vector3(0, 2.7, 0))
+	t.thing(q, "koterkop")
+	t.thing(n, "koterg")
+	t.halo(n, Vector3(0, 2.74, 0), .65)
 	t.light(n, Color(1, .64, .32), 2.2, 9.0, Vector3(0, 2.4, 0))
 	car = {n = n, p = p, up = 0.0, cam = null}
 

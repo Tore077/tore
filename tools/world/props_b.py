@@ -2,6 +2,7 @@
 from props_a import *
 from props_a import _rock
 from wyrm import smin, rcone, ell, surf, grad, thin
+from bits import *
 PARTS = {}
 def part(f): PARTS[f.__name__] = f; return f
 def variants(base, fn, n):
@@ -133,21 +134,51 @@ def dgate():                                # Тауқақпа: жартасқа
     for s in (-1, 1): k.box(s * 21 - 1.6, s * 21 + 1.6, 0, 5, 10.5, 13.7, "wall", T); k.fire(s * 21, 5.1, 12.1, 2.4); [k.win(s * (6 + 6 * i), 54 + (i % 2) * 5, -.96, 1.2, 2.6, bars=0, lit=(1.2, .6, .25)) for i in range(2)]
     k.lamps.append((0, 9, 9, 1., .5, .2, 6)); return k
 def gear(r, th, teeth, spokes=6, tint=(1.35, 1.05, .74), lay="metal"):
-    k = Kit(47); n = teeth * 2; a = np.arange(n + 1) / n * 2 * np.pi
+    k = Kit(47); n = teeth * 2; a = np.arange(n + 1) / n * 2 * np.pi; tint = np.array(tint)
     for y, s in ((th, 1), (0, -1)): [k.poly([(math.cos(p) * r * .78, y, math.sin(p) * r * .78), (math.cos(q) * r * .78, y, math.sin(q) * r * .78), (math.cos(q) * (r if i % 2 else r * .9), y, math.sin(q) * (r if i % 2 else r * .9)), (math.cos(p) * (r if i % 2 else r * .9), y, math.sin(p) * (r if i % 2 else r * .9))], lay, tint, out=(0, s, 0)) for i, (p, q) in enumerate(zip(a[:-1], a[1:]))]
     for i, (p, q) in enumerate(zip(a[:-1], a[1:])):
-        R_ = r if i % 2 else r * .9; k.poly([(math.cos(p) * R_, 0, math.sin(p) * R_), (math.cos(q) * R_, 0, math.sin(q) * R_), (math.cos(q) * R_, th, math.sin(q) * R_), (math.cos(p) * R_, th, math.sin(p) * R_)], lay, tint, out=(math.cos(p), 0, math.sin(p))); k.poly([(math.cos(p) * r * .78, 0, math.sin(p) * r * .78), (math.cos(q) * r * .78, 0, math.sin(q) * r * .78), (math.cos(q) * r * .78, th, math.sin(q) * r * .78), (math.cos(p) * r * .78, th, math.sin(p) * r * .78)], lay, np.array(tint) * .8, out=(-math.cos(p), 0, -math.sin(p))); e = a[i + (i % 2)]; k.poly([(math.cos(p) * r, 0, math.sin(p) * r), (math.cos(p) * r * .9, 0, math.sin(p) * r * .9), (math.cos(p) * r * .9, th, math.sin(p) * r * .9), (math.cos(p) * r, th, math.sin(p) * r)], lay, tint, out=(-math.sin(p) * (1 if i % 2 == 0 else -1), 0, math.cos(p) * (1 if i % 2 == 0 else -1)))
-    for s in range(spokes): q = s / spokes * 2 * np.pi; k.beam((math.cos(q) * r * .15, th / 2, math.sin(q) * r * .15), (math.cos(q) * r * .8, th / 2, math.sin(q) * r * .8), r * .11, th * .8, lay, np.array(tint) * .92, ends=False)
-    k.lathe([(r * .2, -th * .3), (r * .2, th * 1.3), (r * .08, th * 1.5), (0, th * 1.5)], 14, "gold", (.9, .85, .8)); return k
+        R_ = r if i % 2 else r * .9; k.poly([(math.cos(p) * R_, 0, math.sin(p) * R_), (math.cos(q) * R_, 0, math.sin(q) * R_), (math.cos(q) * R_, th, math.sin(q) * R_), (math.cos(p) * R_, th, math.sin(p) * R_)], lay, tint, out=(math.cos(p), 0, math.sin(p))); k.poly([(math.cos(p) * r * .78, 0, math.sin(p) * r * .78), (math.cos(q) * r * .78, 0, math.sin(q) * r * .78), (math.cos(q) * r * .78, th, math.sin(q) * r * .78), (math.cos(p) * r * .78, th, math.sin(p) * r * .78)], lay, tint * .8, out=(-math.cos(p), 0, -math.sin(p))); e = a[i + (i % 2)]; k.poly([(math.cos(p) * r, 0, math.sin(p) * r), (math.cos(p) * r * .9, 0, math.sin(p) * r * .9), (math.cos(p) * r * .9, th, math.sin(p) * r * .9), (math.cos(p) * r, th, math.sin(p) * r)], lay, tint, out=(-math.sin(p) * (1 if i % 2 == 0 else -1), 0, math.cos(p) * (1 if i % 2 == 0 else -1)))
+    for s in range(spokes): q = s / spokes * 2 * np.pi; c, d = math.cos(q), math.sin(q); k.beam((c * r * .15, th / 2, d * r * .15), (c * r * .8, th / 2, d * r * .8), r * .11, th * .62, lay, tint * .92, ends=False); k.beam((c * r * .17, th / 2, d * r * .17), (c * r * .79, th / 2, d * r * .79), r * .045, th * .94, lay, tint * 1.08, ends=False)
+    k.lathe([(r * .2, -th * .3), (r * .2, th * 1.3), (r * .185, th * 1.38), (r * .11, th * 1.42), (r * .10, th * 1.62), (0, th * 1.66)], 20, "gold", (.9, .85, .8)); k.lathe([(0, -th * .3), (r * .2, -th * .3)], 20, "gold", (.55, .5, .46), cap=False)
+    for y, s in ((th, 1), (0, -1)):         # құрсауы, бұрандалары
+        L = [(r * .775, y - s * .02), (r * .775, y + s * th * .10), (r * .785, y + s * th * .13), (r * .825, y + s * th * .13), (r * .835, y + s * th * .10), (r * .835, y - s * .02)]; k.lathe(L if s > 0 else L[::-1], n, lay, tint * 1.12, cap=False)
+        with k.detail(): [dome(k, (math.cos(q) * r * .805, y + s * th * .12, math.sin(q) * r * .805), (0, s, 0), r * .016, lay, tint * 1.25, 6) for q in np.arange(teeth) / teeth * 2 * np.pi]; [dome(k, (math.cos(q) * r * .15, (th * 1.39 if s > 0 else -th * .3), math.sin(q) * r * .15), (0, s, 0), r * .017, "gold", (1.0, .92, .8), 6) for q in np.arange(8) / 8 * 2 * np.pi]
+    return k
 PARTS["gear3"] = lambda: gear(26, 3.4, 30, 8); PARTS["gear2"] = lambda: gear(15, 2.8, 18, 6, (.95, .72, .50)); PARTS["gear1"] = lambda: gear(8, 2.4, 11, 5, (1.1, .95, .70))
 @part
-def dial():                                 # Жүрексағаттың беті, радиусы 40 м
-    k = Kit(48); k.lathe([(41, 0), (41, 2), (39, 2.6), (36, 2.6), (35.4, 2.2), (0, 2.2)], 60, "metal", (1.0, .86, .66), cap=False)
+def dial():                                 # Жүрексағаттың беті, радиусы 40 м: бөлек-бөлек құйылған тақталар, арасында от көрінген торлар
+    k = Kit(48); r = k.r; B = np.array((1.0, .86, .66)); k.lathe([(41, 0), (41, 1.9), (40.7, 2.2), (39.2, 2.6), (36.2, 2.6), (35.7, 2.45), (35.5, 2.10)], 96, "metal", B, cap=False); k.lathe([(35.5, 2.08), (0, 2.08)], 48, "metal", B * .35, cap=False)
+    for r0, r1, n in ((1.16, 4.6, 6), (4.6, 9.8, 12), (9.8, 15.8, 20), (15.8, 22.4, 28), (24.2, 29.4, 36), (29.4, 35.4, 60)):
+        for i in range(n):
+            g = .035; a0, a1 = i / n * 2 * np.pi, (i + 1) / n * 2 * np.pi; m = max(1, math.ceil((a1 - a0) * r1 / 2.2)); y = 2.2 + r.uniform(-.012, .012); t = B * r.uniform(.80, 1.12); q = lambda a, R_, h: (math.sin(a) * R_, h, math.cos(a) * R_); A_ = np.linspace(0, 1, m + 1); f = lambda u, R_, e: a0 + e / R_ + (a1 - a0 - 2 * e / R_) * u
+            for u, v in zip(A_[:-1], A_[1:]):
+                k.poly([q(f(u, r0, 2 * g), r0 + 2 * g, y), q(f(u, r1, 2 * g), r1 - 2 * g, y), q(f(v, r1, 2 * g), r1 - 2 * g, y), q(f(v, r0, 2 * g), r0 + 2 * g, y)], "metal", t, out=(0, 1, 0))
+                for R_, s in ((r0, 1), (r1, -1)): k.poly([q(f(u, R_, 2 * g), R_ + 2 * g * s, y), q(f(v, R_, 2 * g), R_ + 2 * g * s, y), q(f(v, R_, g), R_ + g * s, 2.08), q(f(u, R_, g), R_ + g * s, 2.08)], "metal", t * .8, out=(-s * math.sin(a0), .4, -s * math.cos(a0)))
+            for u, s in ((0, -1), (1, 1)): c = V(math.cos(a0 if u == 0 else a1), 0, -math.sin(a0 if u == 0 else a1)) * s; k.poly([q(f(u, r0, 2 * g), r0 + 2 * g, y), q(f(u, r1, 2 * g), r1 - 2 * g, y), q(f(u, r1, g), r1 - 2 * g, 2.08), q(f(u, r0, g), r0 + 2 * g, 2.08)], "metal", t * .8, out=c + V(0, .4, 0))
+            with k.detail(): [dome(k, q(f(u, R_, .26), R_, y), r=.055, tint=t * 1.25, m=6) for u in (0, 1) for R_ in (r0 + .28, r1 - .28)]
     for i in range(60):
-        a = i / 60 * 2 * np.pi; big = i % 5 == 0; r0, r1 = (27 if big else 32.5), 35
-        with k.at(yaw=math.degrees(a)): k.box(-.9 if big else -.25, .9 if big else .25, 2.2, 2.7 if big else 2.4, r0, r1, "glow" if big else "gold", (1., .52, .18) if big else (1, 1, 1))
-    k.lathe([(24, 2.2), (24, 2.6), (22.6, 2.6), (22.6, 2.2)], 48, "gold", cap=False); k.lamps += [(0, 14, 0, 1., .55, .22, 8.), (20, 9, 0, 1., .55, .22, 4.), (-20, 9, 0, 1., .55, .22, 4.)]; return k
-def hand(L, w): k = Kit(49); k.poly([(-w, 0, -L * .2), (w, 0, -L * .2), (w * 1.6, 0, L * .62), (0, 0, L), (-w * 1.6, 0, L * .62)], "gold", (1.1, 1., .85), out=(0, 1, 0)); k.poly([(-w, -1, -L * .2), (w, -1, -L * .2), (w * 1.6, -1, L * .62), (0, -1, L), (-w * 1.6, -1, L * .62)], "gold", (.6, .55, .5), out=(0, -1, 0)); q = [(-w, -L * .2), (w, -L * .2), (w * 1.6, L * .62), (0, L), (-w * 1.6, L * .62)]; [k.poly([(a[0], -1, a[1]), (b[0], -1, b[1]), (b[0], 0, b[1]), (a[0], 0, a[1])], "gold", (.8, .75, .7), out=(a[0] + b[0], 0, a[1] + b[1] - L * .6)) for a, b in zip(q, q[1:] + q[:1])]; k.lathe([(w * 2, -1.2), (w * 2, .6), (0, 1.0)], 14, "gold"); return k
+        big = i % 5 == 0
+        with k.at(yaw=i * 6.):
+            if big:                         # отты тор: астында шоқ, үстінде темір шыбық, айналасында жез жақтау
+                a, b, w = 25.0, 34.8, .92; k.poly([(-w, 2.225, a), (w, 2.225, a), (w, 2.225, b), (-w, 2.225, b)], "glow", (1., .50, .16), out=(0, 1, 0)); [stick(k, (s * w, 2.24, a - .14), (s * w, 2.24, b + .14), .24, .20, "gold", (1, .95, .85), .045) for s in (-1, 1)]; [stick(k, (-w, 2.24, z), (w, 2.24, z), .26, .22, "gold", (1, .95, .85), .045) for z in (a, b)]
+                with k.detail(): [stick(k, (-w, 2.262, z), (w, 2.262, z), .13, .075, "metal", IRON, .02, cap=0) for z in np.linspace(a, b, 21)[1:-1]]; stick(k, (0, 2.285, a), (0, 2.285, b), .15, .08, "metal", IRON, .02, cap=0); [dome(k, (s * w, 2.335, z), r=.055, lay="gold", tint=(1.1, 1., .85), m=6) for s in (-1, 1) for z in np.linspace(a, b, 8)]
+            else: stick(k, (0, 2.20, 32.6), (0, 2.20, 35.2), .46, .16, "gold", (1, .96, .88), .05)
+    k.lathe([(24.15, 2.12), (24.15, 2.27), (24.0, 2.33), (22.6, 2.33), (22.45, 2.27), (22.45, 2.12)], 96, "gold", (1, .96, .88), cap=False)
+    for q in range(48):
+        with k.detail(), k.at(yaw=q * 7.5): stick(k, (-.55 if q % 2 else -.18, 2.345, 23.3), (.55 if q % 2 else .18, 2.345, 23.3), .16 if q % 2 else .42, .07, "gold", (1.2, 1.08, .9), .03)
+    k.lathe([(1.14, 2.08), (1.14, 2.34), (1.06, 2.42), (.84, 2.47), (.70, 2.62), (.56, 2.95), (.52, 3.4), (.52, 6.1), (.70, 6.6), (1.22, 6.95), (1.22, 7.25), (.7, 7.4), (0, 7.4)], 28, "gold", (.95, .88, .78), cap=False)          # тілдердің білігі. Іргесі жіңішке: қасында тор тұрады
+    for q in range(5):
+        with k.at(yaw=q * 72.): k.poly([(-.10, 3.45, .528), (.10, 3.45, .528), (.10, 6.0, .528), (-.10, 6.0, .528)], "glow", (1., .46, .14), out=(0, 0, 1)); [stick(k, (s * .145, 3.3, .515), (s * .145, 6.15, .515), .085, .10, "gold", (1.1, 1., .85), .025, (0, 0, 1)) for s in (-1, 1)]; dome(k, (0, 2.43, .95), r=.075, lay="gold", tint=(1.1, 1., .85), m=8)
+    k.lamps += [(0, 14, 0, 1., .55, .22, 8.), (20, 9, 0, 1., .55, .22, 4.), (-20, 9, 0, 1., .55, .22, 4.)]; return k
+def hand(L, w):                             # сағат тілі: қыры дөңес, ортасында от жүлге, шетінде бұранда
+    k = Kit(49); H = [(-w, -L * .2), (-w * .9, L * .05), (-w * 1.6, L * .62), (0, L)]; G = (1.1, 1., .85); top, bot, e0, e1 = .30, -1.25, -.18, -.80
+    for s in (-1, 1):
+        for (x0, z0), (x1, z1) in zip(H[:-1], H[1:]):
+            x0, x1 = x0 * -s, x1 * -s; k.poly([(x0, e0, z0), (x1, e0, z1), (0, top if x1 else e0, z1), (0, top, z0)], "gold", G, out=(s * .4, 1, 0)); k.poly([(x0, e1, z0), (x1, e1, z1), (0, bot if x1 else e1, z1), (0, bot, z0)], "gold", (.8, .72, .62), out=(s * .4, -1, 0)); k.poly([(x0, e1, z0), (x1, e1, z1), (x1, e0, z1), (x0, e0, z0)], "gold", (.9, .84, .74), out=(s, 0, .1))
+            with k.detail(): m = max(1, int(math.hypot(x1 - x0, z1 - z0) / 1.5)); [dome(k, (x0 + (x1 - x0) * u - s * .16, y, z0 + (z1 - z0) * u), (0, n, 0), .085, "gold", (1.3, 1.15, .95), 6) for u in (np.arange(m) + .5) / m if abs(x0 + (x1 - x0) * u) > .35 for y, n in ((e0 + .05, 1), (e1 - .05, -1))]
+        k.poly([(0, bot + .0, -L * .2), (s * -0.0 + s * w, e1, -L * .2), (s * w, e0, -L * .2), (0, top, -L * .2)], "gold", (.8, .75, .7), out=(0, 0, -1))
+    for y, n in ((top + .012, 1), (bot - .012, -1)): k.poly([(-w * .13, y, L * .10), (w * .13, y, L * .10), (w * .13, y, L * .60), (0, y, L * .66), (-w * .13, y, L * .60)], "glow", (1., .46, .14), out=(0, n, 0)); [stick(k, (s * w * .17, y, L * .09), (s * w * .17, y, L * .61), .07, .07, "gold", (1.25, 1.1, .9), .02) for s in (-1, 1)]
+    k.lathe([(0, -1.5), (w * 1.7, -1.5), (w * 2, -1.3), (w * 2, .45), (w * 1.8, .68), (w * .9, .78), (w * .8, 1.1), (0, 1.2)], 24, "gold", (1., .92, .8), cap=False); return k
 PARTS["hand1"] = lambda: hand(32, .9); PARTS["hand2"] = lambda: hand(21, 1.5)
 @part
 def balc():                                 # шұңқырды айнала салынған балкон, қабырға радиусы 74 м
