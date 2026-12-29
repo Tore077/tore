@@ -88,6 +88,8 @@ func run() -> void:
 		await _beasts(me)
 	if only in ["1", "ata"]:
 		await _sacred(me)
+	if only in ["1", "aser"]:
+		await _effects(me)
 	if only in ["1", "oryn"]:
 		await _tour(me)
 	print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad, ", ", (Time.get_ticks_msec() - t0) / 1000, " с")
@@ -126,6 +128,38 @@ func _pics(me: WPlayer) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	await pic("home")
+
+## Кино әсерлері: әрқайсысының қосқышы жеке істей ме, жүгіргенде шаң шыға ма
+func _effects(me: WPlayer) -> void:
+	print("— әсерлер")
+	w._go(0, 0, "home")
+	w.day.hour = 10.0
+	await sec(1.5)
+	var see := {rays = func(): return w.day.env.volumetric_fog_enabled, film = func(): return w.fx.film.visible, dust = func(): return w.fx.motes.visible}
+	for k in see:
+		for on in [false, true]:
+			w.ui.set_[k] = on
+			w._settings()
+			await sec(.3)
+			ok(see[k].call() == on, "%s %s" % [{rays = "күн сәулесі", film = "кино түсі", dust = "шаң мен тозаң"}[k], "қосылды" if on else "өшті"])
+	for on in [false, true]:
+		w.ui.set_.dust = on
+		w._settings()
+		w._go(0, 0, "home")          # үйге тіреліп қалмасын
+		await sec(.6)
+		var n: int = w.fx._n
+		key(KEY_W, true)
+		key(KEY_SHIFT, true)
+		await sec(2.5)
+		key(KEY_SHIFT, false)
+		key(KEY_W, false)
+		await sec(.6)
+		ok((w.fx._n > n) == on, "жүгіргенде аяқ астынан шаң %s (%d рет)" % ["шықты" if on else "шықпады", w.fx._n - n])
+	for m in w.cover.mats:
+		if m.get_shader_parameter("room_h") != Vector2(3.9, 2.9):
+			ok(false, "қойшы үйінің ішінде шөп шығады")
+			return
+	ok(true, "қойшы үйінің ішінде шөп жоқ")
 
 ## Қасиетті айдаһарлар: ояну, тыныштық, бас ию, аңдар мен халық, төбеден өтетін алып
 func _sacred(me: WPlayer) -> void:

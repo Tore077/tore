@@ -84,8 +84,12 @@ func add_tuime(p: Vector3, face: Vector3) -> void:
 		var o := TorusMesh.new()
 		o.inner_radius = .024
 		o.outer_radius = .038
-		_wear(tuime, "head", o, brass, Vector3(.040 * s, .165, -.128), Vector3(62, 0, 0))
-		_wear(tuime, "head", Kit.ball(.024, 10, 6), t.mat(Color(.10, .32, .38), .08), Vector3(.040 * s, .165, -.128), Vector3(62, 0, 0), Vector3(1, .35, 1))
+		_wear(tuime, "head", o, brass, Vector3(.040 * s, .108, -.108), Vector3(62, 0, 0))
+		_wear(tuime, "head", Kit.ball(.024, 10, 6), t.mat(Color(.10, .32, .38), .08), Vector3(.040 * s, .108, -.108), Vector3(62, 0, 0), Vector3(1, .35, 1))
+	var belt := TorusMesh.new()                        # көзілдіріктің бауы
+	belt.inner_radius = .092
+	belt.outer_radius = .099
+	_wear(tuime, "head", belt, t.mat(Color(.20, .12, .07), .85), Vector3(0, .100, .024), Vector3(-6, 0, 0), Vector3(.98, 2.2, 1.34))
 	hammer(tuime)
 	stand(tuime, p, face)
 

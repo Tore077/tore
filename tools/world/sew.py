@@ -35,11 +35,11 @@ def cards(o, d, n, l, w, rng, curl=.25):
     V, U, NN = [np.stack(q, 1).reshape(m * 6, -1) for q in (V, U, NN)]; b = np.arange(m)[:, None] * 6; I = np.concatenate([b + [0, 1, 3], b + [0, 3, 2], b + [2, 3, 5], b + [2, 5, 4]]); return V, NN, U, wind(V, NN, I)
 def fur(P, NI, rows=8, per=58, l=.085, seed=5, upto=8):
     """Жүн жаға: шапанның иығына тігіледі"""
-    r = np.random.default_rng(seed); nv, nu = P.shape[:2]; O, D, N_ = [], [], []; dv = UN(np.gradient(P, axis=0)); n = UN(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); c = P.mean((0, 1)); n = -n if (n * (P - c)).sum(-1).mean() < 0 else n
+    r = np.random.default_rng(seed); nv, nu = P.shape[:2]; O, D, N_, K = [], [], [], []; dv = UN(np.gradient(P, axis=0)); n = UN(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); c = P.mean((0, 1)); n = -n if (n * (P - c)).sum(-1).mean() < 0 else n
     for j in range(rows):
         v = j / (rows - 1) * upto; m = per if j else per; u = np.clip((np.arange(m) + r.uniform(.1, .9, m)) / m * (nu - 1), 0, nu - 1.01); g = lambda A: (lambda a, b, i, k: (A[a, i] * (1 - k) + A[a, i + 1] * k) * (1 - b) + (A[min(a + 1, nv - 1), i] * (1 - k) + A[min(a + 1, nv - 1), i + 1] * k) * b)(int(v), v - int(v), u.astype(int), (u % 1)[:, None])
-        o, d, nn = g(P), UN(g(dv)), UN(g(n)); lift = 1.15 if j == 0 else (.62 if j == 1 else .40); sd = UN(np.cross(d, nn)); O.append(o + nn * .004); D.append(d * (.25 if j == 0 else 1) + nn * lift + sd * r.uniform(-.35, .35, (m, 1)) + ([0, .55, 0] if j == 0 else [0, 0, 0])); N_.append(nn)
-    O, D, N_ = map(np.concatenate, (O, D, N_)); V, NN, U, I = cards(O, D, UN(N_ + UN(D) * -.0), r.uniform(.75, 1.2, len(O)) * l, r.uniform(.8, 1.25, len(O)) * l * .62, r); bi = np.zeros((len(V), 4), "i4"); w = np.zeros((len(V), 4), "f4"); bi[:, 0] = NI["chest"]; w[:, 0] = 1
+        o, d, nn = g(P), UN(g(dv)), UN(g(n)); lift = 1.15 if j == 0 else (.62 if j == 1 else .40); sd = UN(np.cross(d, nn)); O.append(o + nn * .004); D.append(d * (.45 if j == 0 else 1) + nn * lift + sd * r.uniform(-.35, .35, (m, 1)) + ([0, .30, 0] if j == 0 else [0, 0, 0])); K.append(np.full(m, .62 if j == 0 else .85 if j == 1 else 1.)); N_.append(nn)
+    O, D, N_, K = map(np.concatenate, (O, D, N_, K)); V, NN, U, I = cards(O, D, UN(N_ + UN(D) * -.0), r.uniform(.75, 1.2, len(O)) * l * K, r.uniform(.8, 1.25, len(O)) * l * .62, r); bi = np.zeros((len(V), 4), "i4"); w = np.zeros((len(V), 4), "f4"); bi[:, 0] = NI["chest"]; w[:, 0] = 1
     return ["fur", V, NN, U, None, I, bi, w]
 def braid(path, NI, r0=.024, r1=.015, amp=.021, pitch=.118, sides=8, tuft=.13, seed=2):
     """Үш тарам бұрым: path жолымен (жоғарыдан төмен). Соңы байланған, ұшы ағытылған."""
