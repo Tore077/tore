@@ -623,6 +623,8 @@ func lie(m: WEren, boat: Vector3, bb: Basis) -> void:
 	m.rig.nap = 1.0
 	var tall: float = m.rig.rest.head.y + .09
 	m.global_transform = Transform3D(bb * Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, PI / 2 - .05), boat + bb * Vector3(0, .02, -1.40 + tall))
+	if m.rig.mats.has("cape"):
+		m.rig.mats.cape.set_shader_parameter("hide", 1.0)
 	m.extra = _lying.bind(m)
 
 func _lying(_dt: float, m: WEren) -> void:
@@ -640,7 +642,7 @@ func _lying(_dt: float, m: WEren) -> void:
 	r.turn("thighR", .24, 0, -.12)
 	r.turn("shinR", -.42)
 	for s in ["L", "R"]:
-		r.turn("foot" + s, -.35)
+		r.turn("foot" + s, -.80, 0, .30 if s == "L" else -.30)          # ұйқыдағы табан босап, сыртқа құлайды
 
 # ================================================================ 2. Жоқ қала: бәрі бір түсті көріп жатыр
 const SEA := Vector3(-9400, 3.0, 1800)              # терең теңіздің үсті: айналасында да, астында да жер көрінбейді

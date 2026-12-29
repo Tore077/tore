@@ -85,7 +85,7 @@ def korpe(k, r, i, size=1., open_=False):
     cushion(k, 0, -.005, (z0 + z1) / 2, .375, .078, (z1 - z0) / 2 + .02, "cloth", (1.05, .98, .84), .30, 20, 0, i); cushion(k, .01, .125, z0 + .24, .27, .072, .175, "cloth", (1.35, 1.30, 1.18), .62, 18, .55, i + 5)
     o = r.uniform(0, 9, 4); zt = z0 + .74 * size; foot = z1 - .06
     if open_:                               # ашылып қалған көрпе: иесі тұрып кеткен
-        f = lambda u, v: V(.05 + (u - .5) * .80 + .10 * v, .137 + .10 * math.exp(-((v - .42) / .16) ** 2) + .035 * math.sin(u * 11 + v * 5 + o[0]) * math.sin(v * 9 + o[1]) + .02 * math.sin(u * 23 + o[2]) - .10 * max(0, abs(u - .5) * 2 - .82) / .18, zt + .42 + v * (foot - zt - .38))
+        f = lambda u, v: V(.05 + (u - .5) * .80 + .10 * v, .137 + .10 * math.exp(-((v - .42) / .16) ** 2) + .075 * math.exp(-((v - .72) / .13) ** 2) + .035 * math.sin(u * 11 + v * 5 + o[0]) * math.sin(v * 9 + o[1]) + .02 * math.sin(u * 23 + o[2]) - .10 * max(0, abs(u - .5) * 2 - .82) / .18, zt + .42 + v * (foot - zt - .38))
     else:
         def f(u, v):
             x = (u - .5) * 1.02; z = zt + v * (foot + .10 - zt); s = (z - zt) / (foot - zt); body = .235 * math.exp(-abs(x / .285) ** 2.8) * (1 - .25 * s) if s < .42 else (.176 - .035 * (s - .42)) * (math.exp(-((x - .085) / .098) ** 2) + math.exp(-((x + .085) / .098) ** 2)); body = max(body, .235 * math.exp(-((s - .955) / .06) ** 2) * (math.exp(-((x - .085) / .085) ** 2) + math.exp(-((x + .085) / .085) ** 2)))

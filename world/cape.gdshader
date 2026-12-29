@@ -3,9 +3,9 @@ render_mode cull_disabled, depth_draw_opaque;
 #include "res://world/common.gdshaderinc"
 // Шапан (tools/world/sew.py): жылдамдыққа қарай артқа ұшады (gust: 0 тыныш, 1 айдаһар үстінде). COLOR: r мойыннан шетіне дейін, g қатпардың қыры
 uniform sampler2DArray skins : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 tone : source_color = vec3(.075, .08, .09); uniform vec3 lining : source_color = vec3(.12, .05, .04); uniform vec3 trim : source_color = vec3(.3, .2, .1); uniform float gust = 0.; uniform float top = 1.46;
+uniform vec3 tone : source_color = vec3(.075, .08, .09); uniform vec3 lining : source_color = vec3(.12, .05, .04); uniform vec3 trim : source_color = vec3(.3, .2, .1); uniform float gust = 0.; uniform float top = 1.46; uniform float hide = 0.;          // hide: жатқан адамның шапаны төсектен шығып тұрмасын
 varying vec2 cf;
-void vertex() { cf = COLOR.rg; VERTEX = drape(VERTEX, COLOR.r, gust, top); }
+void vertex() { cf = COLOR.rg; VERTEX = hide > .5 ? vec3(0.) : drape(VERTEX, COLOR.r, gust, top); }
 void fragment() {
 	float near = 1. - smoothstep(5., 16., length(VERTEX)); vec4 a = texture(skins, vec3(UV * vec2(4.6, 5.2), 2.)), b = texture(skins, vec3(UV * vec2(.8, .9), 2.)); vec3 n = NORMAL, c = tone; bool back = !FRONT_FACING; if (back) { n = -n; c = lining; }
 	float w = mix(b.w, a.w, .6 * near), t = cf.x; c *= mix(.55, 1.45, w) * mix(.42, 1.12, smoothstep(.0, .85, cf.y)) * mix(.86, 1.12, vnoise(UV * vec2(3., 4.)));
