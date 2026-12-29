@@ -38,6 +38,10 @@ void fragment() {
 			float e = h - ry, f = pr - ph; u -= st * clamp(e / max(e + f, 1e-4), 0., 1.) * step(1e-4, 1. - ry);
 		}
 		wc = textureGrad(walls, vec3(u, float(wl)), dx, dy); vec4 m = textureGrad(walls_n, vec3(u, float(wl)), dx, dy); t = vec4(m.xy, m.z, clamp(.5 + (.9 - m.w) * 6., 0., 1.)); vec2 e = m.xy * 2. - 1.; bent = T * e.x + B * e.y;
+		if (ds < 9. && wl != 0 && wl != 6) {          // тақап қарағанда: тастың түйірі, ағаштың талшығы
+			float dd = 1. - smoothstep(3.5, 9., ds), g = wl == 1 || wl == 2 ? 1.7 : wl == 5 ? 1.1 : .9; vec4 z = pickg(wl == 1 || wl == 2 ? 8. : wl == 5 ? 11. : 5., UV * g, dFdx(UV) * g, dFdy(UV) * g); vec2 f = z.xy * 2. - 1.;
+			bent += (T * f.x + B * f.y) * .6 * dd; wc.rgb *= mix(1., .56 + z.w * .88, dd * .85); t.z *= mix(1., clamp(z.z * 1.3, 0., 1.), dd * .6);
+		}
 	} else if (id == 8 || id == 9 || id == 11 || id == 23 || id == 14 || id == 0) {          // тас, қар, мұз: үш жақтан
 		vec3 k = pow(abs(on), vec3(4.)); k /= k.x + k.y + k.z + 1e-5; float s = SLOT[id]; vec4 a = pickg(s, q.zy * vec2(1., -1.), qx.zy * vec2(1., -1.), qy.zy * vec2(1., -1.)), b = pickg(s, q.xz, qx.xz, qy.xz), c = pickg(s, q.xy * vec2(1., -1.), qx.xy * vec2(1., -1.), qy.xy * vec2(1., -1.)); t = a * k.x + b * k.y + c * k.z; vec2 e = a.xy * 2. - 1., f = b.xy * 2. - 1., g = c.xy * 2. - 1.; vec3 w = vec3(0., -e.y, e.x) * k.x + vec3(f.x, 0., f.y) * k.y + vec3(g.x, -g.y, 0.) * k.z;
 		vec3 rx = dFdx(op), ry = dFdy(op); float A = dot(rx, rx), B = dot(rx, ry), C = dot(ry, ry); vec2 z = vec2(dot(w, rx), dot(w, ry)); vec2 h = vec2(C * z.x - B * z.y, A * z.y - B * z.x) / max(A * C - B * B, 1e-12); bent = h.x * dp1 + h.y * dp2; base *= id == 8 ? stone : vec3(1.);

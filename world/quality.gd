@@ -3,11 +3,12 @@ class_name WQuality
 const NAMES := ["Төмен", "Орташа", "Жоғары", "Ең жоғары"]
 static func apply(w, l: int) -> void:
 	var v: Viewport = w.get_viewport()
-	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
-	v.scaling_3d_scale = [0.62, 0.78, 1.0, 1.0][l]
+	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if l < 3 else Viewport.SCALING_3D_MODE_BILINEAR
+	v.scaling_3d_scale = [0.62, 0.78, 1.0, 1.25][l]
 	v.fsr_sharpness = 0.35
-	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][l]
-	v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if l < 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	# MSAA қосылса, диалогта фонмен бірге адамның өзі де бұлдырап кетеді (тереңдік суреті дұрыс оқылмайды). FXAA жеткілікті
+	v.msaa_3d = Viewport.MSAA_DISABLED
+	v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	v.mesh_lod_threshold = 1.0
 	v.positional_shadow_atlas_size = 0
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 4096][l], true)

@@ -4,9 +4,20 @@ render_mode cull_disabled, depth_draw_opaque;
 uniform vec3 tone : source_color = vec3(.30, .20, .12); uniform vec3 tip : source_color = vec3(.08, .06, .05); uniform vec3 bar : source_color = vec3(.55, .42, .28); uniform float hair = 0.;
 varying vec4 cc;
 void vertex() { cc = COLOR; }
+void lock(vec2 uv, vec3 pos, bool face, vec3 nrm, out vec3 alb, out vec3 n, out float ao, out bool cut) {          // жал мен сақал: бір карта бір бұрым шаш, әр талының ұзындығы бөлек
+	float t = uv.y, sd = cc.g * 97.; float u = (uv.x - .5) * 2. / mix(1., .34, t * t) + sin(t * 4.5 + sd * 3.) * .22 * t; float q = u * 8. + sd * 5. + sin(t * 9. + u * 2.) * .35, id = floor(q), f = abs(fract(q) - .5) * 2.;
+	float r = hash12(vec2(id, floor(sd * 7.))), len = (.52 + .48 * r) * (1. - .30 * u * u), th = 1. - smoothstep(len * .55, len, t), far = smoothstep(.24, .7, fwidth(q)); float w = mix(1.2, .62, t) * sqrt(th);
+	cut = abs(u) > 1. || f > mix(w, th > .25 ? 1.2 : 0., far);
+	vec3 dx = dFdx(pos), dy = dFdy(pos); vec2 ux = dFdx(uv), uy = dFdy(uv); vec3 side = (dx * uy.y - dy * ux.y) * sign(ux.x * uy.y - ux.y * uy.x); side /= max(length(side), 1e-7);
+	n = normalize((face ? nrm : -nrm) + side * (fract(q) - .5) * 1.1 * (1. - far) + side * u * .35);
+	alb = mix(tone, bar, clamp(r * .55 + t * .45 + (cc.g - .5) * .3, 0., 1.)) * (.72 + .38 * r) * mix(.42, 1., smoothstep(0., .38, t)) * mix(1., .80, f * f * (1. - far)); ao = .40 + .60 * smoothstep(0., .5, t);
+}
 void fragment() {
-	float x = abs(UV.x * 2. - 1.), t = UV.y; float w = hair > .5 ? 1. - t * .9 : sqrt(clamp(1. - pow(max(t - .72, 0.) / .28, 2.), 0., 1.)) * smoothstep(0., .06, t + .03); float ph = t * 60. - x * 16.; float s = mix(.5, sin(ph * 3.) * .5 + .5, clamp(1.4 - fwidth(ph) * 1.6, 0., 1.));          // алыста қылшығы жыпылықтамайды
-	 if (hair > .5) { float q = vnoise(vec2(UV.x * 26. + cc.b * 40., t * 3.)); if (q < .30 + t * .42) discard; } else { if (x > w) discard; float q = t * 7. - x * 1.5 + cc.b * 31., id = floor(q); if (t > .14 && hash12(vec2(id, floor(cc.b * 90.) + step(.5, UV.x) * 7.)) > .55 && x > .45 * w && abs(fract(q) - .5) < .055 * (x / w - .45) / .55) discard; }
-	vec3 c = mix(tone, bar, smoothstep(.35, .75, cc.g) * .8); c = mix(c, tip, smoothstep(.62, .95, t) * .8 * (1. - hair)); c *= .70 + s * .24 + cc.b * .24; if (hair < .5) { float bd = smoothstep(.44, .5, abs(fract(t * 3.2 + cc.b) - .5)) * (1. - smoothstep(.8, 1., x)); c = mix(c, tip, bd * .28); c *= mix(1., .80, smoothstep(.55, 1., x / max(w, .05))); }          // көлденең жолақ, қоюлау жиек
-	 c *= mix(1.25, .8, smoothstep(.10, .0, x) * (1. - hair) * 1.); ALBEDO = c; if (!FRONT_FACING) NORMAL = -NORMAL; ROUGHNESS = .72; SPECULAR = .3; BACKLIGHT = c * .7; AO = .55 + .45 * t;
+	if (hair > .5) { vec3 a, n; float o; bool cut; lock(UV, VERTEX, FRONT_FACING, NORMAL, a, n, o, cut); if (cut) discard; ALBEDO = a; NORMAL = n; AO = o; ROUGHNESS = .52; SPECULAR = .35; BACKLIGHT = a * .55; }
+	else {
+	float x = abs(UV.x * 2. - 1.), t = UV.y; float w = sqrt(clamp(1. - pow(max(t - .72, 0.) / .28, 2.), 0., 1.)) * smoothstep(0., .06, t + .03); float ph = t * 60. - x * 16.; float s = mix(.5, sin(ph * 3.) * .5 + .5, clamp(1.4 - fwidth(ph) * 1.6, 0., 1.));          // алыста қылшығы жыпылықтамайды
+	if (x > w) discard; float q = t * 7. - x * 1.5 + cc.b * 31., id = floor(q); if (t > .14 && hash12(vec2(id, floor(cc.b * 90.) + step(.5, UV.x) * 7.)) > .55 && x > .45 * w && abs(fract(q) - .5) < .055 * (x / w - .45) / .55) discard;
+	vec3 c = mix(tone, bar, smoothstep(.35, .75, cc.g) * .8); c = mix(c, tip, smoothstep(.62, .95, t) * .8); c *= .70 + s * .24 + cc.b * .24; float bd = smoothstep(.44, .5, abs(fract(t * 3.2 + cc.b) - .5)) * (1. - smoothstep(.8, 1., x)); c = mix(c, tip, bd * .28); c *= mix(1., .80, smoothstep(.55, 1., x / max(w, .05)));          // көлденең жолақ, қоюлау жиек
+	c *= mix(1.25, .8, smoothstep(.10, .0, x)); ALBEDO = c; if (!FRONT_FACING) NORMAL = -NORMAL; ROUGHNESS = .72; SPECULAR = .3; BACKLIGHT = c * .7; AO = .55 + .45 * t;
+	}
 }

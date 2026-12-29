@@ -84,7 +84,7 @@ static func drake(k: String) -> Dictionary:
 			m.skin = skin({tone = c[0], under = c[1], accent = c[2], layer = 1.0, size_a = .9, size_b = .30, bump = .8, rough = .7, gloss = .35})
 			m.mane = other("feather", {tone = Color(.42, .22, .05), bar = Color(.80, .52, .16), hair = 1.0})
 		"ulan":
-			m.mane = other("feather", {tone = Color(.42, .46, .42), bar = Color(.72, .76, .70), hair = 1.0})
+			m.mane = other("feather", {tone = Color(.36, .37, .34), bar = Color(.66, .66, .60), hair = 1.0})
 	return m
 
 static func eren() -> Dictionary:

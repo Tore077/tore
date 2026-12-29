@@ -24,6 +24,7 @@ var scene := ""
 var name_ := "Балапан"
 var calm := 0.0                     # дауылдың ортасындағы тыныштық
 var cine = null                     # {pos, look, fov, rate}
+var _cin := {}                      # кино камерасының қазіргі орны
 var hp := 5
 var full := 5
 var safe := 0.0
@@ -200,13 +201,23 @@ func tick(dt: float) -> void:
 	deep.tick(dt)
 	_flames(dt)
 	if cine:
+		# Ойыншының камерасы әр кадрда орнын қайта қояды (me.tick), сондықтан кадрдың өз орны _cin ішінде жүреді
 		var c: Camera3D = w.cam
+		if _cin.is_empty():
+			_cin = {p = c.global_position, d = -c.global_basis.z, f = c.fov}
 		var k := 1.0 - exp(-dt * float(cine.get("rate", 99.0)))
 		var p: Vector3 = cine.pos
 		p.y = maxf(p.y, g.height(p.x, p.z) + .3)
-		c.global_position = c.global_position.lerp(p, k)
-		c.look_at(c.global_position + (-c.global_basis.z).slerp((cine.look - c.global_position).normalized(), k) if k < .98 else cine.look)
-		c.fov = lerpf(c.fov, cine.fov, k)
+		_cin.p = _cin.p.lerp(p, k)
+		var to: Vector3 = (cine.look - _cin.p).normalized()
+		_cin.d = _cin.d.slerp(to, k).normalized() if k < .9 and _cin.d.dot(to) > -.99 else to
+		_cin.f = lerpf(_cin.f, cine.fov, k)
+		var q: float = w.me.shake * .05
+		c.global_position = _cin.p + Vector3(sin(time * 31.0), sin(time * 37.0 + 1.0), sin(time * 29.0 + 2.0)) * q
+		c.look_at(c.global_position + _cin.d)
+		c.fov = _cin.f
+	else:
+		_cin = {}
 	soft.global_position = w.cam.global_position + Vector3(0, .5, 0)
 	soft.light_energy = lerpf(2.6, .35, w.day.night()) if cine else 0.0
 	ui.want_bars = 1.0 if cine else 0.0
@@ -1189,7 +1200,7 @@ func _home() -> void:
 		await frame
 	hint("")
 	control = false
-	put(spot("qoishy", .02, 3.32), jamb)
+	put(spot("qoishy", .20, 3.20), jamb)
 	hero.yaw = atan2(hero.global_position.x - jamb.x, hero.global_position.z - jamb.z)
 	mark("notches")
 	touch = jamb + Vector3(0, .82, 0)
@@ -1201,7 +1212,7 @@ func _home() -> void:
 	while t < 1.0:
 		await frame
 		t += get_process_delta_time() / 3.4
-		var y := lerpf(.82, 1.86, smoothstep(0.0, 1.0, t))
+		var y := lerpf(.82, 1.62, smoothstep(0.0, 1.0, t))
 		touch = jamb + Vector3(0, y, 0)
 		shot(eye + Vector3(0, .5 + y * .6, 0), jamb + Vector3(0, y * .6 + .4, 0), 36, 6.0)
 	await say(Story1.T.marks)

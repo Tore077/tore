@@ -120,7 +120,8 @@ func puff(at: Vector3, size := 1.0) -> void:
 	q.global_position = at + Vector3(0, .06 * size, 0)
 	q.scale = Vector3.ONE * size
 	var c: Color = w.ground.tint(at.x, at.z)
-	(q.draw_pass_1.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(c.r * .75 + .20, c.g * .70 + .17, c.b * .65 + .13, .34)
+	var dry := clampf((c.r - c.g) * 7.0 + .30, .12 if size < 2.0 else .5, 1.0)          # көк шөптен шаң көтерілмейді
+	(q.draw_pass_1.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(c.r * .75 + .20, c.g * .70 + .17, c.b * .65 + .13, .30 * dry)
 	q.restart()
 	q.emitting = true
 
@@ -133,6 +134,8 @@ func _puff() -> GPUParticles3D:
 	q.emitting = false
 	q.visibility_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 5, 6))
 	var m := ParticleProcessMaterial.new()
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	m.emission_sphere_radius = .22
 	m.direction = Vector3(0, 1, 0)
 	m.spread = 74.0
 	m.initial_velocity_min = .25
@@ -150,8 +153,9 @@ func _puff() -> GPUParticles3D:
 	ct.curve = c
 	m.scale_curve = ct
 	var a := Gradient.new()
-	a.set_color(0, Color(1, 1, 1, .9))
+	a.set_color(0, Color(1, 1, 1, 0))
 	a.set_color(1, Color(1, 1, 1, 0))
+	a.add_point(.16, Color(1, 1, 1, .9))
 	var at := GradientTexture1D.new()
 	at.gradient = a
 	m.color_ramp = at

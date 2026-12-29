@@ -193,10 +193,10 @@ def ulan(h, lod):
         m = lambda *a: [(s_ * x, y, z) for x, y, z in a]
         h.horn("horn", m((.19, 1.80, -4.72), (.42, 2.10, -4.05), (.72, 2.30, -3.35), (.98, 2.70, -2.95), (.98, 3.15, -3.05)), .115, rad=9); h.horn("horn", m((.27, 1.62, -4.62), (.62, 1.68, -4.05), (.95, 1.62, -3.6), (1.15, 1.82, -3.25)), .075)
         h.horn("horn", m((.11, 1.47, -6.0), (.42, 1.35, -6.15), (.80, 1.02, -5.85), (1.02, .55, -5.35), (.98, .15, -5.0)), .022, rad=5)          # мұрты
-        for j in range(30 // k): h.tuft("mane", V(s_ * r.uniform(0, .13), 1.16, r.uniform(-5.95, -4.95)), V(s_ * .12, -1, .30), r.uniform(.55, 1.15), .12 * k, V(0, .2, -1), "jaw", .08, head=True)
+        for j in range(44 // k): z = r.uniform(-6.02, -4.95); h.tuft("mane", V(s_ * r.uniform(0, .13), 1.16, z), V(s_ * r.uniform(.02, .20), -1, r.uniform(.16, .42)), r.uniform(.8, 1.2) * (1.55 - .75 * abs(z + 5.75)), .13 * k, V(0, .2, -1), "jaw", .08, head=True)
         for j in range(8): h.tuft("mane", V(s_ * .29, 1.80, -5.05 + .04 * j), V(s_ * .9, .1 - .1 * j, .7), .55, .09, V(0, 1, .2), "head", .2, head=True)
-        for j in range(14): h.tuft("mane", V(s_ * .30, 1.62 - .03 * j, -4.62), V(s_ * .8, -.1 - .08 * j, .9), .75, .14, V(s_, .4, 0), "head", .15, head=True)
-    for i in range(0, 150, k): t = 1 + 6 * r.random(); p, b = h.at(t); h.tuft("mane", p + V(r.uniform(-.10, .10), -.06, 0), V(r.uniform(-.8, .8), .55, 1), r.uniform(.45, .85), .14 * k, V(0, 1, -.4), b, .3)
+        for j in range(22): h.tuft("mane", V(s_ * r.uniform(.27, .31), 1.68 - .024 * j, r.uniform(-4.72, -4.55)), V(s_ * r.uniform(.5, .85), -.05 - .06 * j, .9), r.uniform(.65, 1.05), .14, V(s_, .4, 0), "head", .15, head=True)
+    for i in range(0, 260, k): t = 1 + 6 * r.random(); p, b = h.at(t); x = r.uniform(-1, 1); h.tuft("mane", p + V(x * .12, -.05 - .06 * x * x, 0), V(x * .75, .42 - .30 * x * x, 1), r.uniform(.55, 1.05), .13 * k, V(x * .8, 1, -.3), b, .34)
 #                 созылуы (x, y, z), басы, жағы, қосымшасы, көзі (орны, радиусы)
 KIND = {
     "ice": (dict(neck=(.84, 1.30, 1.55), head=(1.12, 1.12, 1.12), chest=(.84, .92, 1.10), spine=(.80, .88, 1.15), root=(.80, .86, 1.15), tail=(.88, .9, 1.45), wing=(1.12, 1, .92), leg=(.82, .92, .82)), ice_head, ice_jaw, ice, ((.232, 1.655, -5.12), .060)),

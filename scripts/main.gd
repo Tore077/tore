@@ -146,7 +146,8 @@ func apply_opts() -> void:
 		env.volumetric_fog_albedo = Color("c9ccd0")
 		env.volumetric_fog_length = 110
 	env.volumetric_fog_sky_affect = 0.0
-	get_viewport().msaa_3d = (Viewport.MSAA_4X if old else Viewport.MSAA_2X) if opts.high else Viewport.MSAA_DISABLED
+	get_viewport().msaa_3d = Viewport.MSAA_4X if old and opts.high else Viewport.MSAA_DISABLED          # MSAA мен фонның бұлдырауы бірге тұрса, адам да бұлдырайды
+	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if old else Viewport.SCREEN_SPACE_AA_FXAA
 	get_viewport().scaling_3d_scale = 1.0 if opts.high else 0.75
 
 ## Күн мен түн: жарықтың бағыты, түсі, тұман мен аспан сағатқа қарай өзгереді.
