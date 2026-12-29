@@ -23,9 +23,21 @@ func wear(who: String) -> void:
 		rig = WRig.new()
 	add_child(rig)
 	var m := WLook.person(who)
-	var cloak: Dictionary = WMesh.info("people")[who].get("cloak", {})
+	var info: Dictionary = WMesh.info("people")[who]
+	var cloak: Dictionary = info.get("cloak", {})
 	if not cloak.is_empty():
-		m.cape = WLook.other("cape", {tone = Color(cloak.tone[0], cloak.tone[1], cloak.tone[2]), lining = Color(cloak.lining[0], cloak.lining[1], cloak.lining[2]), hood = 0.0})
+		var c := func(k: String) -> Color:
+			var v: Array = cloak.get(k, cloak.tone)
+			return Color(v[0], v[1], v[2])
+		var top := 1.46
+		for b in info.bones:
+			if b.n == "neck":
+				top = b.a[1] - .033
+		m.cape = WLook.other("cape", {tone = c.call("tone"), lining = c.call("lining"), trim = c.call("trim"), top = top})
+		for k in ["braid", "tuft", "tie"]:
+			if m.has(k):
+				(m[k] as ShaderMaterial).set_shader_parameter("sway", 1.0)
+				(m[k] as ShaderMaterial).set_shader_parameter("top", top)
 	rig.build("people", who, m)
 
 func ride(dt: float, d: WDragon) -> void:
@@ -50,8 +62,12 @@ func astride(dt: float, at: Transform3D, v: float, bob: float, bank: float, turn
 		rig.turn("fore" + k, .55 + sin(_t * 1.7 + e) * .03, 0, e * -.12)
 		rig.turn("hand" + k, .1)
 	rig.flush(1.0 - exp(-dt * 12.0))
-	if rig.mats.has("cape"):
-		(rig.mats.cape as ShaderMaterial).set_shader_parameter("gust", gust)
+	_blow(gust)
+
+func _blow(k: float) -> void:
+	for n in ["cape", "braid", "tuft", "tie"]:
+		if rig.mats.has(n):
+			(rig.mats[n] as ShaderMaterial).set_shader_parameter("gust", k)
 
 func floor_at(p: Vector3) -> float:
 	var h := g.height(p.x, p.z)
@@ -144,5 +160,4 @@ func foot(dt: float, dir: Vector3, run: bool, jump: bool, water := 0.0) -> void:
 	if extra.is_valid():
 		extra.call(dt)
 	rig.flush(1.0 - exp(-dt * 16.0))
-	if rig.mats.has("cape"):
-		(rig.mats.cape as ShaderMaterial).set_shader_parameter("gust", clampf(v / 14.0 + (0.35 if not grounded else 0.0), 0.02, .6))
+	_blow(clampf(v / 14.0 + (0.35 if not grounded else 0.0), 0.02, .6))

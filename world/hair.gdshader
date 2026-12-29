@@ -1,7 +1,10 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Адамның шашы, сақалы, қасы, кірпігі (tools/world/people.py)
-uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic; uniform float rough = .6; uniform vec3 tint = vec3(1.); uniform float hide = 0.;
+#include "res://world/common.gdshaderinc"
+// Адамның шашы, сақалы, қасы, кірпігі, жүн жағасы мен ұзын бұрымы (tools/world/people.py, sew.py)
+uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform float rough = .6; uniform vec3 tint = vec3(1.); uniform float hide = 0.;
+uniform float sway = 0.; uniform float gust = 0.; uniform float top = 1.46;          // sway: бұрым шапанмен бірге қозғалады
+void vertex() { if (sway > .5) VERTEX = drape(VERTEX, COLOR.r, gust, top); }
 void fragment() {
 	vec4 c = texture(pic, UV); vec2 sz = vec2(textureSize(pic, 0)); vec2 dx = dFdx(UV) * sz, dy = dFdy(UV) * sz; float lod = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy))));
 	if (hide > .5) discard;

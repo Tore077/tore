@@ -6,6 +6,9 @@ static var _job := {}
 static var _img := {}
 static var _tex := {}
 static var _mx := Mutex.new()
+static var hue: Image                # жердің бояуы кішірейтіліп, кодқа керек: шаңның түсі
+static var lawn: Image               # g: шөп қаншалық қалың (10 м-ге бір нүкте)
+static var wood: Image               # r: орман қаншалық қалың
 
 static func begin() -> void:
 	for n in LIST:
@@ -22,6 +25,18 @@ static func _read(n: String) -> void:
 			o.append(i.get_region(Rect2i(0, k * i.get_width(), i.get_width(), i.get_width())))
 	elif n == "normal":
 		i.convert(Image.FORMAT_RG8)
+	if n == "color":
+		var c: Image = i.duplicate()
+		c.resize(1100, 533, Image.INTERPOLATE_BILINEAR)
+		hue = c
+	if n == "m1" or n == "m2":
+		var c: Image = i.duplicate()
+		c.resize(3300, 1600, Image.INTERPOLATE_BILINEAR)
+		c.convert(Image.FORMAT_RG8 if n == "m1" else Image.FORMAT_R8)
+		if n == "m1":
+			lawn = c
+		else:
+			wood = c
 	for q in o:
 		q.generate_mipmaps()
 	_mx.lock()

@@ -3,7 +3,7 @@ from common import *
 import numba as nb
 from meshio import Pack
 from PIL import Image
-SRC = pathlib.Path(sys.argv[1]); EZ = pathlib.Path(sys.argv[2]) / "src/lib/assets"; G, FR = 8, 128
+SRC, EZ = (pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]) / "src/lib/assets") if len(sys.argv) > 2 else (None, None); G, FR = 8, 128
 #  аты: (модель, биіктік м, қабық, жапырақ қабаты, қабық үшбұрышының шегі LOD0/1)
 KIND = dict(oak=("oak", 17, "oak", 0), ash=("ash", 19, "willow", 1), aspen=("aspen", 16, "birch", 2), pine=("pine", 23, "pine", 3), giant=("giant", 92, "oak", 0), bush=("bush", 3.2, "willow", 1), dead=("dead", 14, "willow", 1)); LEAF = ["oak", "ash", "aspen", "pine"]; BARK = ["birch", "oak", "pine", "willow"]
 @nb.njit(cache=True)

@@ -4,6 +4,9 @@ const CELL := 320.0
 const CW := 104
 const CH := 50
 const KINDS := ["oak", "ash", "aspen", "pine", "giant", "dead"]
+const REACH := {giant = 2.6, bush = .56}          # модель қанша алысқа дейін салынады (close пен mid-ке көбейтіледі)
+const SHADE := .82                  # көлеңке mid-тің қанша бөлігіне дейін түседі
+const BUSH := 10.5                  # бұтаның торы, м
 var g: WGround
 var head: PackedInt32Array
 var blob: PackedByteArray
@@ -17,6 +20,12 @@ var radius := 2700.0
 var mid := 135.0
 var close := 56.0
 var near_sets := {}                 # "oak0_0" -> MultiMeshInstance3D
+var shade_sets := {}                # "oak0" -> көлеңке ғана түсіретін жеңіл көшірме: көлеңке төрт рет салынады
+var rep := 1.0                      # жапырақ суреті неше рет қайталанады: алып ағашта ұсағырақ
+var thick := 0.0                    # камераның айналасы қаншалық қалың орман: 0..1
+var _thick := 0.0
+var around := 1.0                   # 34 м ішіндегі ағаш саны
+var _around := 1.0
 var _at := Vector3(1e9, 0, 0)
 var _job := -1
 var _out := {}
@@ -45,13 +54,14 @@ func setup(ground: WGround) -> void:
 	a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 1, 3, 2])
 	quad = ArrayMesh.new()
 	quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	for k in KINDS.size():
+	for kind: String in KINDS + ["bush"]:
+		rep = 2.0 if kind == "giant" else 1.0
 		for v in 2:
 			for lod in 2:
-				var n := "%s%d_%d" % [KINDS[k], v, lod]
+				var n := "%s%d_%d" % [kind, v, lod]
 				if not info.has(n):
 					continue
-				var big := 2.6 if KINDS[k] == "giant" else 1.0
+				var big: float = REACH.get(kind, 1.0)
 				var fade := Vector2(0.0, close * big) if lod == 0 else Vector2(close * big, mid * big)
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -60,10 +70,21 @@ func setup(ground: WGround) -> void:
 				var mi := MultiMeshInstance3D.new()
 				mi.multimesh = mm
 				mi.custom_aabb = AABB(Vector3(-20000, -100, -10000), Vector3(40000, 2000, 20000))
-				if lod:
-					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mi)
 				near_sets[n] = mi
+				if lod:                      # көлеңкені жеңіл көшірме түсіреді: жапырағының жартысы жоқ, жерге күннің дағы түседі
+					var sm := MultiMesh.new()
+					sm.transform_format = MultiMesh.TRANSFORM_3D
+					sm.use_custom_data = true
+					var sf := Vector2(0.0, mid * big * SHADE)
+					sm.mesh = WMesh.make("trees", n, {bark = _mat("bark", info[n].bark, sf), leaf = _mat("leaf", info[n].leaf, sf)}, {leaf = .46, bark = .45})
+					var si := MultiMeshInstance3D.new()
+					si.multimesh = sm
+					si.custom_aabb = mi.custom_aabb
+					si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+					add_child(si)
+					shade_sets[n.left(-2)] = si
 
 func _mat(kind: String, layer: float, fade: Vector2) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -73,6 +94,8 @@ func _mat(kind: String, layer: float, fade: Vector2) -> ShaderMaterial:
 	m.set_shader_parameter("light_map", load("res://world/data/light.png"))
 	if kind == "leaf":
 		m.set_shader_parameter("leaves", load("res://world/data/leaves.webp"))
+		m.set_shader_parameter("leaves_n", load("res://world/data/leaves_n.webp"))
+		m.set_shader_parameter("rep", rep)
 	else:
 		m.set_shader_parameter("bark", load("res://world/data/bark.webp"))
 		m.set_shader_parameter("bark_n", load("res://world/data/bark_n.webp"))
@@ -85,11 +108,15 @@ func range_set(r: float, m: float, c: float) -> void:
 	far_mat.set_shader_parameter("near", m)
 	far_mat.set_shader_parameter("far", r)
 	for n in near_sets:
-		var big := 2.6 if n.begins_with("giant") else 1.0
+		var big: float = REACH.get(n.left(-3), 1.0)
 		var f := Vector2(0.0, c * big) if n.ends_with("_0") else Vector2(c * big, m * big)
 		var me: Mesh = near_sets[n].multimesh.mesh
 		for i in me.get_surface_count():
 			(me.surface_get_material(i) as ShaderMaterial).set_shader_parameter("fade", f)
+	for n in shade_sets:
+		var me: Mesh = shade_sets[n].multimesh.mesh
+		for i in me.get_surface_count():
+			(me.surface_get_material(i) as ShaderMaterial).set_shader_parameter("fade", Vector2(0.0, m * SHADE * float(REACH.get(n.left(-1), 1.0))))
 	_at = Vector3(1e9, 0, 0)
 
 func _load(c: int) -> PackedFloat32Array:
@@ -136,16 +163,19 @@ func follow(p: Vector3, budget := 5) -> void:
 	if _job >= 0 and WorkerThreadPool.is_task_completed(_job):
 		WorkerThreadPool.wait_for_task_completion(_job)
 		_job = -1
-		for n in near_sets:
-			var b: PackedFloat32Array = _out.get(n, PackedFloat32Array())
-			var mm: MultiMesh = near_sets[n].multimesh
-			var cnt := b.size() / 16
-			if mm.instance_count < cnt:
-				mm.instance_count = cnt + 64
-			mm.visible_instance_count = cnt
-			if cnt:
-				b.resize(mm.instance_count * 16)
-				mm.buffer = b
+		for set_ in [near_sets, shade_sets]:
+			for n in set_:
+				var b: PackedFloat32Array = _out.get(n, PackedFloat32Array())
+				var mm: MultiMesh = set_[n].multimesh
+				var cnt := b.size() / 16
+				if mm.instance_count < cnt:
+					mm.instance_count = cnt + 64
+				mm.visible_instance_count = cnt
+				if cnt:
+					b.resize(mm.instance_count * 16)
+					mm.buffer = b
+		thick = _thick
+		around = _around
 	if _job < 0 and p.distance_to(_at) > 9.0:
 		_at = p
 		var src := []
@@ -158,9 +188,10 @@ func follow(p: Vector3, budget := 5) -> void:
 
 func _near(src: Array, p: Vector3) -> void:
 	var o := {}
-	for n in near_sets:
+	for n in near_sets.keys() + shade_sets.keys():
 		o[n] = PackedFloat32Array()
 	var c0 := close + 10.0
+	var cnt := 0.0
 	var m0 := mid + 12.0
 	for a: PackedFloat32Array in src:
 		for i in range(0, a.size(), 16):
@@ -175,6 +206,8 @@ func _near(src: Array, p: Vector3) -> void:
 			var d := sqrt(dx * dx + dy * dy + dz * dz)
 			if d > lim:
 				continue
+			if d < 34.0 * big and k != 5:
+				cnt += big
 			var v := int(a[i + 15]) if k != 4 else 0
 			var s := a[i]
 			var co := cos(a[i + 13]) * s
@@ -184,7 +217,66 @@ func _near(src: Array, p: Vector3) -> void:
 				o["%s%d_0" % [KINDS[k], v]].append_array(row)
 			if d > (close - 24.0) * big:
 				o["%s%d_1" % [KINDS[k], v]].append_array(row)
+			if d < m0 * SHADE * big:
+				o["%s%d" % [KINDS[k], v]].append_array(row)
+	_bushes(o, p)
 	_out = o
+	_thick = smoothstep(6.0, 30.0, cnt)
+	_around = cnt
+
+## Бұталар: орны тұрақты тор бойынша есептеледі, файлда сақталмайды. Орман шетінде қалың, ашық шалғында сирек.
+func _bushes(o: Dictionary, p: Vector3) -> void:
+	if WTex.lawn == null or WTex.wood == null:
+		return
+	var far := mid * float(REACH.bush) + 6.0
+	var c0 := close * float(REACH.bush)
+	var r := ceili(far / BUSH)
+	var ci := floori(p.x / BUSH)
+	var cj := floori(p.z / BUSH)
+	for j in range(cj - r, cj + r + 1):
+		for i in range(ci - r, ci + r + 1):
+			var h := hash(Vector2i(i, j))
+			var x := (i + (h & 255) / 255.0) * BUSH
+			var z := (j + (h >> 8 & 255) / 255.0) * BUSH
+			var d := Vector2(x - p.x, z - p.z).length()
+			if d > far:
+				continue
+			var a := clampi(int((x + 16500.0) / 10.0), 0, 3299)
+			var b := clampi(int((z + 8000.0) / 10.0), 0, 1599)
+			var w := WTex.wood.get_pixel(a, b).r
+			var edge := smoothstep(.10, .42, w) * (1.0 - .45 * smoothstep(.7, 1.0, w))
+			var pack := (hash(Vector2i(floori(x / 47.0), floori(z / 47.0))) & 255) / 255.0          # шалғында топ-топ болып өседі
+			if (h >> 16 & 255) / 255.0 > WTex.lawn.get_pixel(a, b).g * (.02 + .30 * pack * pack * pack + .62 * edge) + edge * .10:
+				continue
+			if open.any(func(q): return Vector2(x, z).distance_to(q[0]) < float(q[1])):
+				continue
+			var y := g.height(x, z)
+			if y < 1.5 or absf(g.height(x + 1.5, z) - y) + absf(g.height(x, z + 1.5) - y) > 1.7:
+				continue
+			var k := (h >> 24 & 255) / 255.0
+			var s := lerpf(.34, 1.0, k * k)
+			var t := k * 40.0
+			var v := h & 1
+			var row := PackedFloat32Array([cos(t) * s, 0.0, sin(t) * s, x, 0.0, s * lerpf(.75, 1.1, fposmod(k * 7.0, 1.0)), 0.0, y - .08, -sin(t) * s, 0.0, cos(t) * s, z, 1.0, t, [1.0, 1.0, 0.0, 9.0][h >> 3 & 3], v])
+			if d < c0 + 3.0:
+				o["bush%d_0" % v].append_array(row)
+			if d > c0 - 12.0:
+				o["bush%d_1" % v].append_array(row)
+			if d < far * SHADE:
+				o["bush%d" % v].append_array(row)
+
+## Тексеруге: қай модельден қанша үшбұрыш шығып тұр
+func load_of() -> String:
+	var o := []
+	for set_ in [near_sets, shade_sets]:
+		for n in set_:
+			var mm: MultiMesh = set_[n].multimesh
+			var t := 0
+			for i in mm.mesh.get_surface_count():
+				t += mm.mesh.surface_get_array_index_len(i) / 3
+			if mm.visible_instance_count > 0:
+				o.append("%s%s %d×%d=%.2f" % ["көл " if set_ == shade_sets else "", n, mm.visible_instance_count, t, mm.visible_instance_count * t / 1e6])
+	return ", ".join(o)
 
 func _spawn(c: int) -> void:
 	var b := _load(c)

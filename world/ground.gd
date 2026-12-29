@@ -98,6 +98,13 @@ func height(x: float, z: float) -> float:
 func normal(x: float, z: float, d := 4.0) -> Vector3:
 	return Vector3(height(x - d, z) - height(x + d, z), 2.0 * d, height(x, z - d) - height(x, z + d)).normalized()
 
+## Жердің түсі: аяқ астынан көтерілетін шаңға
+func tint(x: float, z: float) -> Color:
+	if WTex.hue == null:
+		return Color(.45, .38, .28)
+	var q := WTex.hue.get_size()
+	return WTex.hue.get_pixel(clampi(int((x / SIZE.x + .5) * q.x), 0, q.x - 1), clampi(int((z / SIZE.y + .5) * q.y), 0, q.y - 1))
+
 ## Қай өлке: 0 теңіз, әйтпесе WData.rid нөмірі + 1
 func land(x: float, z: float) -> int:
 	var i := int((x + SIZE.x * 0.5) / 20.0)

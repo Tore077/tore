@@ -35,7 +35,7 @@ var _card_t := 0.0
 var _toast_t := 0.0
 var _hint_t := 0.0
 var back := "menu"
-var set_ := {q = 2, sens = 1.0, flip = false, vol = 0.8, full = true, time = 1, fps = false, auto = true}
+var set_ := {q = 2, sens = 1.0, flip = false, vol = 0.8, full = true, time = 1, fps = false, auto = true, rays = true, dust = true, film = true}
 # карта
 var tex: Texture2D
 var zoom := 1.0
@@ -229,6 +229,9 @@ func _options() -> void:
 	label(v, 46, INK, big).text = "Баптаулар"
 	_row(v, "Графика", func(): return WQuality.NAMES[set_.q], func(d): set_.q = clampi(set_.q + d, 0, 3); set_.auto = false)
 	_row(v, "Ойын баяуласа, графиканы өзі түсіреді", func(): return "Иә" if set_.auto else "Жоқ", func(_d): set_.auto = not set_.auto)
+	_row(v, "Ауадағы күн сәулесі", func(): return "Иә" if set_.rays else "Жоқ", func(_d): set_.rays = not set_.rays)
+	_row(v, "Шаң, тозаң, түскен жапырақ", func(): return "Иә" if set_.dust else "Жоқ", func(_d): set_.dust = not set_.dust)
+	_row(v, "Кино түсі", func(): return "Иә" if set_.film else "Жоқ", func(_d): set_.film = not set_.film)
 	_row(v, "Тәулік", func(): return ["Тоқтап тұр", "Баяу", "Жылдам"][set_.time], func(d): set_.time = posmod(set_.time + d, 3))
 	_row(v, "Тышқанның сезімталдығы", func(): return "%d%%" % roundi(set_.sens * 100), func(d): set_.sens = clampf(set_.sens + d * .1, .2, 3.0))
 	_row(v, "Тышқанның тік осі", func(): return "Кері" if set_.flip else "Қалыпты", func(_d): set_.flip = not set_.flip)

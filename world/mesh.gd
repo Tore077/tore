@@ -21,7 +21,8 @@ static func _cast(type: int, b: PackedByteArray, n: int) -> Variant:
 	return bytes_to_var(h)
 
 ## mats: материал аты -> Material
-static func make(pack: String, name: String, mats: Dictionary) -> ArrayMesh:
+## cut: {материал: үлес} үшбұрыштың бір бөлігін ғана алады (көлеңкеге арналған жеңіл көшірме)
+static func make(pack: String, name: String, mats: Dictionary, cut := {}) -> ArrayMesh:
 	var d: Dictionary = info(pack)[name]
 	var b: PackedByteArray = _raw[pack]
 	var m := ArrayMesh.new()
@@ -42,7 +43,8 @@ static func make(pack: String, name: String, mats: Dictionary) -> ArrayMesh:
 			a[Mesh.ARRAY_WEIGHTS] = b.slice(int(s.w), int(s.w) + v * 16).to_float32_array()
 		if s.has("e"):
 			a[Mesh.ARRAY_TEX_UV2] = _cast(TYPE_PACKED_VECTOR2_ARRAY, b.slice(int(s.e), int(s.e) + v * 8), v)
-		a[Mesh.ARRAY_INDEX] = b.slice(int(s.i), int(s.i) + int(s.ni) * 4).to_int32_array()
+		var ni := int(int(s.ni) * float(cut.get(s.m, 1.0))) / 6 * 6 if cut.has(s.m) else int(s.ni)
+		a[Mesh.ARRAY_INDEX] = b.slice(int(s.i), int(s.i) + ni * 4).to_int32_array()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, fl)
 		if mats.has(s.m):
 			m.surface_set_material(m.get_surface_count() - 1, mats[s.m])

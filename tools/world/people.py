@@ -8,6 +8,7 @@ EXT = os.environ.get("MPFB_EXT", "/tmp/bl/ext"); D = os.environ.get("MH_DATA", "
 os.environ["BLENDER_USER_EXTENSIONS"] = EXT; os.environ.setdefault("BLENDER_USER_RESOURCES", "/tmp/bl/res")
 from common import *
 from meshio import Pack
+import sew
 from PIL import Image
 import bpy, addon_utils
 from mathutils import Vector, Matrix
@@ -16,23 +17,25 @@ from bl_ext.user_default.mpfb.services import HumanService as HS, TargetService 
 OUT = DATA / "people"; OUT.mkdir(exist_ok=True)
 C = lambda n: f"clothes/{n}/{n}.mhclo"
 H = lambda n: f"hair/{n}/{n}.mhclo"
-GREY = (.36, .355, .345)
+GREY = (.235, .23, .22)
+# терінің реңкі: суреттер экранға арналған, ойынның күнінде екі есе ақшыл көрінеді
+TAN = dict(eren=[.55, .51, .60], kid=[.58, .615, .70], qyrau=[.76, .85, 1.03], tuime=[.675, .74, .81], qaisar=[.487, .517, .566])
 #  аты: дене өлшемі, терісі, көзі, бет ерекшелігі, заттары: материал -> (файл, реңк немесе None, күңгірттік, бедер)
 VIK = dict(tunic=(C("rehmanpolanski_viking_tunic"), None, .72, 2.2), pants=(C("rehmanpolanski_viking_pants"), (.115, .085, .062), .88, 2.0), boots=(C("rehmanpolanski_viking_boots"), (.13, .080, .045), .70, 2.4))
 ROBE = lambda c: dict(robe=(C("donitz_monk_robe"), c, .95, 1.5), boots=(C("toigo_ankle_boots_male"), (.09, .06, .04), .65, 2.))
 M = lambda g, age, mus, wei, hei, asia=.3, pro=.72, **k: dict(gender=g, age=age, muscle=mus, weight=wei, height=hei, proportions=pro, race=dict(asian=asia, caucasian=1 - asia, african=0.), **k)
 EARS = {f"{s}-ear-{k}": v for s in "lr" for k, v in {"scale-incr": 1.8, "shape-pointed": 1.7, "scale-vert-incr": 1.6, "wing-incr": 1.2, "rot-backward": .5}.items()}
 GOB = {**EARS, "nose-scale-depth-incr": 1., "nose-point-down": .8, "nose-hump-incr": .9, "nose-scale-vert-incr": .6, "chin-prominent-incr": .8, "chin-triangle": .8, "mouth-scale-horiz-incr": .9}
-def goblin(c, cloth, cp, age, wei, **k): return dict(m=M(1., age, .62, wei, .0, .3, .1), skin="old_caucasian_male", skin_c=c, eye="brownlight", brow="eyebrow008", brow_c=(.03, .025, .02), t={**GOB, "head-scale-horiz-incr": .9, "head-scale-vert-incr": .5, "head-scale-depth-incr": .8, **k}, bald=True, wear=dict(tunic=(C("rehmanpolanski_viking_tunic"), cloth, .9, 2.4), pants=(C("rehmanpolanski_viking_pants"), tuple(x * .8 for x in cloth), .95, 2.), boots=(C("rehmanpolanski_viking_boots"), (.09, .055, .03), .8, 2.4)), cape=dict(tone=cp, lining=[x * .6 for x in cp]))
+def goblin(c, cloth, cp, age, wei, **k): return dict(m=M(1., age, .62, wei, .0, .3, .1), skin="old_caucasian_male", skin_c=c, eye="brownlight", brow="eyebrow008", brow_c=(.03, .025, .02), t={**GOB, "head-scale-horiz-incr": .9, "head-scale-vert-incr": .5, "head-scale-depth-incr": .8, **k}, bald=True, wear=dict(tunic=(C("rehmanpolanski_viking_tunic"), cloth, .9, 2.4), pants=(C("rehmanpolanski_viking_pants"), tuple(x * .8 for x in cloth), .95, 2.), boots=(C("rehmanpolanski_viking_boots"), (.09, .055, .03), .8, 2.4)), cape=dict(tone=cp, lining=[x * .6 for x in cp], cut=dict(hem=.55, rag=.05, wide=.88, folds=4.5, seed=int(age * 100))))
 WHO = {
-    "eren": dict(m=M(1., .74, .66, .40, .52, .22), skin="old_caucasian_male", eye="bluegreen", brow="eyebrow008", brow_c=(.20, .195, .185), t={}, wear=dict(hair=(H("culturalibre_hair_02"), GREY, .6, 0), beard=(C("grinsegold_beard_sigmund_wip"), GREY, .8, 0), **VIK), cape=dict(tone=[.17, .19, .20], lining=[.30, .10, .065])),
+    "eren": dict(m=M(1., .74, .66, .40, .52, .22), skin="old_caucasian_male", eye="bluegreen", brow="eyebrow008", brow_c=(.13, .125, .118), t={}, wear=dict(hair=(H("culturalibre_hair_02"), GREY, .6, 0), beard=(C("grinsegold_beard_sigmund_wip"), GREY, .8, 0), **VIK), cape=dict(tone=[.37, .345, .31], lining=[.42, .13, .085], trim=[.50, .36, .18], fur=(.17, .145, .12))),
     "kid": dict(m=M(1., .13, .5, .45, .5, .30, .5), skin="young_caucasian_male", eye="bluegreen", brow="eyebrow001", brow_c=(.10, .06, .035), t={}, wear=dict(hair=(H("cortu_short_messy_hair"), (.10, .058, .032), .6, 0), tunic=(C("toigo_fisherman_sweater"), (.30, .22, .13), .95, 1.8), pants=(C("rehmanpolanski_viking_pants"), (.13, .10, .07), .9, 2.), boots=(C("rehmanpolanski_viking_boots"), (.15, .095, .055), .75, 2.4))),
     "tuime": dict(m=M(0., .56, .72, .72, .0, .25, .35, cupsize=.55), skin="toigo_light_skin_female_ginger", eye="green", brow="eyebrow003", brow_c=(.22, .08, .03), t={"head-scale-horiz-incr": .6, "head-scale-vert-incr": .5, "head-scale-depth-incr": .5, "nose-scale-horiz-incr": .4}, wear=dict(hair=(H("elvs_double_mh_braid"), (.30, .075, .022), .6, 0), tunic=(C("rehmanpolanski_viking_tunic"), (.055, .13, .125), .8, 2.2), pants=(C("rehmanpolanski_viking_pants"), (.12, .075, .045), .9, 2.), boots=(C("rehmanpolanski_viking_boots"), (.12, .06, .03), .7, 2.4))),
-    "qaisar": dict(m=M(1., .36, .55, .40, .45, .30, .6), skin="young_caucasian_male", eye="brown", brow="eyebrow001", brow_c=(.05, .035, .025), t={}, wear=dict(hair=(H("cortu_short_messy_hair"), (.035, .026, .022), .6, 0), tunic=(C("toigo_fisherman_sweater"), (.10, .13, .055), .95, 1.8), pants=(C("rehmanpolanski_viking_pants"), (.09, .075, .055), .9, 2.), boots=(C("rehmanpolanski_viking_boots"), (.10, .065, .04), .75, 2.4)), cape=dict(tone=[.20, .27, .12], lining=[.14, .12, .07])),
-    "gob0": goblin((.105, .135, .045), (.17, .10, .045), [.24, .15, .08], .62, .55),
-    "gob1": goblin((.155, .15, .05), (.12, .055, .045), [.17, .08, .07], .85, .80, **{"nose-scale-horiz-incr": 1.}),
-    "gob2": goblin((.075, .115, .07), (.075, .095, .065), [.11, .13, .10], .72, .35),
-    "qyrau": dict(m=M(0., .5, .55, .40, .60, .35, .85, cupsize=.4), skin="young_caucasian_female", eye="ice", brow="eyebrow003", brow_c=(.20, .26, .33), t={}, wear=dict(hair=(H("elvs_french_braid_variation"), (.40, .47, .54), .5, 0), **ROBE((.060, .098, .165))), cape=dict(tone=[.50, .55, .60], lining=[.20, .26, .36])),
+    "qaisar": dict(m=M(1., .36, .55, .40, .45, .30, .6), skin="young_caucasian_male", eye="brown", brow="eyebrow001", brow_c=(.05, .035, .025), t={}, wear=dict(hair=(H("cortu_short_messy_hair"), (.035, .026, .022), .6, 0), tunic=(C("toigo_fisherman_sweater"), (.10, .13, .055), .95, 1.8), pants=(C("rehmanpolanski_viking_pants"), (.09, .075, .055), .9, 2.), boots=(C("rehmanpolanski_viking_boots"), (.10, .065, .04), .75, 2.4)), cape=dict(tone=[.25, .30, .16], lining=[.22, .17, .10], trim=[.34, .30, .16], cut=dict(hem=.36, seed=8))),
+    "gob0": goblin((.105, .135, .045), (.17, .10, .045), [.34, .23, .14], .62, .55),
+    "gob1": goblin((.155, .15, .05), (.12, .055, .045), [.30, .16, .13], .85, .80, **{"nose-scale-horiz-incr": 1.}),
+    "gob2": goblin((.075, .115, .07), (.075, .095, .065), [.23, .25, .19], .72, .35),
+    "qyrau": dict(m=M(0., .5, .55, .40, .60, .35, .85, cupsize=.4), skin="young_caucasian_female", eye="ice", brow="eyebrow003", brow_c=(.20, .26, .33), t={}, wear=dict(hair=(H("elvs_french_braid_variation"), (.29, .37, .46), .5, 0), **ROBE((.060, .098, .165))), cape=dict(tone=[.50, .55, .60], lining=[.20, .26, .36], trim=[.30, .40, .52], fur=(.62, .66, .70), long=.075, cut=dict(hem=.62, folds=7.5), braid=.44)),
 }
 def tex(path, name, tint=None, size=1024, alpha=False, gam=.55, bump=0.):
     """Сурет: өлшемін кішірейтеді, түсін ауыстырады, бедерін (нормаль картасын) шығарады."""
@@ -71,11 +74,6 @@ def pose(r):
         for fn, base in (("index", 14), ("middle", 20), ("ring", 26), ("pinky", 30)):
             for j in (1, 2, 3):
                 b = P[f"{fn}_0{j}_{s}"]; ax = f.cross(inw).normalized(); from_ = math.radians(base * (1.2 if j == 2 else 1)); from mathutils import Quaternion; turn(b, Quaternion(ax, from_))
-def cape(who, bones):
-    """Шапан бұрынғы жинақтан: жаңа иыққа сәйкестеп созамыз"""
-    import zlib; ix = json.loads((DATA / "beings.json").read_text()); raw = (DATA / "beings.dat").read_bytes(); raw = zlib.decompress(raw) if "_z" in ix else raw; q = [x for x in ix[who]["s"] if x["m"] == "cape"][0]; n = q["v"]; A_ = lambda k, t, c, m=n: np.frombuffer(raw, t, m * c, q[k]).reshape(-1, c).copy()
-    p, bi = A_("p", "<f4", 3), A_("b", "<i4", 4); old = {b["n"]: np.array(b["a"]) for b in ix[who]["bones"]}; new = {b["n"]: np.array(b["a"]) for b in bones}; sy = new["neck"][1] / old["neck"][1]; sx = abs(new["armL"][0]) / abs(old["armL"][0]); p = (p - old["neck"]) * [max(sx, sy), sy, max(sx, sy)] + new["neck"]
-    return ["cape", p, A_("n", "<f4", 3), A_("u", "<f4", 2), A_("c", "<f4", 4), A_("i", "<i4", 3, q["ni"] // 3), bi, A_("w", "<f4", 4)]
 def build(pk, who, J):
     bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("bl_ext.user_default.mpfb", default_set=True)
     m = TS.get_default_macro_info_dict(); m.update(J["m"]); b = HS.create_human(macro_detail_dict=m); b.name = "body"
@@ -107,12 +105,17 @@ def build(pk, who, J):
     for s, k in (("r", "L"), ("l", "R")): P |= {f"arm{k}": (f"upperarm_{s}", f"lowerarm_{s}"), f"fore{k}": (f"lowerarm_{s}", f"hand_{s}"), f"hand{k}": (f"hand_{s}", f"middle_02_{s}"), f"thigh{k}": (f"thigh_{s}", f"calf_{s}"), f"shin{k}": (f"calf_{s}", f"foot_{s}"), f"foot{k}": (f"foot_{s}", f"ball_{s}")}
     y = np.array([0, feet, 0]); bones = [dict(n=x["n"], p=x["p"], a=(J_(P[x["n"]][0] if x["n"] in P else "head") - y).round(4).tolist(), b=(J_(P[x["n"]][1]) - y if x["n"] in P else J_("head", 1) - y).round(4).tolist()) for x in BONES]
     mats = {}; sk = diffuse(f"skins/{J['skin']}/{J['skin']}.mhmat")
-    mats["skin"] = dict(t=tex(sk, f"skin_{who}" if J.get("skin_c") else f"skin_{J['skin']}", J.get("skin_c"), 1024 if J.get("skin_c") else 2048, gam=1.5, bump=1.3), k="skin", r=.52, n=1); mats["eye"] = dict(t=tex(diffuse(f"eyes/materials/{J['eye']}.mhmat"), f"eye_{J['eye']}", None, 512), k="eye", r=.08)
+    mats["skin"] = dict(t=tex(sk, f"skin_{who}" if J.get("skin_c") else f"skin_{J['skin']}", J.get("skin_c"), 1024 if J.get("skin_c") else 2048, gam=1.5, bump=1.3), k="skin", r=.52, n=1, **({"c": TAN[who]} if who in TAN else {})); mats["eye"] = dict(t=tex(diffuse(f"eyes/materials/{J['eye']}.mhmat"), f"eye_{J['eye']}", None, 512), k="eye", r=.08)
     mats["brow"] = dict(t=tex(diffuse(f"eyebrows/{J['brow']}/{J['brow']}.mhclo"), f"{who}_brow", J["brow_c"], 256, True, .4), k="hair", r=.8); mats["lash"] = dict(t=tex(diffuse("eyelashes/eyelashes02/eyelashes02.mhclo"), "lash", (.02, .015, .012), 256, True, .3), k="hair", r=.8)
     for k, q in J["wear"].items():
         fur = k in ("hair", "beard"); mats[k] = dict(t=tex(diffuse(q[0]), f"{who}_{k}", q[1], 1024, fur, .45 if fur else .6, 0 if fur else q[3]), k="hair" if fur else "cloth", r=q[2], **({} if fur else {"n": 1}))
-    if J.get('cape'): S.append(cape('qyrau' if who == 'qyrau' else 'eren', bones))
-    pk.add(who, S, bones=bones, mats=mats, cloak=J.get('cape') or {}, h=round(float(max(q[1][:, 1].max() for q in S)), 3)); hi = max(q[1][:, 1].max() for q in S); say(who, f"бойы {hi:.2f} м", {q[0]: len(q[5]) for q in S}, "үшбұрыш", sum(len(q[5]) for q in S))
+    if J.get("cape"):          # шапан, жүн жаға, ұзын бұрым: sew.py
+        sk_ = [q for q in S if q[0] in ("skin", "tunic", "pants", "robe", "boots")]; bp, bn = np.concatenate([q[1] for q in sk_]), np.concatenate([q[2] for q in sk_]); c_ = J["cape"]; BB = {x["n"]: x for x in bones}; q, (P_, P0_) = sew.cape(bp, bn, BB, NI, **c_.get("cut", {})); S.append(q)
+        if "fur" in c_: S.append(sew.fur(P_, NI, l=c_.get("long", .085))); sew.strands(OUT / f"{who}_fur.webp", c_["fur"], seed=len(who)); mats["fur"] = dict(t=f"{who}_fur", k="hair", r=.9)
+        if "braid" in c_:
+            hp = [q for q in S if q[0] == "hair"][0][1]; hb = hp[hp[:, 2] > np.percentile(hp[:, 2], 60)]; y0 = hb[:, 1].min() + .05; z0 = hp[np.abs(hp[:, 1] - y0) < .02][:, 2].max() - .02; mid = P0_[:, P0_.shape[1] // 2]; mid = mid[np.argsort(mid[:, 1])]; ys = np.linspace(y0, c_["braid"], 14); zc = np.interp(ys, mid[:, 1], mid[:, 2]) + .062 + .045 * sew.SM(1.18, 1.34, ys); z = np.maximum(zc, z0 + (ys - y0) * -.12); z[0] = z0; z[1] = max(z0, z[1] - .02)
+            S += sew.braid(np.stack([ys * 0, ys, z], 1), NI, r0=.029, r1=.017, amp=.026, pitch=.135); col = J["wear"]["hair"][1]; sew.strands(OUT / f"{who}_braid.webp", col, (512, 256), seed=4, tuft=False); sew.strands(OUT / f"{who}_tuft.webp", col, (512, 256), n=110, seed=6); mats["braid"] = dict(t=f"{who}_braid", k="hair", r=.5); mats["tuft"] = dict(t=f"{who}_tuft", k="hair", r=.6); mats["tie"] = dict(t=f"{who}_braid", k="hair", r=.6, c=[.42, .26, .16])
+    pk.add(who, S, bones=bones, mats=mats, cloak={k: v for k, v in J.get('cape', {}).items() if k in ('tone', 'lining', 'trim')}, h=round(float(max(q[1][:, 1].max() for q in S)), 3)); hi = max(q[1][:, 1].max() for q in S); say(who, f"бойы {hi:.2f} м", {q[0]: len(q[5]) for q in S}, "үшбұрыш", sum(len(q[5]) for q in S))
 def main():
     """Әр адам бөлек процесте (төртеуі қатар), сосын бір жинаққа біріктіріледі: python3 people.py [eren,kid]"""
     def fine(pk): pk.q = lambda a, k: np.round(np.asarray(a, "f8") * k * 32) / (k * 32); return pk          # сурет дәл жатуы үшін ұсағырақ

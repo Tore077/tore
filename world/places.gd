@@ -152,6 +152,8 @@ func _canopy(L: Array) -> void:
 		m.set_shader_parameter("layer", 0.0)
 		m.set_shader_parameter("fade", Vector2(0, 1e6))
 		m.set_shader_parameter("leaves", load("res://world/data/leaves.webp"))
+		m.set_shader_parameter("leaves_n", load("res://world/data/leaves_n.webp"))
+		m.set_shader_parameter("rep", 2.0)
 		m.set_shader_parameter("light_map", load("res://world/data/light.png"))
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D

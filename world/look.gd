@@ -101,6 +101,8 @@ static func person(who: String) -> Dictionary:
 	for k in d:
 		var q: Dictionary = d[k]
 		var p := {pic = load("res://world/data/people/%s.webp" % q.t), kind = ["skin", "cloth", "hair", "eye"].find(q.k), rough = q.r}
+		if q.has("c"):
+			p.tint = Vector3(q.c[0], q.c[1], q.c[2])
 		if q.has("n"):
 			p.relief = load("res://world/data/people/%s_n.webp" % q.t)
 			p.bump = 1.0

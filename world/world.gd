@@ -16,6 +16,7 @@ var wild := WWild.new()
 var sacred := WSacred.new()
 var storm := WStorm.new()
 var folk := WFolk.new()
+var fx := WFx.new()
 var tale: WTale                     # сюжет жүріп жатса
 var sound := WSound.new()
 var me := WPlayer.new()
@@ -150,6 +151,8 @@ func _build() -> void:
 	_fall()
 	add_child(me)
 	me.setup(ground, cam)
+	add_child(fx)
+	fx.setup(self)
 	me.lake = _lake
 	me.shrine = sacred.bow
 	me.can_bow = sacred.can_bow
@@ -201,6 +204,8 @@ func _lake(p: Vector3) -> float:
 func _settings() -> void:
 	var s := ui.set_
 	WQuality.apply(self, s.q)
+	for k in ["rays", "dust", "film"]:
+		fx.on[k] = s[k] and not k in args.get("no", "").split(",")
 	me.sens = s.sens
 	me.flip = s.flip
 	sound.master(s.vol)
@@ -336,13 +341,14 @@ func _process(dt: float) -> void:
 	day.apply(dt if ready_ else 0.0)
 	var p := cam.global_position
 	_weather(p, 99.0 if shots else dt)
+	fx.tick(9.0 if shots else dt)
 	ground.draw(cam)
 	if not inside:
 		water.follow(cam)
 		flora.follow(p, 400 if shots else 5)
 	places.follow(me.focus() if playing else p, dt, day.night())
 	if not inside:
-		cover.follow(cam, land, 9.0 if shots else dt, day.night(), tale.press if tale and tale.press.w > 0.0 else Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5))
+		cover.follow(cam, land, 9.0 if shots else dt, day.night(), tale.press if tale and tale.press.w > 0.0 else Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5), flora.around)
 		folk.lord = me.dragon.global_position if args.has("lord") or not shots and tale == null and me.on != "foot" and me.up_of(me.dragon.global_position) < 170.0 else Vector3(1e6, 0, 0)
 		folk.follow(p, dt, day.night())
 	if not shots:
@@ -513,13 +519,15 @@ func _shots() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, nm])
+		if args.has("load"):
+			print(flora.load_of())
 		print("сурет ", nm, "  үшбұрыш %.1f млн, салу %d, жад %d МБ, %d мс" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, Time.get_ticks_msec() - t])
 	get_tree().quit()
 
 var _zoo: WBeast
 func _pose(kind: int, ph: float, side := 0.0) -> void:
 	var f := -cam.global_basis.z
-	var p := cam.global_position + f * (19.0 if kind == 1 else 13.0 if kind == 2 else 4.2)
+	var p := cam.global_position + f * (19.0 if kind == 1 else 13.0 if kind == 2 else float(args.get("dist", "4.2")))
 	var d := me.dragon
 	d.yaw = cam.rotation.y + (deg_to_rad(ph) if kind > 1 else side)
 	d.phase = ph
@@ -556,10 +564,12 @@ func _pose(kind: int, ph: float, side := 0.0) -> void:
 		me.eren.ride(1.0, d)
 		me.eren.rig.flush(1.0)
 	else:
+		var turn := d.yaw                     # put() айдаһардың бұрышын нөлге қояды
 		d.put(Vector3(p.x + 300, 500, p.z), 0.0, 0.0)
 		me.eren.global_position = Vector3(p.x, ground.height(p.x, p.z), p.z)
-		me.eren.yaw = d.yaw
-		me.eren.vel = Vector3(-sin(d.yaw), 0, -cos(d.yaw)) * 5.8
+		me.eren.yaw = turn
+		var still := args.has("still")        # --still: жүгірмей, тұрады
+		me.eren.vel = Vector3.ZERO if still else Vector3(-sin(turn), 0, -cos(turn)) * 5.8
 		for i in 9:
-			me.eren.foot(.03, me.eren.vel.normalized(), true, false, -99.0)
+			me.eren.foot(.03, me.eren.vel.normalized(), not still, false, -99.0)
 		me.eren.rig.flush(1.0)

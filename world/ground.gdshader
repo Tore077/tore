@@ -26,6 +26,7 @@ void vertex() {
 	VERTEX = vec3(g.x / 64., wp.y, g.y / 64.); NORMAL = vec3(0., 1., 0.);
 }
 
+float tuft(vec2 p) { return vnoise(p * 1.9) * .55 + vnoise(p * .62 + 4.) * .45; }          // шөптің түбі: алыстан да кедір-бұдыр
 vec4 tile(vec2 uv, float l) { return texture(tiles, vec3(uv, l)); }
 void add(inout vec4 a, inout float s, vec4 t, float w) { a += t * w; s += w; }
 
@@ -53,8 +54,10 @@ void fragment() {
 		vec2 h1 = x1.zw * k.x + y1.zw * k.y + z1.zw * k.z, h2 = x2.zw * k.x + y2.zw * k.y + z2.zw * k.z; float e = clamp(rock * 1.6 - .3 + (h1.x - .5) * .5, 0., 1.);
 		det = mix(det, d1 * 2.2 * mix(.25, 1., dt) + d2 * 2.4 * mid, e); col = mix(col, strata(col, wp, n.y), e * mid * (1. - snow)); lum = mix(lum, (mix(1., .45 + h1.y * 1.1, mix(.35, 1., dt))) * mix(1., .55 + h2.y * .9, mid), e); cav = mix(cav, mix(1., .45 + h1.x * .7, dt) * mix(1., .55 + h2.x * .6, mid), e);
 	}
-	col = vivid(lush(col, .78 * grass * (1. - rock)), mix(1.22, 1.06, rock)) * 1.03;
-	n = normalize(n + det); vec3 alb = col * lum;
+	vec3 pk = patches(p); float gm = grass * (1. - rock) * (1. - snow); col = vivid(lush(col, .72 * gm), mix(1.16, 1.06, rock)) * 1.02; col = mead(col, pk, gm * mix(.35, 1., mid));
+	float soil = pk.z * gm * (1. - wood) * dt * .8; col = mix(col, vec3(.155, .108, .064) * (.75 + vnoise(p / 1.3) * .5), soil); col = mix(col, vec3(.150, .098, .050) * (.62 + pw * .8), wood * gm * dt * .62);          // топырақ дағы; орман ішінде түскен жапырақ
+	n = normalize(n + det); vec3 alb = col * lum; alb *= mix(1., (.60 + tile(p / 8.3, 4.).w * .80) * (.74 + vnoise(p / 3.4) * .52), gm * mid * (1. - dt * .45)); alb *= 1. - gm * dt * (1. - soil) * .30;          // алыстан да шөптің түйдегі білінсін; түбі қоюырақ
+	float tg = gm * (1. - soil) * smoothstep(12., 48., dist) * (1. - smoothstep(280., 1000., dist)); if (tg > .01) { float h0 = tuft(p), hx = tuft(p + vec2(.35, 0.)), hz = tuft(p + vec2(0., .35)); n = normalize(n + vec3(h0 - hx, 0., h0 - hz) * 1.0 * tg); alb *= mix(1., .62 + .74 * h0, tg * .85) * mix(1., .80 + .42 * vnoise(p / 7.3 + 2.), tg); }
 	alb = mix(alb, alb * vec3(.92, 1.04, .80), grass * dt * (soft.w - .5) * .8);
 	float far_wood = wood * smoothstep(forest_far * .8, forest_far * 1.05, dist); alb = mix(alb, alb * vec3(.40, .47, .36), far_wood * .85); n = normalize(mix(n, normalize(n + (vec3(vnoise(p / 11.), .0, vnoise(p / 11. + 40.)) - vec3(.5, 0., .5)) * 1.4), far_wood * mid));
 	float wet = b.g * .6 + smoothstep(2.2, .1, wp.y) * step(-2., wp.y) * .8; alb *= 1. - wet * .38; float under = smoothstep(.2, -6., wp.y); alb = mix(alb, alb * vec3(.55, .8, .78), under);

@@ -14,5 +14,5 @@ void fragment() {
 	ALBEDO = a * tint; NORMAL = n; ROUGHNESS = rough; SPECULAR = .35; AO = 1.;
 	if (kind == 0) { ROUGHNESS = clamp(rough + (.35 - l) * .35, .3, .85); SPECULAR = .42; SSS_STRENGTH = .22; BACKLIGHT = vec3(.09, .035, .022) * tint; }
 	else if (kind == 1) { ROUGHNESS = clamp(rough + (.18 - l) * .5, .35, 1.); BACKLIGHT = a * .06; }
-	else { ALBEDO = mix(vec3(l), a, .62); SPECULAR = .6; ROUGHNESS = .12; }
+	else { ALBEDO = mix(vec3(l), a, .62) * .62; SPECULAR = .6; ROUGHNESS = .12; }
 }

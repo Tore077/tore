@@ -9,6 +9,7 @@ var gloom := 0.0
 var haze := 1.0
 var haze_col := Color(.62, .70, .80)
 var storm := 0.2
+var high := 1.0                      # күннің биіктігі: 1 төбеде, 0 көкжиекте
 var _t := 0.0
 var _last := -9.0
 
@@ -85,6 +86,7 @@ func apply(dt: float) -> void:
 	var s := dir(th)
 	var m := dir(th + PI)
 	var up := s.y
+	high = up
 	var day := clampf(up * 6.0 + 0.5, 0.0, 1.0)
 	var is_sun := up > -0.03
 	var l := s if is_sun else m

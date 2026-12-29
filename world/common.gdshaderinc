@@ -18,5 +18,13 @@ vec3 strata(vec3 c, vec3 w, float up) {
 	float st = vnoise(vec2(dot(w.xz, vec2(.83, .56)) * .75, w.y * .045)) * .65 + vnoise(vec2(dot(w.xz, vec2(-.56, .83)) * 2.1, w.y * .10 + 7.)) * .35; return c * mix(1., .62, smoothstep(.54, .78, st) * smoothstep(.75, .35, abs(up)));
 }
 vec3 vivid(vec3 c, float k) { float l = dot(c, vec3(.30, .59, .11)); return max(mix(vec3(l), c, k), vec3(0.)); }
-vec3 lush(vec3 c, float k) { float l = dot(c, vec3(.30, .59, .11)); return mix(c, l * vec3(.70, 1.42, .38), smoothstep(-.30, .08, (c.g - c.r) / max(c.g, .001)) * k); }
+vec3 lush(vec3 c, float k) { float l = dot(c, vec3(.30, .59, .11)); return mix(c, l * vec3(.74, 1.38, .30), smoothstep(-.30, .08, (c.g - c.r) / max(c.g, .001)) * k); }
 float ggx(float nh, float r) { float a = r * r; float d = nh * nh * (a * a - 1.) + 1.; return a * a / (3.14159 * d * d); }
+// Шалғын бір түсті кілем болмасын: x құрғаған, y қою жас шөп, z топырақ көрінген жер. Жер мен шөп бір есеппен алады.
+vec3 patches(vec2 p) { float a = vnoise(p / 53.) * .55 + vnoise(p / 14. + 3.) * .45, b = vnoise(p / 120. + 8.) * .5 + vnoise(p / 31. + 1.) * .5, c = vnoise(p / 19. + 20.) * .5 + vnoise(p / 5.7 + 6.) * .32 + vnoise(p / 1.9) * .18; return vec3(smoothstep(.46, .76, a), smoothstep(.44, .72, b), smoothstep(.63, .75, c)); }
+vec3 mead(vec3 c, vec3 k, float w) { float l = dot(c, vec3(.30, .59, .11)); c = mix(c, l * vec3(1.44, 1.22, .42), k.x * .42 * w); return mix(c, c * vec3(.52, .76, .50), k.y * .66 * w); }
+// Шапан мен бұрымның желде қозғалуы: t 0 мойын, 1 шеті; gust 0 тыныш, 1 айдаһар үстінде; top мойынның биіктігі
+vec3 drape(vec3 v, float t, float gust, float top) {
+	float tm = wind.w, a = gust * 1.32 * smoothstep(.02, .35, t) + (sin(tm * 1.3) * .03 + .02) * t; vec2 q = vec2(v.y - top, v.z - .10); float c = cos(a), s = sin(a); q = vec2(q.x * c + max(q.y, 0.) * s * .3, q.y - q.x * s);
+	float wv = sin(tm * mix(3., 15., gust) - t * mix(5., 9., gust) + v.x * 6.) * (.012 + gust * .085) * t, w2 = sin(tm * mix(2.1, 9.7, gust) - t * 6. + v.x * 13.) * (.008 + gust * .05) * t; return vec3(v.x * (1. + gust * t * .12) + w2, top + q.x + wv, .10 + q.y + w2);
+}
