@@ -8,6 +8,9 @@ var rest := {}
 var tip := {}
 var mom := {}
 var mats := {}
+var nap := 0.0                       # 1: көзі жұмулы (ұйықтап жатыр)
+var _lid := 0.0
+var _wink := 1.5                     # келесі жыпылықтауға дейінгі уақыт
 
 func build(pack: String, name_: String, materials: Dictionary, lod_name := "") -> void:
 	mats = materials
@@ -68,6 +71,23 @@ func flush(k := 1.0) -> void:
 		var q: Quaternion = pose[b] if pose[b] is Quaternion else Quaternion.from_euler(pose[b])
 		var i: int = id[b]
 		sk.set_bone_pose_rotation(i, q if k >= 1.0 else sk.get_bone_pose_rotation(i).slerp(q, k))
+
+## Көзін жыпылықтатады: адам 3-6 секундта бір рет жұмып ашады, кейде екі рет қатар
+func blink(dt: float) -> void:
+	if not mats.has("skin"):
+		return
+	_wink -= dt
+	if _wink < -.16:
+		_wink = .22 if randf() < .16 else randf_range(2.2, 6.0)
+	var k := maxf(nap, 1.0 - absf(_wink + .08) / .08 if _wink < 0.0 else 0.0)
+	if k == _lid and k == 0.0:
+		return
+	_lid = k
+	var b := sk.get_bone_global_pose(id.head).basis
+	for m in ["skin", "lash"]:
+		if mats.has(m):
+			mats[m].set_shader_parameter("lids", k)
+			mats[m].set_shader_parameter("skull", b)
 
 func at(b: String) -> Transform3D:
 	return sk.global_transform * sk.get_bone_global_pose(id[b])

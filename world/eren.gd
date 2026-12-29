@@ -65,6 +65,7 @@ func astride(dt: float, at: Transform3D, v: float, bob: float, bank: float, turn
 		rig.turn("fore" + k, .55 + sin(_t * 1.7 + e) * .03, 0, e * -.12)
 		rig.turn("hand" + k, .1)
 	rig.flush(1.0 - exp(-dt * 12.0))
+	rig.blink(dt)
 	_blow(gust)
 
 func _blow(k: float) -> void:
@@ -164,4 +165,5 @@ func foot(dt: float, dir: Vector3, run: bool, jump: bool, water := 0.0) -> void:
 	if extra.is_valid():
 		extra.call(dt)
 	rig.flush(1.0 - exp(-dt * lerpf(16.0, 30.0, w)))
+	rig.blink(dt)
 	_blow(clampf(v / 14.0 + (0.35 if not grounded else 0.0), 0.02, .6))

@@ -3,6 +3,8 @@ render_mode cull_disabled;
 // Адам: терісі, киімі, шашы, көзі (tools/world/people.py). kind: 0 тері, 1 киім, 2 шаш (hair.gdshader), 3 көз
 uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic; uniform sampler2DArray skins : filter_linear_mipmap;
 uniform int kind = 1; uniform float bump = 0.; uniform float rough = .8; uniform vec3 tint = vec3(1.); uniform float hide = 0.;
+uniform float lids = 0.; uniform mat3 skull = mat3(1.);          // lids: 0 көзі ашық, 1 жұмулы. COLOR ішінде қабақтың жылжуы, бас сүйегімен бірге бұрылады
+void vertex() { if (lids > 0.) VERTEX += skull * ((COLOR.rgb - .5) * .04 * lids); }
 void fragment() {
 	if (hide > .5) discard;
 	vec4 c = texture(pic, UV); vec3 n = normalize(NORMAL); vec3 a = c.rgb; float l = dot(a, vec3(.3, .59, .11)), near = 1. - smoothstep(3., 14., length(VERTEX));

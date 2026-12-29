@@ -1,10 +1,10 @@
 extends Node3D
-## Адамдардың суреті: әлемсіз, тез. godot --path . res://tests/people.tscn -- --out=/tmp/people [--only=eren,kid] [--old-people]
+## Адамдардың суреті: әлемсіз, тез. godot --path . res://tests/people.tscn -- --out=/tmp/people [--only=eren,kid] [--nap]
 class Flat extends WGround:
 	func height(_x: float, _z: float) -> float: return 5.0
 	func normal(_x: float, _z: float, _d := 4.0) -> Vector3: return Vector3.UP
 func _ready() -> void:
-	var out := "/tmp/people"; var only := ""
+	var out := "/tmp/people"; var only := ""; var nap := "--nap" in OS.get_cmdline_user_args()          # --nap: төртінші сурет көзі жұмулы беті
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.trim_prefix("--out=")
 		if a.begins_with("--only="): only = a.trim_prefix("--only=")
@@ -19,14 +19,15 @@ func _ready() -> void:
 			m.rotation = Vector3.ZERO; m.yaw = 0.0
 			if v == 2: m.vel = Vector3(0, 0, -5.8); m.run_k = 1.0; m.ph = 1.1
 			else: m.vel = Vector3.ZERO; m.run_k = 0.0; m.ph = 0.0
-			if v == 3: m.astride(3.0, Transform3D(Basis(), Vector3(0, 5.3, 0)), .2, 0, 0, 0, .1)
+			if v == 3 and not nap: m.astride(3.0, Transform3D(Basis(), Vector3(0, 5.3, 0)), .2, 0, 0, 0, .1)
 			else:
 				m.rig.pose.clear()
 				for i in m.rig.sk.get_bone_count(): m.rig.sk.set_bone_pose_rotation(i, Quaternion.IDENTITY)
 				m.foot(0.0 if v == 2 else .0001, Vector3.ZERO, v == 2, false); m.rig.flush(1.0); m.global_position = Vector3(0, 5, 0)
+			m.rig.nap = 1.0 if v == 3 and nap else 0.0; m.rig._wink = 9.0; m.rig.blink(0.0)
 			var h: Vector3 = m.rig.at("head").origin; var tall := h.y - 5.0
 			var at := Vector3(0, 5.0 + tall * .58, 0); var a: float = [.45, .5, 1.0, .9, 2.7][v]; var r: float = (tall + .3) * 2.15; c.fov = 30
-			if v == 1: at = h + Vector3(0, .07, -.03); r = 1.15; c.fov = 20
+			if v == 1 or v == 3 and nap: a = .5; r = 1.15; at = h + Vector3(0, .07, -.03); r = 1.15; c.fov = 20
 			c.position = at + Vector3(sin(a) * r, .10 * r, -cos(a) * r); c.look_at(at)
 			for i in 3: await get_tree().process_frame
 			await RenderingServer.frame_post_draw
