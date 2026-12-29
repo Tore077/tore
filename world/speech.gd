@@ -352,7 +352,7 @@ func beast(b: WBeast, dt: float) -> void:
 		var a := atan2(-d.x, -d.z)
 		if absf(a) < 2.2:
 			w = 1.0
-			var far := .55 if to == t.hero and t.baby_at == "shoulder" and b == t.baby else 1.4          # иықта отырғанда тұмсығы Ереннің бетін жаппасын
+			var far := .10 if to == t.hero and t.baby_at == "shoulder" and b == t.baby else 1.4          # иықта отырғанда тұмсығы Ереннің бетін жаппасын
 			y = lerpf(y, clampf(a, -far, far), 1.0 - exp(-dt * 5.0))
 	s = move_toward(s, w, dt * 2.0)
 	b.set_meta("say_k", s)

@@ -16,6 +16,9 @@ var idle: Array[WEren] = []         # от басындағылар
 var tuime: WEren
 var toq: WEren
 var ring := 0.0                     # қоңырау естіліп тұр ма: 0..1
+var hot := Vector3.ZERO            # балға тиетін жер: төстегі қызған кілт
+var grip := Vector3.ZERO           # кілттің қысқышпен ұсталған ұшы
+var pincers: Node3D
 var car := {}                       # лебёдка: {n, y}
 
 func _init(tale) -> void:
@@ -99,7 +102,69 @@ func add_tuime(p: Vector3, face: Vector3) -> void:
 	stand(tuime, p, face)
 
 func hammer(m: WEren) -> void:
-	hold(m, "chest", "balga", Vector3(0, .05, .19), Vector3(0, 0, 38))
+	m.set_meta("balga", hold(m, "chest", "balga", Vector3(0, .05, .19), Vector3(0, 0, 38)))
+
+## Балғаның қолдағы тұрысы: сабы бас бармақ жаққа, соғатын беті төмен қарайды
+const FIST := Basis(Vector3(0, -1, 0), Vector3(0, 0, -1), Vector3(1, 0, 0))
+
+## Оң қолына балға ұстатады. Арқасындағысы болса, жасырылады
+func arm(m: WEren, s := .62) -> MeshInstance3D:
+	if m.has_meta("balga"):
+		m.get_meta("balga").hide()
+	var n := hold(m, "handL", "balga", Vector3.ZERO)
+	n.transform = Transform3D(FIST.scaled(Vector3.ONE * s), Vector3(0, -.075, -.01) + FIST * Vector3(0, .20 * s, 0))
+	n.set_meta("s", s)
+	m.set_meta("tool", n)
+	return n
+
+func disarm(m: WEren) -> void:
+	if m.has_meta("tool"):
+		m.get_meta("tool").queue_free()
+		m.remove_meta("tool")
+	if m.has_meta("balga"):
+		m.get_meta("balga").show()
+
+## Әлемдегі нүктенің кеудеге қатысты орны: белі бүгіліп тұрса да, қолы сол жерге жетеді
+static func by_chest(r: WRig, p: Vector3) -> Vector3:
+	return r.sk.get_bone_global_pose(r.id.chest).affine_inverse() * (r.sk.global_transform.affine_inverse() * p) + r.rest.chest
+
+## Балға соғу. k: 1 көтерілген, 0 төске тиді; p: соғатын нүкте. Балғаның басы дәл сол нүктеге түседі
+func smite(m: WEren, k: float, p: Vector3) -> void:
+	var r := m.rig
+	var s: float = m.get_meta("tool").get_meta("s") if m.has_meta("tool") else .62
+	var u := smoothstep(0.0, 1.0, k)
+	m.quick = true
+	r.turn("spine", -.30 + .20 * u, .10 - .22 * u)
+	r.turn("neck", -.16 - .10 * (1.0 - u))
+	r.turn("head", -.20)
+	var hit := r.sk.global_transform.affine_inverse() * p + Vector3(0, .13 * s, 0)
+	var a := lerpf(-.04, 2.05, u)          # сабының бұрышы: төсте көлденең, көтергенде артқа қарайды
+	var d := Vector3(0, sin(a), -cos(a))
+	var low := hit + Vector3(0, .02, .53 * s)
+	var high: Vector3 = r.rest.armL + Vector3(.13, .20, -.05)
+	var palm := low.lerp(high, u) + Vector3(.03, 0, -.10) * sin(PI * u)
+	r.reach("L", by_chest(r, r.sk.global_transform * palm))
+	var want := Basis(d.cross(Vector3.RIGHT), d, Vector3.RIGHT) * FIST.transposed()
+	var q := (r.sk.get_bone_global_pose(r.id.chest).basis.get_rotation_quaternion() * WRig.quat(r.pose.armL) * WRig.quat(r.pose.foreL)).inverse() * want.get_rotation_quaternion()
+	var w := q.get_angle() if q.get_angle() < PI else TAU - q.get_angle()
+	r.pose.handL = Quaternion.IDENTITY.slerp(q, minf(1.0, 1.15 / maxf(w, .01)))
+	r.turn("armR", .42, 0, -.16)          # екінші қолы тепе-теңдік ұстайды
+	r.turn("foreR", .75)
+
+## Түйме қысқышпен кілттің ұшын ұстап тұр
+func _tongs(_dt: float) -> void:
+	var r := tuime.rig
+	var to := WTale.flat(tuime.global_position - grip).normalized()
+	r.turn("spine", -.20)
+	r.turn("neck", -.12)
+	r.turn("head", -.14)
+	r.reach("L", by_chest(r, grip + to * .40 + Vector3(0, .15, 0)))
+	r.turn("armR", .30, 0, -.20)
+	r.turn("foreR", .55)
+	var o: Vector3 = r.at("handL") * Vector3(0, -.072, -.01)
+	var y := (o - grip).normalized()
+	var x := Vector3.UP.cross(y).normalized()
+	pincers.global_transform = Transform3D(Basis(x, y, x.cross(y)), o)
 
 func add_toq(p: Vector3, face: Vector3) -> void:
 	toq = goblin(p, face, 1)
@@ -248,7 +313,9 @@ func forge() -> void:
 	var f := func(x: float, z: float) -> Vector3: return t.spot("tuime", x, z)
 	var anvil: Vector3 = f.call(1.6, 8.6)
 	_anvil(anvil)
-	add_tuime(f.call(1.6, 7.6), anvil)
+	hot = anvil + Vector3(0, .80, 0)
+	add_tuime(f.call(1.6, 7.86), anvil)
+	arm(tuime, .50)
 	tuime.extra = _smith
 	t.add_pyraq(f.call(-11.0, 15.0), f.call(0, 9))
 	t._stand(t.pyraq)
@@ -256,7 +323,7 @@ func forge() -> void:
 	t.put(f.call(2.2, 16.2), anvil)
 	t.press = Vector4(anvil.x, anvil.y, anvil.z, 9.0)
 	t.things.append(t.light(t, Color(1, .55, .24), 2.4, 9.0, anvil + Vector3(0, 1.6, 0)))
-	t.shot(f.call(9.0, 19.0) + Vector3(0, 3.2, 0), f.call(-.5, 4.0) + Vector3(0, 2.4, 0), 50)
+	t.shot(f.call(6.4, 18.6) + Vector3(0, 2.6, 0), f.call(.2, 4.0) + Vector3(0, 2.5, 0), 50)
 	t.fade(0.0, 1.4)
 	t.ui.big("Терең Тау", 3.2)
 	await t.wait(3.4)
@@ -275,6 +342,7 @@ func forge() -> void:
 	t.qyrau.global_position = f.call(2.5, 11.0)
 	t.q_look = tuime.global_position
 	tuime.extra = Callable()
+	disarm(tuime)
 	stand(tuime, f.call(1.6, 7.6), f.call(1.2, 11.0))
 	var out: Vector3 = (f.call(1.6, 12.0) - f.call(1.6, 7.6)).normalized()
 	t.shot(tuime.global_position + out * 1.9 + Vector3(0, 1.45, 0), tuime.global_position + Vector3(0, 1.12, 0), 44)
@@ -288,17 +356,29 @@ func forge() -> void:
 	await t.say(Story2.T.key)
 	# Кілт соғу: көрсеткіш алтын жолаққа келгенде E
 	await t.fade(1.0, .5)
-	stand(tuime, f.call(2.9, 8.6), anvil)
-	t.put(f.call(.5, 8.6), anvil)
+	stand(tuime, f.call(2.42, 8.6), anvil)
+	t.put(f.call(.80, 8.6), anvil)
+	var side := Vector3(cos(deg_to_rad(41.3)), 0, -sin(deg_to_rad(41.3)))          # кілт төстің бойымен жатыр
+	grip = anvil + Vector3(0, .79, 0) + side * (.16 if side.dot(tuime.global_position - anvil) > 0.0 else -.20)
+	pincers = Node3D.new()
+	t.add_child(pincers)
+	t.things.append(pincers)
+	t.thing(pincers, "qysqysh")
+	tuime.extra = _tongs
+	t.things.append(arm(t.hero))
 	t.qyrau.global_position = f.call(-.75, 7.5)            # камераның алдына шықпасын: ол (1.6, 11.7)-де тұр
 	t.q_look = anvil
 	t.free_hands()
 	t.pose = "strike"
 	t.shot(anvil + out * 3.1 + Vector3(0, 1.75, 0), anvil + Vector3(0, .95, 0), 46)
+	t.cine.play = true
 	t.fade(0.0, .5)
 	await _strike(anvil)
 	t.pose = ""
 	t.control = false
+	disarm(t.hero)
+	pincers.queue_free()
+	tuime.extra = Callable()
 	t.q_look = t.hero.global_position
 	t.shot(f.call(4.8, 10.6) + Vector3(0, 1.8, 0), f.call(1.3, 9.0) + Vector3(0, 1.15, 0), 48)
 	t.mark("key")
@@ -318,50 +398,60 @@ func _anvil(p: Vector3) -> void:
 func _smith(dt: float) -> void:
 	var k := fposmod(t.time * .85, 1.0)
 	var up := smoothstep(0.0, .62, k) * (1.0 - smoothstep(.74, .84, k))
-	var r := tuime.rig
-	r.turn("armR", .75 + 1.7 * up, 0, .1)
-	r.turn("foreR", .55 + .7 * up)
-	r.turn("armL", .7)
-	r.turn("foreL", .7)
-	r.turn("spine", -.30 + .16 * up)
-	if k >= .82 and k - dt * .85 < .82 and t.control:
-		t.sfx("metal", 1.5, -10)
+	smite(tuime, up, hot)
+	if k >= .82 and k - dt * .85 < .82:
+		Kit.burst(t, hot, Color("ffb050"), 12, 2.4, .014)
+		if t.control:
+			t.sfx("metal", 1.5, -10)
 
-func _strike(p: Vector3) -> void:
+const FALL := .13                    # балға осынша секундта түседі
+func _strike(_p: Vector3) -> void:
 	var n := 0
 	var c := 0.0
-	var swing := 0.0
+	var fall := 0.0                     # балға түсіп келеді: қанша секунд қалды
+	var rest := 0.0                     # төсте тұр
+	var good := false
 	var band := Vector2(.40, .60)
+	t.hammer_k = 1.0
 	t.aim("key")
 	t.toast("Көрсеткіш алтын жолаққа келгенде E бас", 6.0)
 	while n < 3:
 		var dt: float = t.get_process_delta_time()
 		c += dt * (1.05 + n * .22)
-		swing = maxf(swing - dt * 3.2, 0.0)
-		t.hammer_k = swing
 		var k := .5 - .5 * cos(c * 2.6)
 		t.hint("E   соғу")
 		t.ui.meter = {t = "Кілт: %d / 3" % n, k = k, band = band, bad = k < band.x or k > band.y}
-		if t.used and swing <= 0.0:
+		if fall > 0.0:
+			fall -= dt
+			t.hammer_k = clampf(fall / FALL, 0.0, 1.0)
+			if fall <= 0.0:          # тиді
+				rest = .09
+				if good:
+					n += 1
+					t.sfx("metal", .9 + n * .12)
+					t.w.me.shake = .3
+					Kit.burst(t, hot, Color("ffb050"), 34, 3.4, .02)
+					t.mark("соққы %d" % n)
+					if n < 3:
+						t.chat(Story2.HIT[n - 1])
+				else:
+					t.sfx("stone", 1.6)
+					Kit.burst(t, hot, Color("ffb050"), 6, 1.6, .014)
+					t.chat([Story2.MISS[randi() % Story2.MISS.size()]])
+		elif rest > 0.0:
+			rest -= dt
+		else:
+			t.hammer_k = move_toward(t.hammer_k, 1.0, dt * 3.2)
+		if t.used:
 			t.used = false
-			swing = 1.0
-			if k > band.x - .03 and k < band.y + .03:
-				n += 1
-				t.sfx("metal", .9 + n * .12)
-				t.w.me.shake = .3
-				Kit.burst(t, p + Vector3(0, .85, 0), Color("ffb050"), 30, 3.4, .02)
-				t.mark("соққы %d" % n)
-				if n < 3:
-					t.chat(Story2.HIT[n - 1])
-			else:
-				t.sfx("stone", 1.6)
-				t.chat([Story2.MISS[randi() % Story2.MISS.size()]])
+			if fall <= 0.0 and rest <= 0.0 and t.hammer_k > .7:
+				good = k > band.x - .03 and k < band.y + .03
+				fall = FALL
 		await t.frame
 	t.ui.meter = {}
 	t.hint("")
 	t.aim("")
-	await t.wait(.5)
-	t.hammer_k = 0.0
+	await t.wait(.7)
 
 # ================================================================ 3. Жүрексағаттың түбі
 ## along: ортадан кіреберіске қарай, side: бүйірге

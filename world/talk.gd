@@ -189,7 +189,7 @@ func _paint() -> void:
 		_heart(Vector2(60 + i * 30, 52), WUi.INK)
 	for i in range(maxi(hearts, 0), full) if hearts >= 0 and want_bars < .5 else []:
 		_heart(Vector2(60 + i * 30, 52), Color(WUi.INK, .22))
-	if meter:
+	if meter and not talking:
 		var c := Vector2(s.x * .5, 74)
 		var w := 300.0
 		art.draw_string_outline(ui.txt, c + Vector2(-300, -14), meter.t, HORIZONTAL_ALIGNMENT_CENTER, 600, 21, 6, Color(0, 0, 0, .5))

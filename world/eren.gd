@@ -13,6 +13,7 @@ var sink := 0.0                      # жүргенде дененің көте�
 var leg := Vector2(.42, .42)         # сан мен балтырдың ұзындығы
 var _t := 0.0
 var extra := Callable()              # сюжет: садақ, қол созу, жату сияқты қосымша қалып
+var quick := false                  # қалып бірден ауысады: балға лезде түседі
 var talk := Callable()               # сюжет: сөйлеу мен тыңдау (world/speech.gd)
 var mind := {}                       # сол сөйлеудің есте сақтағаны
 var body := ""                       # people.json ішіндегі аты
@@ -175,5 +176,6 @@ func foot(dt: float, dir: Vector3, run: bool, jump: bool, water := 0.0) -> void:
 	rig.sk.position.y = sink
 	if extra.is_valid():
 		extra.call(dt)
-	finish(dt, lerpf(16.0, 30.0, w))
+	finish(dt, 70.0 if quick else lerpf(16.0, 30.0, w))
+	quick = false
 	_blow(clampf(v / 14.0 + (0.35 if not grounded else 0.0), 0.02, .6))

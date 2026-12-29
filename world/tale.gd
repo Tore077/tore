@@ -23,7 +23,7 @@ var time := 0.0
 var scene := ""
 var name_ := "Балапан"
 var calm := 0.0                     # дауылдың ортасындағы тыныштық
-var cine = null                     # {pos, look, fov, rate}
+var cine = null                     # {pos, look, fov, rate, play}: play болса, ойыншы ұшып жүр, жазу мен мақсат көрінеді
 var shot_t := 0.0                   # соңғы кадр қойылған сәт
 var _cin := {}                      # кино камерасының қазіргі орны
 var hp := 5
@@ -75,7 +75,7 @@ var press := Vector4.ZERO           # осы жердегі шөп жатып қ
 var extras: Array[WEren] = []       # жай тұрған адамдар
 var soft: OmniLight3D               # кино кезінде камерадан түсетін жұмсақ жарық: бет қап-қара болып қалмайды
 var lost := ""                      # Терең Тауда қалған естелік
-var hammer_k := 0.0                 # балға сермеу: 1 көтерілген, 0 соқты
+var hammer_k := 1.0                 # балға сермеу: 1 көтерілген, 0 төске тиді
 var deep: WDeep                     # 1-тараудың екінші бөлігі: world/deep.gd
 var mist: WMist                     # 1-тараудың үшінші бөлігі: world/mist.gd
 var speech: WSpeech                 # сөйлеген адамның беті, тыңдағанның көзі: world/speech.gd
@@ -239,7 +239,7 @@ func tick(dt: float) -> void:
 		_cin = {}
 	soft.global_position = w.cam.global_position + Vector3(0, .5, 0)
 	soft.light_energy = lerpf(2.6, .35, w.day.night()) * clampf(pow(cine.pos.distance_to(cine.look) / 2.8, 1.7), .14, 1.0) if cine else 0.0          # жақын кадрда бетті ағартып жібермесін
-	ui.want_bars = 1.0 if cine else 0.0
+	ui.want_bars = 1.0 if cine and not cine.has("play") else 0.0
 	ui.tick(dt)
 	frame.emit()
 
@@ -404,7 +404,7 @@ func _clear() -> void:
 	baby_run = 0.0
 	baby_doze = 0.0
 	baby_hold = Callable()
-	hammer_k = 0.0
+	hammer_k = 1.0
 	for f in foes:
 		f.queue_free()
 	foes.clear()
@@ -665,9 +665,7 @@ func _pose(dt: float) -> void:
 		"perch":
 			WMist.perch(hero, 1.0, hero._t)
 		"strike":
-			r.turn("armR", .85 + 1.75 * hammer_k, 0, .1)
-			r.turn("foreR", .5 + .7 * hammer_k)
-			r.turn("spine", -.26 + .16 * hammer_k)
+			deep.smite(hero, hammer_k, deep.hot)
 		"egg":
 			for s in ["L", "R"]:
 				var e := 1.0 if s == "L" else -1.0
@@ -1262,7 +1260,10 @@ func _home() -> void:
 	sfx("roar", .34, 0.0)
 	w.me.shake = .8
 	var cave := spot("ungir", 0, 6)
-	shot(cave + (spot("ungir", 40, 150) - cave) * Vector3(1, 0, 1) + Vector3(0, 30, 0), cave + Vector3(0, 12, 0), 40)
+	w.day.hour = 9.6                  # таңғы күн бұл беткейге түспейді, тау қап-қара болып көрінеді
+	# Дауыс шыққан тау: алыстан бүкіл биігі көрінеді, камера үңгірге қарай ұшып барады
+	shot(spot("ungir", 20, 300, 95.0), cave + Vector3(0, 62, 0), 50, .22)
+	_cin = {p = spot("ungir", 60, 620, 60.0), d = (cave + Vector3(0, 150, 0) - spot("ungir", 60, 620, 60.0)).normalized(), f = 54.0}
 	await wait(2.0)
 	await say(Story1.T.call)
 	await fade(1.0, 1.2)
@@ -1304,7 +1305,7 @@ func _den() -> void:
 	ulan.set_meta("lift", 1.0)
 	sfx("beat", .45)
 	var nest := spot("ungir", 0, -33, 1.0)
-	shot(spot("ungir", 5.2, -25.0, 2.9), nest + (spot("ungir", -8.5, -36.0) - spot("ungir", 0, -33)) * .45 + Vector3(0, 1.0, 0), 52)
+	shot(spot("ungir", 5.2, -25.0, 2.9), nest + (spot("ungir", -8.5, -36.0) - spot("ungir", 0, -33)) * .45 + Vector3(0, 1.5, 0), 55)
 	await wait(3.2)
 	mark("eggs")
 	await say(Story1.T.eggs)
@@ -1842,9 +1843,8 @@ func _storm() -> void:
 		var bk := pyraq.rig.at("hips")
 		var b_ := pyraq.global_basis.orthonormalized()
 		hero.astride(dt, Transform3D(b_, bk.origin + b_ * Vector3(0, .24, -.62) - b_.y * .90), .55, 0.0, 0.0, 0.0, .9)
-		cine = {pos = pos - fwd * 9.0 + f.basis.y * 2.7 - f.basis.x * v.x * .09, look = pos + fwd * 14.0 + f.basis.y * .6, fov = lerpf(74.0 if flow else 66.0, 60.0, still), rate = 99.0}
+		cine = {pos = pos - fwd * 9.0 + f.basis.y * 2.7 - f.basis.x * v.x * .09, look = pos + fwd * 14.0 + f.basis.y * .6, fov = lerpf(74.0 if flow else 66.0, 60.0, still), rate = 99.0, play = true}
 		w.me.shake = 0.0
-		ui.want_bars = 0.0
 		ui.meter = {t = "Пырақтың күші", k = power, bad = power < .35} if still < .3 and sea < .5 else {}
 		# Найзағай: жарқыраған бағаннан тайқу керек
 		if (s > 330.0 and s < 790.0 or s > 1290.0 and s < 1560.0) and time > next:

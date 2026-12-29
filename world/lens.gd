@@ -3,12 +3,14 @@ class_name WLens extends RefCounted
 ## сөйлеген адамға өзі жақындайды, сөз біткенде бұрынғы кадрға қайтады. Қолмен қойылған жақын кадрға тимейді.
 ## Әдейі алыстан көрсетілетін кадр: t.say(сөздер, true).
 const BIG := .115                    # беттің биіктігі кадрдың осынша бөлігінен кіші болса, тым алыс
+const DEEP := .17                    # әңгіме ұзарса, камера жақындай түседі: үшінші сөзден кейін осы керек
 const FRESH := 1.5                   # жаңа кадрды осынша секунд көрсетіп алмай ауыспайды
 var t: WTale
 var home = null                      # көріністің өз кадры
 var side := Vector3.ZERO             # камера екі адамның бір жағында ғана жүреді: көрермен кім қайда тұрғанын шатастырмасын
 var last: Node3D = null
 var press := Vector4.ZERO
+var _faces := {}                     # зат -> үшбұрыштары
 
 func _init(tale: WTale) -> void:
 	t = tale
@@ -22,10 +24,15 @@ func begin() -> void:
 
 func done() -> void:
 	if last != null:          # өзіміз қойған кадр ғана қайтарылады
-		t.cine = home
-		t.press = press
-	last = null
+		_back()
 	home = null
+
+## Көріністің өз кадрына сырғымай, бірден қайтады
+func _back() -> void:
+	last = null
+	t.cine = home
+	t.press = press
+	t._cin = {p = home.pos, d = (home.look - home.pos).normalized(), f = home.fov}
 
 ## Сөз айтылар алдында: i сөздің реті
 func line(name_: String, i: int) -> void:
@@ -33,15 +40,21 @@ func line(name_: String, i: int) -> void:
 		return
 	t.speech.people = t.people()
 	var m: Node3D = t.speech.find(name_, t.ui.voice_id + 1)
-	if m == null or m == last:
+	if m == null:
 		return
-	if last == null and (_seen(home, m) or i == 0 and t.time - t.shot_t < FRESH):
+	if _seen(home, m, BIG if i < 3 else DEEP):          # сөйлегеннің беті көріністің өз кадрында анық көрінеді
+		if last != null:
+			_back()
 		return
+	if m == last or last == null and i == 0 and t.time - t.shot_t < FRESH:
+		return
+	_turn(m)
 	var c = _close(m)
 	if c == null:
 		return
 	last = m
 	t.cine = c
+	t._cin = {p = c.pos + (c.pos - c.look) * .09, d = (c.look - c.pos).normalized(), f = c.fov}          # сөйлеп болғанша білінбей жақындай береді
 	if not t.w.inside:          # жақын кадрда шөп бетті жаппасын
 		t.press = Vector4(c.look.x, t.g.height(c.look.x, c.look.z), c.look.z, 4.5)
 
@@ -57,18 +70,16 @@ static func front(m: Node3D) -> Vector3:
 	var d: Vector3 = -m.rig.at("head").basis.z
 	return Vector3(d.x, 0, d.z).normalized()
 
-## Осы кадрда сөйлеген не тыңдаған адамның беті анық көріне ме
-func _seen(c: Dictionary, m: Node3D) -> bool:
-	for q in [m, t.speech.who, t.speech.whom]:
-		if not is_instance_valid(q):
-			continue
-		var f := face(q)
-		var d: Vector3 = f - c.pos
-		var tall: float = .24 * size(q) / (2.0 * d.length() * tan(deg_to_rad(c.fov) * .5))
-		var wide := rad_to_deg(atan(1.70 * tan(deg_to_rad(c.fov) * .5)))
-		if tall > BIG and rad_to_deg(d.angle_to(c.look - c.pos)) < wide and front(q).dot(-d.normalized()) > .10:
-			return true
-	return false
+## Осы кадрда сөйлеген адамның беті анық көріне ме
+func _seen(c: Dictionary, m: Node3D, big: float) -> bool:
+	if m == t.baby and _perched() and front(t.hero).dot((c.pos - face(t.hero)).normalized()) < .10:          # екеуі бір кадрда: Ерен де бетімен тұрсын
+		return false
+	var f := face(m)
+	var d: Vector3 = f - c.pos
+	var h := tan(deg_to_rad(c.fov) * .5)
+	var tall: float = .24 * size(m) / (2.0 * d.length() * h)
+	var wide := rad_to_deg(atan(1.70 * h))
+	return tall > big and rad_to_deg(d.angle_to(c.look - c.pos)) < wide and front(m).dot(-d.normalized()) > .10
 
 func _others(m: Node3D) -> Array:
 	var o: Array = t.people().filter(func(q): return q != m and q.is_visible_in_tree())
@@ -77,16 +88,47 @@ func _others(m: Node3D) -> Array:
 			o.append(b)
 	return o
 
+## m кімге қарап сөйлейді
+func _to(m: Node3D) -> Node3D:
+	for q in [t.speech.who, t.speech.whom, t.speech._near(m)]:
+		if is_instance_valid(q) and q != m and not (_perched() and m in [t.hero, t.baby] and q in [t.hero, t.baby]):          # иықтағы балапанға бұрылса, камера Ереннің құлағын түсіреді
+			return q
+	return null
+
+func _perched() -> bool:
+	return t.baby != null and t.baby_at == "shoulder"
+
+## Ойыншы әңгімеге теріс қарап келіп қалса, Ерен кадр ауысқан сәтте сөйлескен адамына бұрылып тұрады
+func _turn(m: Node3D) -> void:
+	var to := _to(m)
+	if m != t.hero or to == null or t.control or t.pose != "" or t.touch != null or t.w.me.on != "foot" or t.speech._still(m):
+		return
+	var l := WTale.flat(to.global_position - m.global_position)
+	var a := WTale.flat(-m.global_basis.z).signed_angle_to(l, Vector3.UP)
+	if l.length() > .6 and absf(a) > .7:
+		m.yaw += a - signf(a) * .30
+		m.rotation.y = m.yaw
+		m.force_update_transform()
+
+## Адамның беті қазір қайда қарайтын болады: басы сөйлескен адамына бұрылып үлгермесе де, камера соны күтіп тұрады
+func _gaze(m: Node3D, l: Vector3) -> Vector3:
+	if not m is WEren or t.speech._still(m) or l.length() < .5:
+		return front(m)
+	var b := WTale.flat(-m.global_basis.z).normalized()
+	var a := b.signed_angle_to(l, Vector3.UP)
+	return b.rotated(Vector3.UP, clampf(a, -1.15, 1.15) * .8 if absf(a) < 2.0 else 0.0)
+
 func _close(m: Node3D) -> Variant:
 	var f := face(m)
 	var k := size(m)
-	var to: Node3D = t.speech.who if is_instance_valid(t.speech.who) and t.speech.who != m else t.speech.whom if is_instance_valid(t.speech.whom) and t.speech.whom != m else t.speech._near(m)
+	var to := _to(m)
 	var d: Vector3 = front(m)
 	var dip := 0.0                   # төмен қараған адамды сәл төменнен түсіреді: бетін шашы жаппасын
 	if to != null:
 		var l3: Vector3 = (face(to) - f).normalized()
 		var l := WTale.flat(l3).normalized()
 		dip = clampf(l3.y * .75, -.42, .15) if m is WEren else 0.0
+		d = _gaze(m, l)
 		if l.dot(d) > -.35 and l.length() > .5:
 			d = (d * .35 + l * .65).normalized()
 	var r := Vector3(-d.z, 0, d.x)
@@ -94,24 +136,59 @@ func _close(m: Node3D) -> Variant:
 		r = -r
 	var o := _others(m)
 	var far: float = (1.45 if m is WEren else 2.1) * maxf(k, .30)
-	var best = null
-	var cost := 1e9
+	var all := []
 	for s in [1.0, -1.0]:
-		for a in [.42, .60, .25, .80, 1.0]:
-			for l in [1.0, .84, 1.2]:
+		for a in [.42, .60, .25, .80, 1.0, 1.3]:
+			for l in [1.0, .84, 1.2, .62]:
 				var u: Vector3 = (d * cos(a) + r * s * sin(a)).normalized()
 				var p: Vector3 = f + u * far * l + Vector3(0, .03 * k + dip * far * l, 0)
 				var c := absf(a - .45) * 1.2 + (0.0 if s > 0.0 else .75) + absf(l - 1.0) * .8
-				p.y = maxf(p.y, t.g.height(p.x, p.z) + .35)
+				var low: float = t.g.height(p.x, p.z) + .35
+				if low > f.y + .3:          # таудың іші
+					continue
+				p.y = maxf(p.y, low)
 				c += _block(m, f, p, o)
-				if m == t.hero and t.baby != null and t.baby_at == "shoulder":          # иығындағы балапан бетін жаппасын
+				if m == t.hero and _perched():          # иығындағы балапан бетін жаппасын
 					c += maxf(m.global_basis.x.dot(u), 0.0) * 2.0
-				if c < cost:
-					cost = c
-					best = p
-	if cost > 3.0:
-		return null
-	return {pos = best, look = f - Vector3(0, .13 * k, 0), fov = 36.0, rate = 99.0}
+				if c < 3.0:
+					all.append([c, p])
+	all.sort_custom(func(x, y): return x[0] < y[0])
+	for q in all:
+		if not _veiled(m, f, q[1]) and not _veiled(m, f - Vector3(0, .15 * k, 0), q[1]):
+			return {pos = q[1], look = f - Vector3(0, .13 * k, 0), fov = 36.0 if q[1].distance_to(f) > .75 * far else 48.0, rate = .30}
+	return null
+
+## Соғылмайтын ұсақ зат (бөрене, бағана, жәшік) бетті жауып тұр ма. Тек кадр ауысқанда есептеледі
+func _veiled(m: Node3D, f: Vector3, p: Vector3) -> bool:
+	var e := p + (p - f).normalized() * .15
+	for i in RenderingServer.instances_cull_ray(f, e, t.get_world_3d().scenario):
+		var n := instance_from_id(i)
+		if n is MeshInstance3D and n.mesh and n.skin == null and n.is_visible_in_tree() and not m.is_ancestor_of(n):
+			if _cuts(n.mesh, n.global_transform, f, e):
+				return true
+		elif n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh and n.multimesh.instance_count <= 64 and n.is_visible_in_tree():
+			for j in n.multimesh.instance_count:
+				if _cuts(n.multimesh.mesh, n.global_transform * n.multimesh.get_instance_transform(j), f, e):
+					return true
+	return false
+
+func _cuts(mesh: Mesh, at: Transform3D, f: Vector3, e: Vector3) -> bool:
+	if absf(at.basis.determinant()) < 1e-9:
+		return false
+	var inv := at.affine_inverse()
+	var a := inv * f
+	var b := inv * e
+	if mesh.get_aabb().intersects_segment(a, b) == null and not mesh.get_aabb().has_point(a):
+		return false
+	if not _faces.has(mesh):
+		_faces[mesh] = mesh.get_faces()
+	var v: PackedVector3Array = _faces[mesh]
+	if v.size() > 90000:
+		return false
+	for i in range(0, v.size(), 3):
+		if Geometry3D.segment_intersects_triangle(a, b, v[i], v[i + 1], v[i + 2]) != null:
+			return true
+	return false
 
 ## Камера мен беттің арасында біреу не бір нәрсе тұр ма
 func _block(m: Node3D, f: Vector3, p: Vector3, o: Array) -> float:
