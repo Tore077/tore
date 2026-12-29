@@ -71,3 +71,63 @@ func flush(k := 1.0) -> void:
 
 func at(b: String) -> Transform3D:
 	return sk.global_transform * sk.get_bone_global_pose(id[b])
+
+#  Адамның жүрісі: бір айналым он қалыптан тұрады (жамбас, тізе, табан, градус). 0: өкше жерге тиді, 6: башпай жерден үзілді
+const WALK := [[26, 5, 0], [22, 17, -5], [12, 18, 6], [2, 11, 9], [-8, 7, 14], [-17, 9, 8], [-13, 36, -16], [5, 62, -10], [21, 56, 0], [28, 25, 2]]
+const RUN := [[38, 20, -8], [22, 38, 16], [-3, 27, 24], [-23, 18, -14], [-27, 40, -26], [-14, 82, -14], [10, 108, -4], [38, 104, 2], [54, 74, 4], [50, 36, 0]]
+
+## u: айналымның қай жері (0..1), run: 0 жүру, 1 жүгіру. Сан, балтыр, табан бұрышы (радиан)
+static func gait(u: float, run: float) -> Vector3:
+	var x := fposmod(u, 1.0) * 10.0
+	var i := int(x)
+	var o := Vector3.ZERO
+	for k in 3:
+		var a := cubic_interpolate(WALK[i % 10][k], WALK[(i + 1) % 10][k], WALK[(i + 9) % 10][k], WALK[(i + 2) % 10][k], x - i)
+		var b := cubic_interpolate(RUN[i % 10][k], RUN[(i + 1) % 10][k], RUN[(i + 9) % 10][k], RUN[(i + 2) % 10][k], x - i) if run > 0.0 else 0.0
+		o[k] = deg_to_rad(lerpf(a, b, run)) * (-1.0 if k == 1 else 1.0)
+	return o
+
+## Бір айналымда неше метр жүреді: табан жерде тұрғанда сырғымауы керек. a, b: сан мен балтырдың ұзындығы
+static func stride(a: float, b: float, run: float) -> float:
+	var t := lerpf(.10, .0, run)
+	var u := lerpf(.50, .25, run)
+	var p := gait(t, run)
+	var q := gait(u, run)
+	return (a * (sin(p.x) - sin(q.x)) + b * (sin(p.x + p.y) - sin(q.x + q.y))) / (u - t) * lerpf(1.0, 1.12, run)
+
+## Бүкіл дененің жүрістегі қалпы: сүйек -> бұрыш. w: 0 тұр, 1 толық адым
+static func step(u: float, run: float, w := 1.0) -> Dictionary:
+	var o := {}
+	for s in ["L", "R"]:
+		var e := 1.0 if s == "L" else -1.0
+		var t := u if s == "L" else u + .5
+		var g := gait(t, run) * Vector3(w, minf(w, 1.0), minf(w, 1.0))
+		var c := cos(TAU * (t + .02)) * minf(w, 1.1)      # аяғы алда болса, сол жақтың қолы артта
+		o["thigh" + s] = Vector3(g.x, 0, e * .02)
+		o["shin" + s] = Vector3(g.y - .02 * (1.0 - w), 0, 0)
+		o["foot" + s] = Vector3(g.z, 0, 0)
+		o["arm" + s] = Vector3(-c * lerpf(.34, .72, run) + lerpf(.05, -.10, run), 0, e * lerpf(-.21, -.11, run))
+		o["fore" + s] = Vector3(lerpf(.18, 1.32, run) + lerpf(.12, .24, run) * (w - c), 0, 0)
+	w = minf(w, 1.0)
+	var p := TAU * u
+	o.hips = Vector3(-.02 - run * .10, cos(p) * .085 * w, -sin(p) * .04 * w)
+	o.spine = Vector3(-.02 - run * .10, -cos(p) * .07 * w, sin(p) * .025 * w)
+	o.chest = Vector3(-.02, -cos(p) * .09 * w, sin(p) * .015 * w)
+	o.neck = Vector3(.06 + run * .06, cos(p) * .04 * w, 0)
+	o.head = Vector3(.04 + run * .08, cos(p) * .035 * w, 0)
+	return o
+
+## Осы қалыпта табан жерге тиіп тұруы үшін денені қанша көтеру керек
+static func pin(o: Dictionary, a: Dictionary, b: Dictionary) -> float:
+	var low := 1e6
+	for s in ["L", "R"]:
+		var t := Transform3D(Basis.from_euler(o.hips), a.hips)
+		var up: Vector3 = a.hips
+		for k in ["thigh", "shin", "foot"]:
+			t *= Transform3D(Basis.from_euler(o[k + s]), a[k + s] - up)
+			up = a[k + s]
+			if k == "shin":                  # тізе бүккенде жерге тізесі тиеді
+				low = minf(low, t.origin.y - .062)
+		var d: Vector3 = b["foot" + s] - up
+		low = minf(low, minf((t * Vector3(0, -up.y, .055)).y, (t * Vector3(d.x, -up.y, d.z * 1.15)).y))
+	return -low

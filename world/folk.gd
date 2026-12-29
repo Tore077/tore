@@ -1,12 +1,100 @@
 class_name WFolk extends Node3D
-## Қала халқы: жақын маңдағы қаланың көшелерімен жүреді.
+## Қала халқы: жақын маңдағы қаланың көшелерімен жүреді, тоқтап әңгімелеседі, айдаһар төмен ұшса тізе бүгеді.
+## Денелері: tools/world/crowd.py. Қимылдары осы жерде бір рет есептеліп, суретке (bones) жазылады, оны folk.gdshader оқиды.
 const RACE := {sybyr = 1, terentau = 2, kuldi = 3}
-const BODY := [Vector3(1, 1, 1), Vector3(.92, 1.08, .92), Vector3(1.26, .74, 1.26), Vector3(1.0, .64, 1.05)]
+#            адам, элф, гном, гоблин: денесі, үлесі
+const KIN := [{m0 = 24, m1 = 18, m2 = 9, f0 = 22, f1 = 15, k0 = 12}, {e0 = 45, e1 = 55}, {d0 = 60, d1 = 40}, {g0 = 36, g1 = 34, g2 = 30}]
+const SIZE := {e0 = .92, e1 = .96, g0 = .84, g1 = .82, g2 = .88}
+const GREY := {m1 = .3, m2 = .9, f1 = .3, d0 = .25, e0 = .2, g1 = .3}          # шашы ағарғандардың үлесі
+#            бірінші қатары: айналым 24 не 16 кадр, соңында біріншісі қайталанады
+const WALK := 0
+const RUN := 25
+const IDLE := 50
+const TALK := 67
+const FOLD := 84
+const BOW := 101          # 101 тік тұрып иілу, 102 тізе бүгу
+const ROWS := 103
+const NEAR := 24.0
+const FAR := 68.0
+static var _kind := {}
+
+## Бір дене: үш көшірмесі, материалы, бір адымының ұзындығы (жүру, жүгіру)
+static func kind(who: String) -> Dictionary:
+	if _kind.has(who):
+		return _kind[who]
+	var d: Dictionary = WMesh.info("crowd")[who + "_0"]
+	var a := {}
+	var b := {}
+	for k in d.bones:
+		a[k.n] = Vector3(k.a[0], k.a[1], k.a[2])
+		b[k.n] = Vector3(k.b[0], k.b[1], k.b[2])
+	var img := PackedFloat32Array()
+	for i in 25:
+		_row(img, d.bones, a, b, WRig.step(i / 24.0, 0.0))
+	for i in 25:
+		_row(img, d.bones, a, b, WRig.step(i / 24.0, 1.0), -.005 - cos(TAU * i / 12.0 - 1.5) * .045)
+	for k in [IDLE, TALK, FOLD]:
+		for i in 17:
+			_row(img, d.bones, a, b, _still(k, i / 16.0))
+	_row(img, d.bones, a, b, _still(BOW, 0.0))
+	_row(img, d.bones, a, b, _still(BOW + 1, 0.0))
+	var pic := Image.create_from_data(51, ROWS, false, Image.FORMAT_RGBAF, img.to_byte_array())
+	pic.convert(Image.FORMAT_RGBAH)
+	var r := 0
+	for i in 4:
+		if KIN[i].has(who):
+			r = i
+	var m := WLook.other("folk", {pic = load("res://world/data/crowd/%s.webp" % who), relief = load("res://world/data/crowd/%s_n.webp" % who), light_map = load("res://world/data/light.png"), bones = ImageTexture.create_from_image(pic), rows = float(ROWS), last = float(BOW), race = r, grey = GREY.get(who, 0.0)})
+	var l := Vector2(a.thighL.distance_to(a.shinL), a.shinL.distance_to(a.footL))
+	_kind[who] = {race = r, mat = m, size = SIZE.get(who, 1.0), walk = WRig.stride(l.x, l.y, 0.0), run = WRig.stride(l.x, l.y, 1.0), mesh = range(3).map(func(i): return WMesh.make("crowd", "%s_%d" % [who, i], {folk = m}))}
+	return _kind[who]
+
+## Бір қалыпты суреттің бір қатарына жазады. Бұрышы: Vector3 (сүйектің өз бұрылысы) не [бағыт, үсті] (кеудеге қарағандағы бағыт)
+static func _row(out: PackedFloat32Array, bones: Array, a: Dictionary, b: Dictionary, o: Dictionary, arc := -1e6) -> void:
+	var g := {}
+	var lift := maxf(WRig.pin(o, a, b), arc)
+	for k in bones:
+		var up: Transform3D = g[k.p] if k.p != null else Transform3D(Basis(), Vector3(0, lift, 0))
+		var at: Vector3 = up * (a[k.n] - (a[k.p] if k.p != null else Vector3.ZERO))
+		var q: Variant = o.get(k.n, Vector3.ZERO)
+		var t := Transform3D(up.basis * Basis.from_euler(q), at) if q is Vector3 else Transform3D(g.chest.basis * WRig._frame(q[0], q[1]) * WRig._frame(b[k.n] - a[k.n], Vector3.UP).inverse(), at)
+		g[k.n] = t
+		var e: Vector3 = t * -a[k.n]
+		for i in 3:
+			out.append_array([t.basis.x[i], t.basis.y[i], t.basis.z[i], e[i]])
+
+## Тұрғандағы қалыптар. u: айналымның қай жері (0..1)
+static func _still(k: int, u: float) -> Dictionary:
+	var s := sin(TAU * u)
+	var c := cos(TAU * u)
+	var o := {hips = Vector3(-.01, .04, .035), spine = Vector3(-.03 + s * .008, 0, -.025), chest = Vector3(-.02 + s * .014, -.03, -.02), neck = Vector3(.04, 0, .01), head = Vector3(.02, s * .22, 0),
+		thighL = Vector3(.02, 0, -.02), shinL = Vector3(-.03, 0, 0), footL = Vector3(.02, 0, 0), thighR = Vector3(.17, -.10, -.06), shinR = Vector3(-.30, 0, 0), footR = Vector3(.13, 0, 0),
+		armL = Vector3(.04, 0, -.20 + s * .008), foreL = Vector3(.20, 0, 0), armR = Vector3(-.02, 0, .20 - s * .008), foreR = Vector3(.26, 0, 0)}
+	if k == TALK:
+		o.head = Vector3(.02 + sin(TAU * u * 3.0) * .05, s * .07, c * .03)
+		o.armR = Vector3(.42 + s * .10, .0, .16 - c * .05)
+		o.foreR = Vector3(1.15 + sin(TAU * u * 2.0 + 1.0) * .30, .0, -.25 + s * .12)
+		o.handR = Vector3(.15 + sin(TAU * u * 2.0) * .25, 0, 0)
+		o.foreL = Vector3(.55 + c * .12, 0, 0)
+		o.chest.y += s * .05
+	elif k == FOLD:
+		o.armL = [Vector3(.24, -1, -.66 - s * .01), Vector3(0, 0, -1)]
+		o.foreL = [Vector3(-.90, .16, -.46), Vector3(0, 1, 0)]
+		o.armR = [Vector3(-.24, -1, -.56 - s * .01), Vector3(0, 0, -1)]
+		o.foreR = [Vector3(.92, .06, -.40), Vector3(0, 1, 0)]
+	elif k == BOW:
+		o.merge({hips = Vector3(-.22, 0, 0), spine = Vector3(-.34, 0, 0), chest = Vector3(-.26, 0, 0), neck = Vector3(-.16, 0, 0), head = Vector3(-.22, 0, 0), thighL = Vector3(.22, 0, 0), thighR = Vector3(.24, 0, 0), shinL = Vector3(-.06, 0, 0), shinR = Vector3(-.08, 0, 0), footL = Vector3(.06, 0, 0), footR = Vector3(.06, 0, 0),
+			armL = Vector3(.72, 0, -.16), foreL = Vector3(.12, 0, 0), armR = Vector3(.62, 0, .10), foreR = Vector3(1.85, 0, .75)}, true)
+	elif k == BOW + 1:
+		o.merge({hips = Vector3(-.10, 0, 0), spine = Vector3(-.20, 0, 0), chest = Vector3(-.24, 0, 0), neck = Vector3(-.26, 0, 0), head = Vector3(-.34, 0, 0), thighL = Vector3(1.50, 0, .04), shinL = Vector3(-1.44, 0, 0), footL = Vector3(.04, 0, 0), thighR = Vector3(.02, 0, -.04), shinR = Vector3(-1.52, 0, 0), footR = Vector3(-.45, 0, 0),
+			armL = Vector3(.86, 0, -.12), foreL = Vector3(.62, 0, -.30), armR = Vector3(.55, 0, .14), foreR = Vector3(.30, 0, 0)}, true)
+	return o
+
 var g: WGround
 var sites := []
 var now := ""
 var men := []
-var sets := []
+var sets := {}
 var most := 130
 var spots := []
 var lord := Vector3(1e6, 0, 0)          # төбеден өтіп бара жатқан айдаһар: халық тоқтап, бас иеді
@@ -17,23 +105,24 @@ func setup(ground: WGround, places: WPlaces) -> void:
 		var s: Dictionary = places.idx.sites[id]
 		if s.has("walk") and s.walk.size():
 			sites.append({id = id, land = s.land, at = Vector2(s.c[0], s.c[1]), r = float(s.r), walk = s.walk})
-	var m := ShaderMaterial.new()
-	m.shader = load("res://world/folk.gdshader")
-	m.set_shader_parameter("skins", load("res://world/data/skins.webp"))
-	m.set_shader_parameter("light_map", load("res://world/data/light.png"))
-	for w in 2:
-		for l in 2:
+
+## Бір дененің үш тобы (жақын, орта, алыс): бірінші керек болғанда жасалады
+func _trio(who: String) -> Array:
+	if not sets.has(who):
+		sets[who] = []
+		for i in 3:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
-			mm.mesh = WMesh.make("folk", "folk%d_%d" % [w, l], {folk = m})
-			mm.instance_count = 140
+			mm.mesh = kind(who).mesh[i]
+			mm.instance_count = most
 			mm.visible_instance_count = 0
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
 			mi.custom_aabb = AABB(Vector3(-20000, -100, -10000), Vector3(40000, 2000, 20000))
 			add_child(mi)
-			sets.append(mm)
+			sets[who].append(mm)
+	return sets[who]
 
 func follow(p: Vector3, dt: float, night: float) -> void:
 	var best := {}
@@ -49,8 +138,7 @@ func follow(p: Vector3, dt: float, night: float) -> void:
 		men.clear()
 		if best:
 			_fill(best)
-	var n := [0, 0, 0, 0]
-	var b := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	var b := {}
 	if men.size():
 		dt = minf(dt, .1)
 		var show := int(men.size() * lerpf(1.0, .25, night))         # түнде көше босайды
@@ -64,6 +152,12 @@ func follow(p: Vector3, dt: float, night: float) -> void:
 			q.bow = bow
 			if bow > 0.0:
 				v = 0.0
+			if q.has("mate"):                    # әңгімелесіп тұрған екеу бірге жүреді
+				q.path = q.mate.path
+				q.cut = q.mate.cut
+				q.len = q.mate.len
+				q.t = q.mate.t + (1.25 if q.mate.t < q.mate.len - 1.3 else -1.25)
+				q.side = q.mate.side
 			if v > 0.0:
 				q.t += q.dir * v * dt
 				if q.t < 0.0 or q.t > q.len:
@@ -84,26 +178,40 @@ func follow(p: Vector3, dt: float, night: float) -> void:
 			var to := atan2(-d.x, -d.y) if v > 0.0 else float(q.face)
 			q.x = at.x
 			q.z = at.y
+			if q.has("pal") and q.pal.has("x"):
+				to = atan2(at.x - float(q.pal.x), at.y - float(q.pal.z))
 			if bow > 0.0:
 				to = atan2(-(lord.x - at.x), -(lord.z - at.y)) if awe else float(q.yaw)
 			q.yaw = lerp_angle(q.yaw, to, 1.0 - exp(-dt * 5.0))
-			q.ph += dt * v * 4.4 / BODY[q.race].y
+			var f: Dictionary = kind(q.kind)
+			var size: float = f.size * q.k
+			if bow <= 0.0:
+				q.ph = fposmod(q.ph + dt * (v / (float(f.run if q.act == RUN else f.walk) * size) if v > 0.0 else .17 + .06 * float(q.hue)), 1.0)
 			var l := Vector3(at.x, y, at.y).distance_to(p)
 			if q.near:
 				_near(q, Vector2(p.x, p.z), Vector2(at.x - p.x, at.y - p.z).length())
 			if l > 420.0:
 				continue
-			var j: int = q.sex * 2 + (0 if l < 45.0 else 1)
-			var co := cos(q.yaw)
-			var si := sin(q.yaw)
-			var z: Vector3 = BODY[q.race] * q.k
-			b[j].append_array([co * z.x, 0, si * z.z, at.x, 0, z.y, 0, y, -si * z.x, 0, co * z.z, at.y, q.hue, q.ph, q.race, v if bow <= 0.0 else -smoothstep(0.0, 1.0, bow)])
-			n[j] += 1
-	for j in 4:
-		sets[j].visible_instance_count = n[j]
-		if n[j]:
-			b[j].resize(140 * 16)
-			sets[j].buffer = b[j]
+			var j := 0 if l < NEAR else 1 if l < FAR else 2
+			if j == 0:                           # көпір, айлақ, баспалдақ: жақындағы адам тақтайдың үстімен жүреді
+				var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, y + 1.0, at.y), Vector3(at.x, y, at.y), 1))
+				q.up = lerpf(q.up, hit.position.y - y if hit else 0.0, 1.0 - exp(-dt * 9.0))
+				y += q.up
+			if not b.has(q.kind):
+				b[q.kind] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+			var co := cos(q.yaw) * size
+			var si := sin(q.yaw) * size
+			b[q.kind][j].append_array([co, 0, si, at.x, 0, size, 0, y, -si, 0, co, at.y, q.hue, q.ph, float(q.act), -smoothstep(0.0, 1.0, bow)])
+	for who in b:
+		_trio(who)
+	for who in sets:
+		for j in 3:
+			var mm: MultiMesh = sets[who][j]
+			var x: PackedFloat32Array = b[who][j] if b.has(who) else PackedFloat32Array()
+			mm.visible_instance_count = x.size() / 16
+			if x.size():
+				x.resize(most * 16)
+				mm.buffer = x
 
 func _fill(s: Dictionary) -> void:
 	var r := RandomNumberGenerator.new()
@@ -125,10 +233,27 @@ func _fill(s: Dictionary) -> void:
 			spots.append([p[k].lerp(p[k + 1], (t - cut[k]) / maxf(cut[k + 1] - cut[k], .01)), p, cut, float(t)])
 	if spots.is_empty():
 		return
-	for i in mini(most, int(spots.size() / 2.2) + 5):
-		var m := {v = 0.0 if r.randf() < .24 else r.randf_range(.8, 1.5), yaw = 0.0, face = r.randf() * TAU, ph = r.randf() * 6.0, hue = r.randf(), sex = 1 if r.randf() < .48 else 0, race = RACE.get(s.land, 0), k = r.randf_range(.92, 1.07), side = r.randf_range(-2.3, 2.3), dir = 1.0 if r.randf() < .5 else -1.0, near = i < 45}
+	var race: int = RACE.get(s.land, 0)
+	var bag := []
+	for k in KIN[race]:
+		for i in KIN[race][k]:
+			bag.append(k)
+	var many := mini(most, int(spots.size() / 2.2) + 5)
+	while men.size() < many:
+		var m := {kind = bag[r.randi() % bag.size()], v = 0.0 if r.randf() < .20 else r.randf_range(.8, 1.35), act = WALK, yaw = 0.0, face = r.randf() * TAU, ph = r.randf(), hue = r.randf(), k = r.randf_range(.95, 1.05), side = r.randf_range(-2.3, 2.3), dir = 1.0 if r.randf() < .5 else -1.0, near = men.size() < 70, up = 0.0}
 		_put(m, spots[r.randi() % spots.size()])
 		men.append(m)
+		if m.v > 0.0:
+			if m.kind == "k0" and r.randf() < .6:          # балалар жүгіріп ойнайды
+				m.v = r.randf_range(2.8, 3.6)
+				m.act = RUN
+			continue
+		m.act = [IDLE, FOLD][r.randi() % 2]
+		if r.randf() < .75 and men.size() < many:              # екеуі әңгімелесіп тұр
+			var n := m.duplicate()
+			n.merge({kind = bag[r.randi() % bag.size()], hue = r.randf(), ph = r.randf(), k = r.randf_range(.95, 1.05), near = false, mate = m, pal = m, act = TALK if m.act != TALK else IDLE}, true)
+			m.pal = n
+			men.append(n)
 
 func _put(m: Dictionary, s: Array) -> void:
 	m.path = s[1]
@@ -143,6 +268,6 @@ func _near(m: Dictionary, p: Vector2, far: float) -> void:
 	for i in 10:
 		var s: Array = spots[randi() % spots.size()]
 		var d: float = p.distance_to(s[0])
-		if d < 125.0 and d > 48.0:
+		if d < 125.0 and d > 62.0:
 			_put(m, s)
 			return

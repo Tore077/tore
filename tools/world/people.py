@@ -22,7 +22,7 @@ GREY = (.235, .23, .22)
 TAN = dict(eren=[.55, .51, .60], kid=[.58, .615, .70], qyrau=[.76, .85, 1.03], tuime=[.675, .74, .81], qaisar=[.487, .517, .566])
 #  аты: дене өлшемі, терісі, көзі, бет ерекшелігі, заттары: материал -> (файл, реңк немесе None, күңгірттік, бедер)
 VIK = dict(tunic=(C("rehmanpolanski_viking_tunic"), None, .72, 2.2), pants=(C("rehmanpolanski_viking_pants"), (.115, .085, .062), .88, 2.0), boots=(C("rehmanpolanski_viking_boots"), (.13, .080, .045), .70, 2.4))
-ROBE = lambda c: dict(robe=(C("donitz_monk_robe"), c, .95, 1.5), boots=(C("toigo_ankle_boots_male"), (.09, .06, .04), .65, 2.))
+ROBE = lambda c: dict(robe=(C("donitz_monk_robe"), c, .95, 1.5), pants=(C("rehmanpolanski_viking_pants"), (.030, .028, .030), .9, 2.), boots=(C("toigo_ankle_boots_male"), (.09, .06, .04), .65, 2.))
 M = lambda g, age, mus, wei, hei, asia=.3, pro=.72, **k: dict(gender=g, age=age, muscle=mus, weight=wei, height=hei, proportions=pro, race=dict(asian=asia, caucasian=1 - asia, african=0.), **k)
 EARS = {f"{s}-ear-{k}": v for s in "lr" for k, v in {"scale-incr": 1.8, "shape-pointed": 1.7, "scale-vert-incr": 1.6, "wing-incr": 1.2, "rot-backward": .5}.items()}
 GOB = {**EARS, "nose-scale-depth-incr": 1., "nose-point-down": .8, "nose-hump-incr": .9, "nose-scale-vert-incr": .6, "chin-prominent-incr": .8, "chin-triangle": .8, "mouth-scale-horiz-incr": .9}
@@ -74,7 +74,8 @@ def pose(r):
         for fn, base in (("index", 14), ("middle", 20), ("ring", 26), ("pinky", 30)):
             for j in (1, 2, 3):
                 b = P[f"{fn}_0{j}_{s}"]; ax = f.cross(inw).normalized(); from_ = math.radians(base * (1.2 if j == 2 else 1)); from mathutils import Quaternion; turn(b, Quaternion(ax, from_))
-def build(pk, who, J):
+def make(J):
+    """Денені, киімін, сүйегін Blender ішінде құрып, ойынның бастапқы қалпына қояды"""
     bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("bl_ext.user_default.mpfb", default_set=True)
     m = TS.get_default_macro_info_dict(); m.update(J["m"]); b = HS.create_human(macro_detail_dict=m); b.name = "body"
     for k, v in J["t"].items():
@@ -83,20 +84,66 @@ def build(pk, who, J):
     O["eye"] = add("eyes/high-poly/high-poly.mhclo", "Eyes"); O["brow"] = add(f"eyebrows/{J['brow']}/{J['brow']}.mhclo", "Eyebrows"); O["lash"] = add("eyelashes/eyelashes02/eyelashes02.mhclo", "Eyelashes")
     for k, q in J["wear"].items(): O[k] = add(q[0], "Hair" if k == "hair" else "Clothes")
     if J["m"]["gender"] > .5: O.pop("lash")          # еркектерде қою кірпік бояу сияқты көрінеді
-    pose(r); dg = bpy.context.evaluated_depsgraph_get(); W_ = r.matrix_world; J_ = lambda n, t=0: G(np.array(W_ @ (r.pose.bones[n].tail if t else r.pose.bones[n].head)))
-    feet = 1e9; S = []; neck = J_("neck_01")
-    for k, o in O.items():
-        e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); nv = len(me.vertices); mw = np.array(e.matrix_world); co = np.empty(nv * 3, "f4"); me.vertices.foreach_get("co", co); p = G(co.reshape(-1, 3) @ mw[:3, :3].T + mw[:3, 3])
+    if "robe" in O: skirt(O["robe"], r)
+    pose(r); return r, O
+def skirt(o, r):
+    """Ұзын көйлектің етегі екі шалбар болып бөлінбесін: екі санның арасы біртіндеп ауысады, тізеден төмен балтырға ілеседі"""
+    W_ = r.matrix_world; at = lambda n: np.array(W_ @ r.data.bones[n].head_local); hip, kn = at("thigh_l"), at("calf_l"); half = abs(hip[0]) * 1.5; vg = {g.name: g for g in o.vertex_groups}; nm = {g.index: g.name for g in o.vertex_groups}; arm = ("arm", "hand", "clav", "index", "thumb", "middle", "ring", "pinky")
+    for n in ("pelvis", "thigh_l", "thigh_r", "calf_l", "calf_r"): vg[n] = vg.get(n) or o.vertex_groups.new(name=n)
+    side = np.sign(hip[0]); ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    for v in o.data.vertices:
+        c = np.array(o.matrix_world @ v.co); k = float(ss(hip[2] + .07, hip[2] - .10, c[2])); old = {nm[g.group]: g.weight for g in v.groups}
+        if k <= 0 or sum(w for n, w in old.items() if n.startswith(arm)) > .3: continue
+        l = float(ss(-half, half, c[0] * side)); down = float(ss(kn[2] + .10, kn[2] - .30, c[2])) * .72; pel = float(ss(hip[2] - .40, hip[2] + .05, c[2])) * .55 + .12; new = dict(pelvis=pel, thigh_l=(1 - pel) * l * (1 - down), thigh_r=(1 - pel) * (1 - l) * (1 - down), calf_l=(1 - pel) * l * down, calf_r=(1 - pel) * (1 - l) * down)
+        for n in set(old) | set(new): vg[n].add([v.index], old.get(n, 0) * (1 - k) + new.get(n, 0) * k, "REPLACE")
+def lean(o, dg, n, keep=None):
+    """Киімді, шашты n үшбұрышқа дейін жеңілдетеді; суреттің жатысы мен сүйегі сақталады. keep(p, w): тек осы нүктелер қалады"""
+    import bmesh; m = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); q = bpy.data.objects.new("lean", m); q.matrix_world = o.matrix_world.copy(); bpy.context.scene.collection.objects.link(q)
+    if not len(q.vertex_groups): [q.vertex_groups.new(name=g.name) for g in o.vertex_groups]
+    if keep: b = bmesh.new(); b.from_mesh(m); b.verts.ensure_lookup_table(); ok = keep(m, q); bmesh.ops.delete(b, geom=[v for v in b.verts if not ok[v.index]], context="VERTS"); b.to_mesh(m); b.free()
+    # әр бөлегі (көйлегі, белбеуі, бұрымы) бөлек жеңілдейді: әйтпесе ұсақ белбеу бүкіл көйлектің үлесін жеп қояды
+    b = bmesh.new(); b.from_mesh(m); b.verts.ensure_lookup_table(); lab = -np.ones(len(b.verts), "i8"); k = 0
+    for v in b.verts:
+        if lab[v.index] >= 0: continue
+        st = [v]; lab[v.index] = k
+        while st:
+            for e in st.pop().link_edges:
+                for z in e.verts:
+                    if lab[z.index] < 0: lab[z.index] = k; st.append(z)
+        k += 1
+    ar = np.zeros(k); [ar.__setitem__(lab[f.verts[0].index], ar[lab[f.verts[0].index]] + f.calc_area()) for f in b.faces]; b.free(); big = np.argsort(-ar)[:10]; big = big[ar[big] > ar.sum() * .012]; kin = [np.isin(lab, [i]) for i in big]; rest = ~np.isin(lab, big); ra = ar.sum() - ar[big].sum()
+    sh = [ar[i] ** .75 for i in big] + ([ra ** .75] if rest.any() and ra > ar.sum() * .03 else []); kin += [rest] if len(sh) > len(big) else []; F = bmesh.new()
+    for mask, w in zip(kin, sh):
+        b = bmesh.new(); b.from_mesh(m); b.verts.ensure_lookup_table(); bmesh.ops.delete(b, geom=[v for v in b.verts if not mask[v.index]], context="VERTS"); c = bpy.data.meshes.new("part"); b.to_mesh(c); b.free(); x = bpy.data.objects.new("part", c); x.matrix_world = o.matrix_world.copy(); bpy.context.scene.collection.objects.link(x); [x.vertex_groups.new(name=g.name) for g in o.vertex_groups]
+        c.calc_loop_triangles(); d = x.modifiers.new("d", "DECIMATE"); d.ratio = min(1., n * w / sum(sh) / max(len(c.loop_triangles), 1)); d.use_collapse_triangulate = True; bpy.context.view_layer.update(); g2 = bpy.context.evaluated_depsgraph_get(); F.from_mesh(bpy.data.meshes.new_from_object(x.evaluated_get(g2), preserve_all_data_layers=True, depsgraph=g2)); bpy.data.objects.remove(x)
+    F.to_mesh(m); F.free(); m.update(); bpy.context.view_layer.update(); return q, bpy.context.evaluated_depsgraph_get()
+def take(r, O, goal=None, bare=(.155, .115)):
+    """Модельді сандарға айналдырады. goal: {зат: үшбұрыш саны} берілсе, соған дейін жеңілдетеді, ал терісі бет (head) пен қолға (arms) бөлінеді. bare: мойыннан төмен қанша тері көрінеді (ені, биіктігі)"""
+    dg = bpy.context.evaluated_depsgraph_get(); W_ = r.matrix_world; J_ = lambda n, t=0: G(np.array(W_ @ (r.pose.bones[n].tail if t else r.pose.bones[n].head)))
+    feet = 1e9; S = []; neck = J_("neck_01"); bn = {x.name for x in r.data.bones}
+    def mass(m, q): g = {v.index: v.name for v in q.vertex_groups}; w = np.zeros((len(m.vertices), len(NAMES)), "f4"); [w.__setitem__((v.index, NI[ours(g[x.group])]), w[v.index, NI[ours(g[x.group])]] + x.weight) for v in m.vertices for x in v.groups if g.get(x.group) in bn]; return w
+    def part(head):
+        def f(m, q): w = mass(m, q); p = G(np.array([q.matrix_world @ v.co for v in m.vertices], "f4")); return (p[:, 1] > neck[1] - bare[1]) & (np.abs(p[:, 0]) < np.where(p[:, 1] > neck[1] + .02, .155, bare[0])) & (w[:, NI["armL"]] + w[:, NI["armR"]] < .3) if head else w[:, [NI["handL"], NI["handR"]]].sum(1) > .04
+        return f
+    knee = J_("calf_l")[1] - .04; shin = lambda m, q: G(np.array([q.matrix_world @ v.co for v in m.vertices], "f4"))[:, 1] < knee          # ұзын көйлектің астында шалбардың тізеден төмені ғана керек
+    items = list(O.items()) if goal is None else [(k, O["skin" if k in ("head", "arms") else k]) for k in goal if goal[k] and (k in ("head", "arms") or k in O)]
+    for k, o in items:
+        if goal is None: e = o.evaluated_get(dg)
+        else: o, dg_ = lean(o, dg, goal[k], part(k == "head") if k in ("head", "arms") else shin if k == "pants" and "robe" in O else None); e = o.evaluated_get(dg_)
+        me = e.to_mesh(); me.calc_loop_triangles(); nv = len(me.vertices); mw = np.array(e.matrix_world); co = np.empty(nv * 3, "f4"); me.vertices.foreach_get("co", co); p = G(co.reshape(-1, 3) @ mw[:3, :3].T + mw[:3, 3])
+        if k == "pants" and "robe" in O:          # көйлектің астынан шығып тұрмас үшін балақ балтырға жабысады
+            for x in "lr": a, b = J_(f"calf_{x}"), J_(f"foot_{x}"); c = a + (b - a) * np.clip((p[:, 1:2] - a[1]) / (b[1] - a[1]), 0, 1); p = np.where(p[:, :1] * a[0] > 0, c + (p - c) * [.56, 1, .56], p).astype("f4")
         no = np.empty(nv * 3, "f4"); me.vertices.foreach_get("normal", no); n = G(no.reshape(-1, 3) @ mw[:3, :3].T); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
-        w = np.zeros((nv, len(NAMES)), "f4"); g = {v.index: v.name for v in o.vertex_groups}; bn = {x.name for x in r.data.bones}
+        w = np.zeros((nv, len(NAMES)), "f4"); g = {v.index: v.name for v in o.vertex_groups}
         for v in me.vertices:
             for q in v.groups:
                 if g.get(q.group) in bn: w[v.index, NI[ours(g[q.group])]] += q.weight
         t = np.empty(len(me.loop_triangles) * 3, "i4"); me.loop_triangles.foreach_get("vertices", t); L = np.empty(len(t), "i4"); me.loop_triangles.foreach_get("loops", L); uv = np.empty(len(me.loops) * 2, "f4"); me.uv_layers.active.data.foreach_get("uv", uv); uv = uv.reshape(-1, 2)[L]
         if k == "skin":                                                                       # киім астындағы тері керек емес
             hand = w[:, [NI["handL"], NI["handR"]]].sum(1) > .3; top = (p[:, 1] > neck[1] - .115) & (np.abs(p[:, 0]) < .155) & (w[:, NI["armL"]] + w[:, NI["armR"]] < .3); arm = w[:, [NI["foreL"], NI["foreR"]]].sum(1) > .6; ok = hand | top | arm; q = ok[t.reshape(-1, 3)].all(1).repeat(3); t, uv = t[q], uv[q]
+        if k == "pants" and "robe" in O and goal is None: q = (p[t.reshape(-1, 3)][:, :, 1].max(1) < knee).repeat(3); t, uv = t[q], uv[q]
         if k == "eye": q = ~((uv[:, 0] > .85) & (uv[:, 1] < .15)).reshape(-1, 3).all(1).repeat(3); t, uv = t[q], uv[q]          # көздің мөлдір қабығы: суретте қара дақ
-        if k != "skin": feet = min(feet, p[:, 1].min())
+        if k not in ("skin", "head", "arms"): feet = min(feet, p[:, 1].min())
         key = np.concatenate([t[:, None].astype("f8"), np.round(uv * 8192)], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); vi = t[first]; w = w[vi]; w[w.sum(1) < 1e-5, NI["hips"]] = 1; od = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, od, 1); ww /= ww.sum(1, keepdims=True)
         S.append([k, p[vi], n[vi], np.stack([uv[first][:, 0], 1 - uv[first][:, 1]], 1), None, inv.reshape(-1, 3)[:, ::-1] * 1, od, ww]); e.to_mesh_clear()
     # үшбұрыштың айналу бағыты: нормальмен сәйкес (Godot сағат тілімен)
@@ -104,6 +151,9 @@ def build(pk, who, J):
     P = dict(hips=("pelvis", "spine_01"), spine=("spine_01", "spine_02"), chest=("spine_02", "neck_01"), neck=("neck_01", "head"))
     for s, k in (("r", "L"), ("l", "R")): P |= {f"arm{k}": (f"upperarm_{s}", f"lowerarm_{s}"), f"fore{k}": (f"lowerarm_{s}", f"hand_{s}"), f"hand{k}": (f"hand_{s}", f"middle_02_{s}"), f"thigh{k}": (f"thigh_{s}", f"calf_{s}"), f"shin{k}": (f"calf_{s}", f"foot_{s}"), f"foot{k}": (f"foot_{s}", f"ball_{s}")}
     y = np.array([0, feet, 0]); bones = [dict(n=x["n"], p=x["p"], a=(J_(P[x["n"]][0] if x["n"] in P else "head") - y).round(4).tolist(), b=(J_(P[x["n"]][1]) - y if x["n"] in P else J_("head", 1) - y).round(4).tolist()) for x in BONES]
+    return S, bones, feet
+def build(pk, who, J):
+    r, O = make(J); S, bones, feet = take(r, O)
     mats = {}; sk = diffuse(f"skins/{J['skin']}/{J['skin']}.mhmat")
     mats["skin"] = dict(t=tex(sk, f"skin_{who}" if J.get("skin_c") else f"skin_{J['skin']}", J.get("skin_c"), 1024 if J.get("skin_c") else 2048, gam=1.5, bump=1.3), k="skin", r=.52, n=1, **({"c": TAN[who]} if who in TAN else {})); mats["eye"] = dict(t=tex(diffuse(f"eyes/materials/{J['eye']}.mhmat"), f"eye_{J['eye']}", None, 512), k="eye", r=.08)
     mats["brow"] = dict(t=tex(diffuse(f"eyebrows/{J['brow']}/{J['brow']}.mhclo"), f"{who}_brow", J["brow_c"], 256, True, .4), k="hair", r=.8); mats["lash"] = dict(t=tex(diffuse("eyelashes/eyelashes02/eyelashes02.mhclo"), "lash", (.02, .015, .012), 256, True, .3), k="hair", r=.8)

@@ -11,7 +11,7 @@ class Pack:
             if c is not None: put("c", np.clip(np.asarray(c, "f4").reshape(-1, 4), 0, 1), "<f4")
             i = np.asarray(i, "<i4").ravel(); d["ni"] = len(i); put("i", i, "<i4")
             if len(q) > 6 and q[6] is not None: put("b", q[6], "<i4"); put("w", q[7], "<f4")
-            if len(q) > 8 and np.any(q[8]): put("e", np.stack([q[8], np.zeros(len(p))], 1), "<f4")
+            if len(q) > 8 and np.any(q[8]): put("e", q[8] if np.ndim(q[8]) == 2 else np.stack([q[8], np.zeros(len(p))], 1), "<f4")
             o.append(d)
         s.idx[name] = dict(s=o, **meta)
     def keep(s, name, skip):

@@ -3,10 +3,10 @@
 Ағаш жапырағы мен қабығының суреттері, ағаш пішіндері:
   EZ-Tree (@dgreenheck/ez-tree) 1.1.0, авторы Daniel Greenheck, MIT лицензиясы.
 
-Ерен, бала Ерен, Гүлімай, Түйме, Қайсар және үш гоблиннің денесі, терісі, шашы, киімінің негізі:
+Ерен, бала Ерен, Гүлімай, Түйме, Қайсар, үш гоблин және қала халқының денесі, терісі, шашы, киімінің негізі:
   MakeHuman (makehumancommunity.org) және оның тегін топтамалары, CC0. Blender ішінде MPFB кеңейтпесімен жиналды.
   Авторлары: MakeHuman team; Rehman Polanski (көйлек, шалбар, етік); Donitz (ұзын көйлек); Margaret Toigo (тоқыма, бәтеңке,
-  терінің бірі); culturalibre, Elvaerwyn, Cortu (шаш); grinsegold (сақал).
+  терінің бірі); culturalibre, Elvaerwyn, Cortu, Faydaen (шаш); grinsegold (сақал).
   Ескерту: төрт файлдың (culturalibre_hair_02, екі elvs_*braid*, grinsegold_beard_sigmund_wip) ішінде ескі MakeClothes
   бағдарламасы өзі жазып кеткен «AGPL3» деген жол қалған. Топтаманың тізімінде (packs/*.json) де, сайтында да олар CC0.
   https://static.makehumancommunity.org/assets/assetpacks.html

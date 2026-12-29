@@ -486,19 +486,24 @@ func _shots() -> void:
 				if args.has("bow") and i > 14 and sacred.near:
 					sacred.near.bent = true
 				wild.follow(cam.global_position, .05, Vector3(1e6, 0, 0) if not args.has("near") else cam.global_position, false)
-		if args.has("lord"):                  # қала халқы бас иіп тұр
-			me.dragon.put(cam.global_position - cam.global_basis.z * 30.0 + Vector3(0, 40, 0), cam.rotation.y, 30.0)
-			folk.lord = me.dragon.global_position
+		if args.has("lord") or args.has("folk"):          # қала халқы: бас иіп тұр (lord), әңгімелесіп тұр (folk)
+			if args.has("lord"):
+				me.dragon.put(cam.global_position - cam.global_basis.z * 30.0 + Vector3(0, 40, 0), cam.rotation.y, 30.0)
+				folk.lord = me.dragon.global_position
 			for i in 40:
 				folk.follow(cam.global_position, .1, 0.0)
 			var best := {}                    # ең жақын адамның алдына барамыз
+			var far := 1e6
 			for m in folk.men:
-				if best.is_empty() or Vector2(m.x - cam.global_position.x, m.z - cam.global_position.z).length() < Vector2(best.x - cam.global_position.x, best.z - cam.global_position.z).length():
+				var d := Vector2(float(m.x) - cam.global_position.x, float(m.z) - cam.global_position.z).length() if m.has("x") and (args.has("lord") or m.has("pal")) else 1e6
+				if d < far:
+					far = d
 					best = m
 			if best:
-				var at := Vector3(best.x, ground.height(best.x, best.z) + .9, best.z)
-				var d := Vector3(-sin(best.yaw + .9), .22, -cos(best.yaw + .9))
-				cam.global_position = at + d * 4.2
+				var at := Vector3(best.x, ground.height(best.x, best.z) + 1.0, best.z)
+				var t: float = best.yaw + float(args.get("turn", ".9"))
+				cam.global_position = at + Vector3(-sin(t), .16, -cos(t)) * float(args.get("dist", "4.2"))
+				cam.global_position.y = maxf(cam.global_position.y, ground.height(cam.global_position.x, cam.global_position.z) + 1.2)
 				cam.look_at(at)
 		if args.has("hero") and sacred.near:  # Ерен атаның алдында тізерлеп тұр
 			var e: Dictionary = sacred.near
