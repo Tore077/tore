@@ -1632,16 +1632,16 @@ func _far(e: Vector3, f: Vector3, rt: Vector3) -> void:
 	t.ui.veil.color = Color(.93, .78, .56, 0.0)          # тұман бүкіл кадрды жабады да, басқа жерде ашылады
 	await t.fade(1.0, 1.0)
 	t.w.day.hour = 6.95
-	t.w.day.murk = .0016
+	air = .00025                                         # air өзгермесе, tick() тұманды қайтадан қоюлатып жібереді
+	t.w.day.murk = air
 	t.w.day.murk_sun = .85
 	t.w.cam.far = 9000.0
-	var c := TREE + Vector3(-285, 0, 165)
-	c.y = t.g.height(c.x, c.z)
-	await _drift(c + Vector3(0, 20, 0), TREE + Vector3(0, 96, 0), 50, c + Vector3(0, 46, 0), .22)
+	var c := Vector3(TREE.x - 1094, 0, TREE.z - 3007)          # ашық теңізден, үш шақырымнан: жақында орман жоқ, сондықтан жеңіл салынады
+	await _drift(c + Vector3(0, 14, 0), TREE + Vector3(0, 84, 0), 11, c + Vector3(0, 44, 0), .2)
 	await t.wait(.3)
-	t.fade(0.0, 1.4)
-	await t.wait(1.4)
-	t.ui.big("Жалғасы: Мәңгі ағаш", 3.6)
-	await t.wait(3.6)
+	t.fade(0.0, 1.6)
+	await t.wait(3.0)
+	t.ui.big("Жалғасы: Мәңгі ағаш", 3.8, .8)
+	await t.wait(3.8)
 	t.ui.veil.color = Color(.015, .018, .024, 0.0)
 	await t.fade(1.0, 1.2)

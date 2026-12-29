@@ -30,6 +30,7 @@ var tip_t := 0.0
 var title := ""                     # «Мың жыл бұрын» сияқты үлкен жазу
 var title_t := 0.0
 var title_n := 1.0
+var title_y := .5                    # экранның қай тұсында: .5 ортасы
 var lids := 0.0                     # қабақ: 0 көзі ашық, 1 жұмулы
 var _shown := 0.0
 var _dark := 0.0
@@ -78,8 +79,9 @@ func say(name_: String, text: String) -> void:
 	for l in [who, line]:
 		l.show()
 
-func big(text: String, sec: float) -> void:
+func big(text: String, sec: float, y := .5) -> void:
 	title = text
+	title_y = y
 	title_t = sec
 	title_n = sec
 
@@ -164,8 +166,8 @@ func _paint() -> void:
 		art.draw_string(ui.txt, Vector2(0, 143), tip, HORIZONTAL_ALIGNMENT_CENTER, s.x, 25, Color(WUi.GOLD, a))
 	if title_t > 0.0:
 		var a := clampf(minf(title_t, title_n - title_t) * 1.4, 0.0, 1.0)
-		art.draw_string_outline(ui.big, Vector2(0, s.y * .5), title, HORIZONTAL_ALIGNMENT_CENTER, s.x, 58, 12, Color(0, 0, 0, .45 * a))
-		art.draw_string(ui.big, Vector2(0, s.y * .5), title, HORIZONTAL_ALIGNMENT_CENTER, s.x, 58, Color(WUi.INK, a))
+		art.draw_string_outline(ui.big, Vector2(0, s.y * title_y), title, HORIZONTAL_ALIGNMENT_CENTER, s.x, 58, 12, Color(0, 0, 0, .45 * a))
+		art.draw_string(ui.big, Vector2(0, s.y * title_y), title, HORIZONTAL_ALIGNMENT_CENTER, s.x, 58, Color(WUi.INK, a))
 	if hurt > 0.0:
 		art.draw_rect(Rect2(Vector2.ZERO, s), Color(.45, .02, .01, hurt * .35))
 	if bars > .01:
