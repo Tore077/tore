@@ -918,7 +918,7 @@ func do_shore() -> void:
 	baby("shoulder")
 	var p: Pyraq = add(Pyraq.new(g), "Пырақ", Coast.LAND_AT + Vector3(-5, 0, -3), Coast.LAND_AT + Vector3(-9, 0, -20))
 	p.look = h
-	var q: Qyrau = add(Qyrau.new(g), "Қырау", Coast.FIGHT, Coast.FIGHT + Vector3(-4, 0, 2))
+	var q: Qyrau = add(Qyrau.new(g), "Гүлімай", Coast.FIGHT, Coast.FIGHT + Vector3(-4, 0, 2))
 	g.put(h, Coast.LAND_AT, Coast.FIGHT)
 	_attackers()
 	q.guard = true
@@ -937,7 +937,7 @@ func do_shore() -> void:
 	# Біреуі шынымен сол жақтан шүйіледі
 	var first: Vivern = viverns[0]
 	for v: Vivern in viverns:
-		v.prey = q          # қалған екеуін Қырау ұстап тұр
+		v.prey = q          # қалған екеуін Гүлімай ұстап тұр
 	first.prey = h
 	g.put(first, h.global_position + g.cam.global_basis.x * -8.0 + Vector3(0, 0, 0), h.global_position)
 	first.high = 3.4

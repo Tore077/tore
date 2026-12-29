@@ -199,7 +199,7 @@ func step_foe(dt: float) -> void:
 				if d.length() < 2.9 * big:
 					bite.emit(prey)
 				go("rest")
-		"held":                              # Қыраудың төбесінде тұр: сюжет сәті
+		"held":                              # Гүлімайдың төбесінде тұр: сюжет сәті
 			turn_to(prey.global_position - position, dt, 8)
 		"burn":                              # балапанның отынан есеңгіреп қалды
 			rotation.y += sin(t * 9.0) * dt * 1.6

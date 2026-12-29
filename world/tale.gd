@@ -824,12 +824,12 @@ func my_turn(gap: float) -> bool:
 	turn_t = time + gap
 	return true
 
-## Еренге бір мезгілде бір ғана виверн тиіседі, қалғанын Қырау өзіне тартады
+## Еренге бір мезгілде бір ғана виверн тиіседі, қалғанын Гүлімай өзіне тартады
 func choose(f: WFoe) -> Node3D:
 	var taken := foes.any(func(o): return o != f and o.alive() and o.prey == hero)
 	return qyrau if qyrau and (taken or randf() < .55) else hero
 
-# ---------------------------------------------------------------- балапан, Ұлан, Қырау
+# ---------------------------------------------------------------- балапан, Ұлан, Гүлімай
 func add_baby(where: String, big := .085, look := "hero") -> void:
 	baby = WBeast.new()
 	add_child(baby)
@@ -1883,7 +1883,7 @@ func _arrive(b: WFoe) -> void:
 	free_hands()
 	bark("boss")
 
-## Қырау құлап қалады, балапан бірінші рет от шашады
+## Гүлімай құлап қалады, балапан бірінші рет от шашады
 func _spark(b: WFoe) -> void:
 	control = false
 	armed = false
@@ -2116,7 +2116,7 @@ func _shore() -> void:
 	aim("")
 	control = false
 	await fade(1.0, .6)
-	# Танысу: Қырауды бірінші болып балапан ұнатады
+	# Танысу: Гүлімайды бірінші болып балапан ұнатады
 	for f in foes:
 		f.queue_free()
 	foes.clear()
@@ -2193,7 +2193,7 @@ func _shore() -> void:
 	await say(Story1.T.fire)
 	ui.ask(Story1.CAKE.map(func(q): return q[0]))
 	var pick: int = await ui.done
-	await say([["Ерен", Story1.CAKE[pick][0] + "."], ["Қырау", Story1.CAKE[pick][1]]])
+	await say([["Ерен", Story1.CAKE[pick][0] + "."], ["Гүлімай", Story1.CAKE[pick][1]]])
 	# Екінші жұмыртқа: келесі тарауға көпір
 	sfx("ice", 1.6)
 	shot(nap.global_position + Vector3(-.5, 1.7, 1.5), nap.global_position, 34)

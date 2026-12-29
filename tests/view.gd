@@ -65,7 +65,7 @@ func _ready() -> void:
 				m.shot_of(u); p = m.cine.pos; q = m.cine.look; v[4] = "42"
 			if "egg" in who: u.want_lift = 1.0; u.lift = 1.0
 		if "hero" in who: m.hero.show(); m.put(m.hero, at, p)
-		if "qyrau" in who: m.part.add(Qyrau.new(m), "Қырау", at + d.rotated(Vector3.UP, 1.57) * 1.1, p)
+		if "qyrau" in who: m.part.add(Qyrau.new(m), "Гүлімай", at + d.rotated(Vector3.UP, 1.57) * 1.1, p)
 		if "pyraq" in who:
 			var x = m.part.add(Pyraq.new(m), "Пырақ", at + d.rotated(Vector3.UP, -1.57) * 2.6, p + d.rotated(Vector3.UP, -1.57) * 14.0)
 			if "wings" in who: x.spread = 1.0
@@ -122,7 +122,7 @@ func _stage(n: String, frames: int) -> void:
 	m.hero.set_process(true)
 	match n:
 		"meet", "camp":
-			var q = m.part.add(Qyrau.new(m), "Қырау", Coast.FIGHT)
+			var q = m.part.add(Qyrau.new(m), "Гүлімай", Coast.FIGHT)
 			var p = m.part.add(Pyraq.new(m), "Пырақ", Coast.LAND_AT)
 			if n == "meet": m.part._meet(q)
 			else: m.part._camp(m.world, q, p)

@@ -240,8 +240,8 @@ func h_pos() -> Vector3:
 # ---------------------------------------------------------------- Жағадағы шайқас
 func _fight(dt: float) -> float:
 	if not is_instance_valid(prey):
-		var q: Node3D = g.part.cast.get("Қырау")
-		# Еренге бір мезгілде бір ғана виверн тиіседі, қалғанын Қырау өзіне тартады
+		var q: Node3D = g.part.cast.get("Гүлімай")
+		# Еренге бір мезгілде бір ғана виверн тиіседі, қалғанын Гүлімай өзіне тартады
 		var taken: bool = g.living().any(func(v): return v != self and v.prey == g.hero)
 		prey = q if q and (taken or randf() < 0.6) else g.hero
 	var to := Kit.flat(prey.global_position - global_position)
