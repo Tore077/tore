@@ -55,9 +55,9 @@ func setup(ground: WGround) -> void:
 	quad = ArrayMesh.new()
 	quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	for kind: String in KINDS + ["bush"]:
-		rep = 2.0 if kind == "giant" else 1.0
 		for v in 2:
 			for lod in 2:
+				rep = (2.0 if kind == "giant" else 1.0) * (1.0 + lod)          # орта ағаштың картасы аз әрі үлкен: суреті төрт рет ұсақ қайталанса, шоқ болып жабысып қалмайды
 				var n := "%s%d_%d" % [kind, v, lod]
 				if not info.has(n):
 					continue
@@ -78,7 +78,7 @@ func setup(ground: WGround) -> void:
 					sm.transform_format = MultiMesh.TRANSFORM_3D
 					sm.use_custom_data = true
 					var sf := Vector2(0.0, mid * big * SHADE)
-					sm.mesh = WMesh.make("trees", n, {bark = _mat("bark", info[n].bark, sf), leaf = _mat("leaf", info[n].leaf, sf)}, {leaf = .46, bark = .45})
+					sm.mesh = WMesh.make("trees", n, {bark = _mat("bark", info[n].bark, sf), leaf = _mat("leaf", info[n].leaf, sf)}, {leaf = .26, bark = .45})
 					var si := MultiMeshInstance3D.new()
 					si.multimesh = sm
 					si.custom_aabb = mi.custom_aabb

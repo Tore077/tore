@@ -62,7 +62,7 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 - `world/data/`: `tools/world/` есептеп шығарған дайын мәлімет (биіктік, бояу, модельдер, орындар).
 - `tools/world/`: әлемді жасайтын Python. Реті: `coast → relief → ground → ground2 → pack → props → places → paint → pack → scatter`,
   бөлек: `tiles, skins, skynoise, treepack, wyrm, beings, folk, sounds`. Аралық файлдары `build/world/` ішінде.
-  `people.py` (адамдар, MakeHuman) пен `sew.py` (шапан, жаға, бұрым), `leaves.py` (жапырақ пен орман өсімдігі), `walls.py` (үйдің сегіз материалы), `texts.py` (атлас мәтіні ғана өзгерсе).
+  `people.py` (адамдар, MakeHuman) пен `sew.py` (шапан, жаға, бұрым), `leaves.py` (жапырақ, ағаштың басы, алыс ағаштың суреті, орман өсімдігі; `crown`-нан кейін `far`-ды да қайта іске қос), `walls.py` (үйдің сегіз материалы), `texts.py` (атлас мәтіні ғана өзгерсе).
   Заттар: `props_a.py` (үй, жәшік, арба), `props_b.py` (ірі құрылыс, Жүрексағат), `props_c.py`, `props_d.py` (қойшының үйі), `props_e.py` (сюжеттің ұсақ заттары), ортақ бөлшектері `bits.py`. Бәрін жинайтын `props.py`. Көру: `godot --path . res://tests/things.tscn -- --out=ҚАЛТА --only=tos,tor` (әр зат үш жақтан).
 - `skin.gdshader`, `person.gdshader`, `hair.gdshader`: адамның терісі, киімі, шашы (денесін `look.gd` құрайды, `rig.gd` қозғайды). `world/fx.gd`: кино әсерлері (күн сәулесі, шаң, кино түсі), әрқайсысының баптауда қосқышы бар, тексеру: `--auto=aser`.
 - `atlas/`: әлем картасы (`world.js` ішінде барлық орынның мәтіні).

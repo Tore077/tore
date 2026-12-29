@@ -12,11 +12,11 @@ void vertex() {
 }
 void fragment() {
 	vec2 q = UV * rep, px = fwidth(q) * 1024.; float lod = max(0., log2(max(px.x, px.y))); vec4 c = texture(leaves, vec3(q, layer), -.4);
-	vec2 id = floor(q * 1024. / exp2(floor(lod + .5)) / 1.4) + floor(COLOR.g * 997.); float hv = hash12(id), fk = smoothstep(1., 3., lod);          // алыста карта тұтас даққа айналмасын: жапырақтың өзіндей түйіршіктенеді
-	float h = hash12(FRAGCOORD.xy); if (dd > fade.y - 14. && h < (dd - fade.y + 14.) / 14.) discard; if (dd < fade.x && h > (dd - fade.x + 14.) / 14.) discard; if (c.a < mix(.42, .20 + .55 * hv, fk)) discard;
+	vec2 id = floor(q * 1024. / exp2(floor(lod + .5)) * mix(.72, .55, smoothstep(2., 4., lod))) + floor(COLOR.g * 997.); float hv = hash12(id), fk = smoothstep(1., 3., lod);          // алыста карта тұтас даққа айналмасын: жапырақтың өзіндей түйіршіктенеді
+	float h = hash12(FRAGCOORD.xy); if (dd > fade.y - 8. && h < (dd - fade.y + 8.) / 8.) discard; if (dd < fade.x && h > (dd - fade.x + 8.) / 8.) discard; if (c.a < mix(.42, .14 + .70 * hv, fk)) discard;
 	vec3 a = leaf_tint(c.rgb, cu.z, rnd) * mix(.40, 1.08, COLOR.b) * mix(.72, 1.22, fract(COLOR.g * 7.7)); a = mix(a, a * vec3(1.30, 1.04, .62), step(.80, fract(COLOR.g * 3.1 + rnd)) * .55);          // әр бұтақтың реңкі бөлек, арасында сарғайғаны бар
 	vec3 n = NORMAL, m = texture(leaves_n, vec3(q, layer)).rgb; vec2 t2 = (m.xy - .5) * 2.4;          // әр бұтақшаның өз еңісі мен тереңдігі бар: карта жалпақ көрінбейді
-	vec3 dp1 = dFdx(VERTEX), dp2 = dFdy(VERTEX); vec2 d1 = dFdx(UV), d2 = dFdy(UV); vec3 q1 = cross(dp2, n), q2 = cross(n, dp1), T = q1 * d1.x + q2 * d2.x, B = q1 * d1.y + q2 * d2.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12)); n = normalize(n + (T * t2.x + B * t2.y) * k * .85); a *= mix(.42, 1.08, m.z) * mix(1., .58 + .84 * hash12(id.yx + 7.), fk);
+	vec3 dp1 = dFdx(VERTEX), dp2 = dFdy(VERTEX); vec2 d1 = dFdx(UV), d2 = dFdy(UV); vec3 q1 = cross(dp2, n), q2 = cross(n, dp1), T = q1 * d1.x + q2 * d2.x, B = q1 * d1.y + q2 * d2.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12)); n = normalize(n + (T * t2.x + B * t2.y) * k * .85); a *= mix(.42, 1.08, m.z) * mix(1., .44 + 1.12 * hash12(id.yx + 7.), fk);
 	if (int(cu.z + .5) == 7) { vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.)).xyz; a = mix(a, vec3(.86, .90, .95), smoothstep(-.25, .35, wn.y + (c.g - .3) * .8) * .92); }
 	ALBEDO = a; NORMAL = n; ROUGHNESS = .72; SPECULAR = .22; AO = mix(.35, 1., COLOR.b); AO_LIGHT_AFFECT = .3; sh_ = sun_open(texture(light_map, kp.xy).rg) * cloud_shade((kp.xy - .5) * WORLD);
 }
