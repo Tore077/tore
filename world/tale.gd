@@ -567,31 +567,36 @@ func _nest(full_: bool) -> void:
 			if n is MultiMeshInstance3D and n.multimesh.mesh in [_nests.full, _nests.bare, _nests.src]:
 				n.multimesh.mesh = _nests.full if full_ else _nests.bare
 
-func campfire(at: Vector3) -> void:
-	fire = Node3D.new()
-	add_child(fire)
-	things.append(fire)
-	fire.global_position = at
-	thing(fire, "oshaq")
+## Жалын: n тіл, big үлкендігі (метр)
+func blaze(p: Node3D, n: int, big: float, up := 0.0) -> MultiMesh:
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = q
-	mm.instance_count = 5
-	for i in 5:
+	mm.instance_count = n
+	for i in n:
 		var a := i * 1.4
 		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(cos(a), 0, sin(a)) * (.24 if i else 0.0)))
+		mm.set_instance_custom_data(i, Color(0, big, .5, .2))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/fire.gdshader")
 	mi.material_override = m
-	mi.position.y = .15
+	mi.position.y = up
 	mi.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 6, 6))
-	fire.add_child(mi)
-	fire.set_meta("f", mm)
+	p.add_child(mi)
+	return mm
+
+func campfire(at: Vector3) -> void:
+	fire = Node3D.new()
+	add_child(fire)
+	things.append(fire)
+	fire.global_position = at
+	thing(fire, "oshaq")
+	fire.set_meta("f", blaze(fire, 5, .6, .15))
 	fire_l = light(fire, Color(1, .56, .24), 3.0, 17.0, Vector3(0, 1.1, 0))
 	fire_l.shadow_enabled = false
 
@@ -1136,7 +1141,7 @@ func _past() -> void:
 		var n := Node3D.new()
 		add_child(n)
 		things.append(n)
-		Kit.part(n, Kit.ball(.34, 8, 5), mat(Color(1, .52, .16), .5, 9.0))
+		blaze(n, 1, .34)
 		light(n, Color(1, .5, .2), 3.0, 11.0)
 		n.global_position = spot("qoishy", -26.0 + i * 6.4 + sin(i * 2.3) * 2.0, 50.0 + cos(i * 1.7) * 7.0, 1.9)
 		torches.append(n)

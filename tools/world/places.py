@@ -169,7 +169,7 @@ def tasqaqpa():
     s = Site("tasqaqpa"); q = shore(s, 0) or 60; s.put("elfgate", 0, q - 16, 0, base="mid", dy=-.3); s.mark(s.quad(0, q - 16, 46, 20, 0)); s.line([(0, -80), (0, q)], 12); pier(s, 0, q - 7, 0, 9, [("ship2", 38, 8, 0), ("ship2", 66, -8, 180), ("boat", 16, 4, 0)], lamps=False); [s.put("elfpost", sx * 5, z, 90 * sx, base="mid") for sx in (-1, 1) for z in np.arange(-70, q - 24, 16)]; rows(s, [(0, -80), (0, q - 30)], 12, ["elf0", "elf1", "elf2"], [3, 2, 3], (4, 10)); fill(s, ["elf0", "elf2"], [1, 1], 80, 60, [[(0, 0)]], 4); [s.tree(4, sx * s.r.uniform(26, 46), q - 30 - i * 22, s.r.uniform(.6, .85), 1) for sx in (-1, 1) for i in range(3)]
 def aiday(): s = Site("aiday"); s.tree(4, 0, 0, .44, 0); s.put("runes", 0, 0, 0, base="mid", k=(1, 1, 1)); [s.put("elfpost", *P2(a, 14), a, base="mid") for a in (40, 160, 280)]
 # ================================================================ гномдар
-DW, DWW = ["dw0", "dw1", "dw2", "forge"], [3, 3, 2.4, 1]
+DW, DWW = ["dw0", "dw1", "dw2", "forge"], [3, 3, 2.4, .5]
 def qaqpatau():
     s = Site("qaqpatau"); z = -s.R * .55 - 4; s.put("dgate", 0, z, 0, base="mid", y=s.h0 + 3.2); s.mark(s.quad(0, z + 22, 70, 50, 0)); [s.put("dking40", sx * 53, z + 30, 0, y=float(s.h(sx * 53, z + 30))) or s.disc(sx * 53, z + 30, 13) for sx in (-1, 1)]; [s.put("dking40", sx * 34, 34 + i * 26, -90 * sx, .42) or s.disc(sx * 34, 34 + i * 26, 6) for sx in (-1, 1) for i in range(2)]; s.line([(0, z + 40), (0, 108)], 26); st = [[(sx * 40, z + 60), (sx * 46, 20), (sx * 40, 90)] for sx in (-1, 1)]; [s.line(q, 7) for q in st]; n = sum(rows(s, q, 7, DW, DWW) for q in st) + rows(s, [(0, 26), (0, 108)], 46, DW, DWW) + fill(s, DW, DWW, 106, 300, st); dress(s, st, 7, "post", 24, ("crates", "barrels")); say("Тауқақпа", n)
 def saghat():
@@ -180,7 +180,7 @@ def saghat():
     n = 330
     for i in range(n): a = i * 1080 / n; s.put("stepb", *P2(a, 70.5), a, y=H0 - 2 - 146 * i / n) if abs((146 * i / n) % 49 - 1) > .1 else None
     cv2.circle(s.occ, (s.n // 2, s.n // 2), 92, 1, -1); s.occ[:] = np.maximum(s.occ, 0); fill(s, DW, DWW, s.R + 32, 260, [[(0, 0)]], 2); [s.put("post", *P2(a, 86), a, base="mid") for a in np.arange(0, 360, 24)]
-def korikti(): s = Site("korikti"); n = town(s, ["dw0", "dw1", "dw2", "forge"], [3, 3, 2, 2.4], 104, False, 22, (.6,), fillers=320, deco=("crates", "barrels", "cart"), extra=4)[0]; s.put("dking40", 0, 0, 0, .5, base="mid"); say("Көрікті", n)
+def korikti(): s = Site("korikti"); n = town(s, ["dw0", "dw1", "dw2", "forge"], [3, 3, 2, .9], 104, False, 22, (.6,), fillers=320, deco=("crates", "barrels", "cart"), extra=4)[0]; s.put("dking40", 0, 0, 0, .5, base="mid"); say("Көрікті", n)
 def tuime(): s = Site("tuime"); s.put("forge", 0, 0, 0, mark=True); s.put("dw0", -16, -5, 25, mark=True); s.put("dw2", 15, -9, -30, mark=True); s.put("crates", 9, 8, 0, base="mid"); s.put("barrels", -8, 7, 0, base="mid"); s.put("cart", 13, 9, 50, base="mid"); s.put("post", 4, 11, 0, base="mid"); s.put("post", -5, 11, 0, base="mid"); s.put("bench", -4, 8, 180, base="mid"); [s.put("fence", -14 + i * 4.05, 18, 0, base="mid") for i in range(7) if i != 3]
 # ================================================================ алыптар, дала
 def slopes(s, R, n, parts, wt, lim=.62, gap=7.5, big=()):

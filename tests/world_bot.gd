@@ -132,6 +132,9 @@ func _pics(me: WPlayer) -> void:
 ## Кино әсерлері: әрқайсысының қосқышы жеке істей ме, жүгіргенде шаң шыға ма
 func _effects(me: WPlayer) -> void:
 	print("— әсерлер")
+	var q0: int = w.ui.set_.q
+	w.ui.set_.q = 2                       # ең төмен сапада күн сәулесі әдейі өшіп тұрады
+	w._settings()
 	w._go(0, 0, "home")
 	w.day.hour = 10.0
 	await sec(1.5)
@@ -142,6 +145,12 @@ func _effects(me: WPlayer) -> void:
 			w._settings()
 			await sec(.3)
 			ok(see[k].call() == on, "%s %s" % [{rays = "күн сәулесі", film = "кино түсі", dust = "шаң мен тозаң"}[k], "қосылды" if on else "өшті"])
+	w.ui.set_.q = 0
+	w._settings()
+	await sec(.3)
+	ok(not see.rays.call(), "ең төмен сапада күн сәулесі салынбайды")
+	w.ui.set_.q = q0
+	w._settings()
 	for on in [false, true]:
 		w.ui.set_.dust = on
 		w._settings()

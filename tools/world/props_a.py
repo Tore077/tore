@@ -167,11 +167,6 @@ def stall():
         for i in range(12):
             with k.at(r.uniform(-1.4, 1.4), 1.03, r.uniform(.35, .95)): k.lump(r.uniform(.07, .13), "paint", (r.uniform(.5, 1.), r.uniform(.25, .7), .15), i, .1, 6)
     return k
-def well_rim(k):                            # құдықтың жиегі: жонылған тастар
-    for i in range(12):
-        with k.at(yaw=i * 30 + 4): k.block(-.255, .255, .80, .95 + (i * 7 % 5) * .006, .76, 1.07, "rock", np.array((1.02, 1.0, .95)) * (.88 + (i * 5 % 7) * .035), .03, i)
-@part
-def well(): k = Kit(); k.lathe([(1.05, -1), (1.0, .82), (.80, .82), (.74, .1), (0, .1)], 18, "rubble", (1.0, .98, .94), cap=False); well_rim(k); [k.beam((x, 0, 0), (x, 2.4, 0), .13, .13, "wood") for x in (-.95, .95)]; k.gable(2.5, 1.7, .7, .1, .1, .06, "roof", (.8, .68, .6), "wood", (1, 1, 1), 2.4); k.beam((-.95, 1.8, 0), (.95, 1.8, 0), .16, .16, "wood"); k.beam((0, 1.8, 0), (0, 1.1, 0), .03, .03, "cloth"); k.lathe([(.16, .8), (.19, 1.1)], 8, "wood"); return k
 @part
 def crates():
     k = Kit(7); r = k.r

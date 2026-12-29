@@ -112,12 +112,12 @@ static func person(who: String) -> Dictionary:
 static func beast(k: String) -> Dictionary:
 	if k == "pyraq":
 		return {coat = skin({tone = Color(.72, .66, .58), under = Color(.085, .07, .075), accent = Color(.56, .48, .42), layer = 1.0, size_a = .55, size_b = .22, bump = .45, rough = .68, eye = Vector3(.088, 2.105, -1.29), eye_r = .030, iris = Vector3(.07, .035, .018)}),
-			feather = other("feather", {tone = Color(.60, .55, .49), tip = Color(.20, .17, .22), bar = Color(.78, .72, .62)}), mane = other("feather", {tone = Color(.30, .27, .26), bar = Color(.44, .40, .38), hair = 1.0})}
+			feather = other("feather", {when = 0.0, tone = Color(.60, .55, .49), tip = Color(.20, .17, .22), bar = Color(.78, .72, .62)}), folded = other("feather", {when = 1.0, tone = Color(.60, .55, .49), tip = Color(.20, .17, .22), bar = Color(.78, .72, .62)}), mane = other("feather", {tone = Color(.30, .27, .26), bar = Color(.44, .40, .38), hair = 1.0})}
 	if k == "bird":
 		return {hide = skin({tone = Color(.17, .13, .10), under = Color(.17, .13, .10), accent = Color(.28, .20, .13), layer = 1.0, size_a = .5, size_b = .2, rough = .8, eye = Vector3(.088, .195, -.97), eye_r = .024}), beak = skin({tone = Color(.62, .46, .16), under = Color(.62, .46, .16), accent = Color(.22, .17, .12), layer = 3.0, size_a = .5, bump = .2, rough = .4}),
 			feather = other("feather", {tone = Color(.19, .14, .10), tip = Color(.06, .05, .045), bar = Color(.34, .25, .16)})}
 	return {hide = skin({tone = Color(.23, .17, .11), under = Color(.46, .32, .18), accent = Color(.16, .12, .08), layer = 1.0, size_a = .6, size_b = .22, bump = .7, rough = .85, eye = Vector3(.135, 2.155, -1.30), eye_r = .034}), beak = skin({tone = Color(.60, .45, .18), under = Color(.60, .45, .18), accent = Color(.2, .16, .12), layer = 3.0, size_a = .5, bump = .2, rough = .4}),
-		feather = other("feather", {tone = Color(.27, .20, .13), tip = Color(.08, .065, .055), bar = Color(.44, .33, .21)}), horn = skin({tone = Color(.05, .045, .04), under = Color(.22, .19, .15), accent = Color(.1, .09, .08), layer = 1.0, rough = .5, horn = 1.0})}
+		feather = other("feather", {when = 0.0, tone = Color(.27, .20, .13), tip = Color(.08, .065, .055), bar = Color(.44, .33, .21)}), folded = other("feather", {when = 1.0, tone = Color(.27, .20, .13), tip = Color(.08, .065, .055), bar = Color(.44, .33, .21)}), ruff = other("feather", {when = 2.0, tone = Color(.25, .185, .12), tip = Color(.10, .08, .065), bar = Color(.50, .40, .27)}), horn = skin({tone = Color(.05, .045, .04), under = Color(.22, .19, .15), accent = Color(.1, .09, .08), layer = 1.0, rough = .5, horn = 1.0})}
 
 static func qyrau() -> Dictionary:
 	var m := eren()

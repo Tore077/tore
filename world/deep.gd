@@ -837,7 +837,7 @@ func _dawn(pick: int) -> void:
 	var mid: Vector3 = f.call(0, 14.0)
 	t.put(f.call(-1.1, 14.0), f.call(1.0, 14.0))
 	stand(tuime, f.call(1.0, 13.4), t.hero.global_position)
-	t.add_qyrau(f.call(1.3, 14.9), t.hero.global_position)
+	t.add_qyrau(f.call(2.2, 14.2), t.hero.global_position)
 	t.q_look = t.hero.global_position
 	t.add_pyraq(f.call(-7.0, 9.0), mid)
 	t._stand(t.pyraq)
@@ -850,7 +850,7 @@ func _dawn(pick: int) -> void:
 	await t.say(Story2.PRICE[pick][3])
 	t.shot(t.hero.global_position + out * 2.7 + Vector3(0, 1.8, 0), t.hero.global_position + Vector3(0, 1.58, 0), 40)
 	await t.say(Story2.T.forgot)
-	t.shot(tuime.global_position + out * 1.7 + Vector3(0, 1.3, 0), tuime.global_position + Vector3(0, 1.12, 0), 42)
+	t.shot(f.call(.6, 16.9) + Vector3(0, 1.5, 0), f.call(.65, 13.8) + Vector3(0, 1.12, 0), 38)          # үшеуі бірге
 	await t.say(Story2.T.join)
 	t.shot(mid + out * 6.4 + Vector3(0, 2.0, 0), mid + Vector3(0, 1.2, 0), 46)
 	await t.say(Story2.T.next)

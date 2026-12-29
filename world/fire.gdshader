@@ -10,6 +10,15 @@ void vertex() {
 	if (dim <= .001) p = vec3(0., -1e5, 0.); VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.)).xyz;
 }
 void fragment() {
-	vec2 p = UV * 2. - 1.; if (cu.x < .5) { float y = UV.y; float yy = clamp(1. - y, 0., 1.); float t = wind.w * 1.9 + sd * 40.; float n = vnoise(vec2(p.x * 2.4 + sd * 9., yy * 2.6 - t * 1.7)) * .6 + vnoise(vec2(p.x * 5.5, yy * 5.5 - t * 3.1)) * .4; float w = mix(.62, .10, pow(yy, .9)); float k = smoothstep(w, w * .15, abs(p.x + (n - .5) * .9 * yy)) * smoothstep(0., .10, yy) * smoothstep(1., .45, yy + (1. - n) * .55); vec3 c = mix(vec3(1., .20, .02), vec3(1., .78, .32), smoothstep(.2, .95, k + n * .2 - yy * .35)); ALBEDO = c * k * 3.4 * dim; }
+	vec2 p = UV * 2. - 1.;
+	if (cu.x < .5) {          // бес тіл: ортасы биік, шеттері аласа, әрқайсысы өзінше тербеледі
+		float t = wind.w * 1.9 + sd * 40., k = 0., hot = 0.;
+		for (int i = 0; i < 5; i++) {
+			float q = float(i) - 2., h = hash12(vec2(sd * 31., q + 7.)), top_ = (1. - abs(q) * .23) * (.80 + .20 * sin(t * (1.3 + h) + q * 2.4)), y = (1. - UV.y) / top_; if (y > 1.) continue;
+			float n = vnoise(vec2(p.x * 2.6 + h * 9., y * 2.2 - t * 1.7)) * .6 + vnoise(vec2(p.x * 6.5 + h * 5., y * 5. - t * 3.1)) * .4, x = p.x - q * .20 * (1. - y * .55) - (h - .5) * .12 + (n - .5) * .62 * y;
+			float w = mix(.30, .03, pow(y, .85)), a = smoothstep(w, w * .1, abs(x)) * smoothstep(1., .62, y + (1. - n) * .30); k = 1. - (1. - k) * (1. - a); hot = max(hot, a * (1. - y * .8));
+		}
+		k *= smoothstep(0., .09, 1. - UV.y); vec3 c = mix(vec3(1., .16, .015), vec3(1., .74, .28), smoothstep(.12, .80, hot)); ALBEDO = c * k * 3.0 * dim;
+	}
 	else { float r = length(p); float k = pow(max(0., 1. - r), 3.) * .55 + pow(max(0., 1. - r), 14.) * 2.; float fl = .88 + .12 * sin(wind.w * 7. + sd * 60.); ALBEDO = vec3(1., cu.z, cu.w) * k * dim * fl * .75; }
 }

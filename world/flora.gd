@@ -136,6 +136,12 @@ func _load(c: int) -> PackedFloat32Array:
 			data[c] = b
 	return data[c]
 
+## Ойын жабылғанда ағаш санап отырған ағынды күтеміз: күтпесе, код өшіп қалған соң да жүріп, қате береді
+func _exit_tree() -> void:
+	if _job >= 0:
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
+
 ## budget: бір кадрда неше шаршы жүктеуге болады
 func follow(p: Vector3, budget := 5) -> void:
 	var cx := int((p.x + 16500.0) / CELL)

@@ -82,7 +82,17 @@ func _soar(dt: float) -> void:
 	flap = lerpf(flap, smoothstep(.1, .5, sin(t * .43 + home.x)), 1.0 - exp(-dt * 1.5))
 	ph += dt * TAU * (1.35 if not wyrm else .62) / sqrt(size) * lerpf(.6, 1.0, flap)
 
+## Пырақ пен грифон қанатын жиғанда жайылған қауырсыны жасырылып, бүйірін жапқан қауырсыны көрінеді. Қолы да денеге кіреді.
+func _shut() -> void:
+	if not rig.mats.has("folded"):
+		return
+	var on := rig.sk.get_bone_pose_rotation(rig.id.armL).angle_to(fold.armL) < .45
+	rig.mesh.set_instance_shader_parameter("closed", float(on))
+	for k in ["L", "R"]:
+		rig.sk.set_bone_pose_scale(rig.id["arm" + k], Vector3.ONE * (.22 if on else 1.0))
+
 func _pose_air() -> void:
+	_shut()
 	var a := maxf(flap, .06)
 	var s := sin(ph)
 	var c := cos(ph)
@@ -185,6 +195,7 @@ func _walk(dt: float) -> void:
 	rotation.x = lerpf(rotation.x, asin(clampf(-n.dot(f), -1, 1)) * .7, 1.0 - exp(-dt * 3.0))
 
 func _pose_ground() -> void:
+	_shut()
 	var z := doze if doze >= 0.0 else float(sleep)
 	var m := clampf(bank / 1.4, 0, 1)
 	var low := z
