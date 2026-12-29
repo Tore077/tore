@@ -3,7 +3,11 @@ class_name WWater extends Node3D
 var sea: MeshInstance3D
 var mats: Array[ShaderMaterial] = []
 
+var bog: ImageTexture                # батпақ қай жерде: Тұман ойпаты
+var bog_box := Vector4.ZERO
+
 func setup(g: WGround, d: Dictionary) -> void:
+	_bog(g, d.rid.find("tuman") + 1)
 	sea = MeshInstance3D.new()
 	sea.mesh = _disc()
 	sea.material_override = _mat(g, 0)
@@ -31,6 +35,28 @@ func setup(g: WGround, d: Dictionary) -> void:
 		rm.set_shader_parameter("murk", 2.6)
 		_put(_ribbon(r), rm)
 
+func _bog(g: WGround, id: int) -> void:
+	var a := Vector2i(1650, 800)
+	var b := Vector2i.ZERO
+	for j in 800:
+		for i in 1650:
+			if g.region[j * 1650 + i] == id:
+				a = Vector2i(mini(a.x, i), mini(a.y, j))
+				b = Vector2i(maxi(b.x, i), maxi(b.y, j))
+	a -= Vector2i(6, 6)
+	b += Vector2i(7, 7)
+	var s := b - a
+	var px := PackedByteArray()
+	px.resize(s.x * s.y)
+	for j in s.y:
+		for i in s.x:
+			px[j * s.x + i] = 255 if g.region[(j + a.y) * 1650 + i + a.x] == id else 0
+	var im := Image.create_from_data(s.x, s.y, false, Image.FORMAT_L8, px)
+	im.resize(s.x / 2, s.y / 2, Image.INTERPOLATE_CUBIC)
+	im.resize(s.x / 4, s.y / 4, Image.INTERPOLATE_BILINEAR)          # шеті жайылсын: жағадағы су да батпақ
+	bog = ImageTexture.create_from_image(im)
+	bog_box = Vector4(a.x * 20.0 - 16500.0, a.y * 20.0 - 8000.0, 1.0 / (s.x * 20.0), 1.0 / (s.y * 20.0))
+
 func _put(m: Mesh, mat: Material) -> void:
 	var n := MeshInstance3D.new()
 	n.mesh = m
@@ -46,6 +72,8 @@ func _mat(g: WGround, kind: int) -> ShaderMaterial:
 	m.set_shader_parameter("misc_map", load("res://world/data/misc.png"))
 	m.set_shader_parameter("waves", load("res://world/data/waves.png"))
 	m.set_shader_parameter("kind", kind)
+	m.set_shader_parameter("bog_map", bog)
+	m.set_shader_parameter("bog_box", bog_box)
 	m.render_priority = [-2, -1, -1][kind]
 	mats.append(m)
 	return m

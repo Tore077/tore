@@ -9,6 +9,9 @@ uniform float cover = .5;           // бұлттың көптігі
 uniform float gloom = 0.;           // дауыл не тұман: аспан сұрланады
 uniform vec3 gloom_col : source_color = vec3(.45, .48, .5);
 uniform int steps = 30;
+uniform float murk = 0.;            // қою тұман: аспан түгел осы түске боялады
+uniform vec3 murk_col = vec3(.3);
+uniform float dream = 0.;           // Жоқ қаланың аспаны
 const float R0 = 6371e3, R1 = 6471e3; const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6); const float BM = 9e-6; const vec3 BO = vec3(.65e-6, 1.88e-6, .085e-6);
 const float CB = 1550., CT = 2850.;
 vec2 ray_sphere(vec3 o, vec3 d, float r) { float b = dot(o, d), c = dot(o, o) - r * r, q = b * b - c; if (q < 0.) return vec2(1e9, -1e9); q = sqrt(q); return vec2(-b - q, -b + q); }
@@ -28,7 +31,16 @@ float dens(vec3 p, bool fine) {
 	if (fine && s > 0.) s -= texture(fine_map, q.xzy * 7.3).r * .20 * (1. - s);
 	return clamp(s * 2.2, 0., 1.);
 }
+// Түстің аспаны: көкжиегі ақшыл көгілдір, төбесі түнгі көк, баяу ағып жатқан жарық пен ірі жұлдыздар
+vec3 dreamy(vec3 d) {
+	float h = abs(d.y); vec2 p = d.xz / (h + .30); float t = wind.w; float n = vnoise(p * 1.3 + vec2(t * .015, 0.)), m = vnoise(p * 2.6 + n * 2.2 - vec2(0., t * .02)), k = vnoise(p * 6.5 + m * 2.4 + t * .015);
+	vec3 c = mix(vec3(.085, .185, .245), vec3(.010, .017, .058), smoothstep(0., .50, h)); c += vec3(.030, .125, .150) * smoothstep(.42, .86, m * .68 + k * .32) * smoothstep(.02, .25, h) + vec3(.120, .050, .170) * smoothstep(.50, .92, n) * smoothstep(.0, .3, h) * .8;
+	for (int i = 0; i < 3; i++) { float f = 26. * pow(2.1, float(i)); vec2 u = vec2(atan(d.z, d.x), asin(d.y)) * f; vec2 id = floor(u); float a = hash12(id + float(i) * 31.); vec2 o = fract(u) - .5 - (vec2(hash12(id + 3.), hash12(id + 9.)) - .5) * .55; float r = length(o * vec2(cos(asin(d.y)), 1.)); float tw = .6 + .4 * sin(t * (1. + a * 2.) + a * 40.); float s = step(.86 + .03 * float(i), a); c += vec3(.75, .88, 1.) * s * tw * (smoothstep(.10 / (1. + float(i) * .3), 0., r) * 1.5 + smoothstep(.42, 0., r) * .055); }
+	return c;
+}
 void sky() {
+	if (murk > .985 && dream <= 0. || dream >= 1. && AT_HALF_RES_PASS) { COLOR = dream >= 1. ? vec3(0.) : AT_HALF_RES_PASS ? vec3(0.) : murk_col * (1. + smoothstep(.0, 1., EYEDIR.y) * .25); ALPHA = 1.; }          // қою тұман: бұлт пен жұлдыз көрінбейді, есептемейміз
+	else {
 	vec3 d = EYEDIR, tr, trs; vec3 sc = air(d, sun, tr); vec3 night = vec3(.0035, .0055, .011) * (1. + .8 * (1. - clamp(d.y, 0., 1.)));
 	float dn = clamp(sun.y * 6. + .5, 0., 1.), ml = clamp(moon.y * 4., 0., 1.) * (1. - dn);
 	sc = mix(sc, vivid(sc, 1.42) * vec3(.94, 1.02, 1.06), clamp(sun.y * 4., 0., 1.));
@@ -57,6 +69,7 @@ void sky() {
 			float mm = dot(d, moon); float disc = smoothstep(.99965, .99972, mm); col = mix(col, vec3(.75, .78, .85) * (.55 + .45 * vnoise(d.xy * 260.)) * 1.6, disc * (1. - dn)); col += vec3(.10, .13, .2) * pow(max(mm, 0.), 900.) * (1. - dn);
 			vec4 c = HALF_RES_COLOR; col = col * c.a + c.rgb;
 		} else { col = mix(col, vec3(dot(col, vec3(.33))) * 1.15, cover * .35); }
-		COLOR = mix(col, gloom_col * (.04 + .55 * dn), gloom * (1. - smoothstep(.0, .9, d.y) * .35));
+		COLOR = mix(mix(col, gloom_col * (.04 + .55 * dn), gloom * (1. - smoothstep(.0, .9, d.y) * .35)), murk_col * (1. + smoothstep(.0, 1., d.y) * .25), murk); if (dream > 0.) COLOR = mix(COLOR, dreamy(d), dream);
+	}
 	}
 }

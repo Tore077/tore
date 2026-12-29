@@ -53,12 +53,13 @@ func tick(dt: float) -> void:
 	e.ambient_light_sky_contribution = lerpf(.62, .24, shade * day)
 	e.ambient_light_color = e.ambient_light_color.lerp(Color(.62, .62, .43), shade * day * .8)
 	var low: float = 1.0 - smoothstep(.10, .55, w.day.high)            # күн төмен тұрса, сәуле ұзын
-	var r: bool = on.rays and on.get("high", true) and not w.inside and up < 160.0
+	var clear: bool = w.day.murk < .002 and w.day.dream < .5                # қою тұман мен түсте сәуле де, шаң да жоқ
+	var r: bool = on.rays and on.get("high", true) and not w.inside and up < 160.0 and clear
 	e.volumetric_fog_enabled = r
 	if r:
 		e.volumetric_fog_density = lerpf(.0012 + low * .0022, .017, shade) * (1.0 - smoothstep(60.0, 160.0, up))
 		w.day.sun.light_volumetric_fog_energy = lerpf(1.0, 3.0, shade) * (1.0 + low * .6)
-	motes.visible = on.dust and up < 40.0 and day > .2 and w.day.gloom < .6 and not w.inside
+	motes.visible = on.dust and up < 40.0 and day > .2 and w.day.gloom < .6 and not w.inside and clear
 	if motes.visible:
 		var m := motes.material_override as ShaderMaterial
 		m.set_shader_parameter("amount", lerpf(.25 + low * .35, 1.0, shade))

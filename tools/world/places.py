@@ -13,7 +13,7 @@ BIG = {"mangi", "ordatas"}
 class Site:
     """Жергілікті остер: +Z орынның қарайтын жағы (теңізге не төменге), метр."""
     def __init__(s, id_, cx=None, cz=None, dir_=None, R=None):
-        p = PL.get(id_, {}); s.id = id_; s.cx = cx if cx is not None else p["at"][0] * 10 - 16500; s.cz = cz if cz is not None else p["at"][1] * 10 - 8000; s.dir = p.get("dir", 0) if dir_ is None else dir_; s.R = R or (p.get("r") or 5) * 10; a = math.radians(s.dir); s.c, s.s = math.cos(a), math.sin(a); s.r = np.random.default_rng(abs(hash_(id_))); s.it, s.lamps, s.fires, s.smokes, s.leaf = {}, [], [], [], []; n = int(s.R * 2 + 80); s.n = n; s.occ = np.zeros((n, n), "u1"); s.paths = []; s.h0 = float(hgt(s.cx, s.cz)); OUT[id_] = s
+        p = PL.get(id_, {}); s.id = id_; s.cx = cx if cx is not None else p["at"][0] * 10 - 16500; s.cz = cz if cz is not None else p["at"][1] * 10 - 8000; s.dir = p.get("dir", 0) if dir_ is None else dir_; s.R = R or (p.get("r") or 5) * 10; a = math.radians(s.dir); s.c, s.s = math.cos(a), math.sin(a); s.r = np.random.default_rng(abs(hash_(id_))); s.it, s.lamps, s.fires, s.smokes, s.leaf = {}, [], [], [], []; n = int(s.R * 2 + 80); s.n = n; s.occ = np.zeros((n, n), "u1"); s.paths = []; s.extra = {}; s.h0 = float(hgt(s.cx, s.cz)); OUT[id_] = s
     def w(s, x, z): return s.cx + x * s.c + z * s.s, s.cz - x * s.s + z * s.c
     def loc(s, X, Z): dx, dz = X - s.cx, Z - s.cz; return dx * s.c - dz * s.s, dx * s.s + dz * s.c
     def h(s, x, z): return hgt(*s.w(np.asarray(x, "f8"), np.asarray(z, "f8")))
@@ -236,10 +236,55 @@ def tuspaq():
     for a, d, part, k in [(0, 0, "dream1", 1.35)] + [(i * 60 + 12, 42, "dream3", 1.0) for i in range(6)] + [(i * 40, 78, ("dream0", "dream2", "dream1")[i % 3], 1.0) for i in range(9)] + [(i * 26 + 9, 122, ("dream3", "dream0", "dream2", "dream3")[i % 4], .9) for i in range(14)] + [(i * 51, 156, "dream2", .9) for i in range(7)]: s.put(part, *P2(a + s.r.uniform(-5, 5), d), a, k, y=0)
     [s.put("dream4", *P2(a, 60), a, y=0) for a in (20, 140, 260)]; [s.put("dream4", *P2(a, 100), a, (1, 1, 1.05), y=0) for a in (80, 200, 320)]
 def water_ok(s, lim=-.35): return lambda x, z: s.h(x, z) < lim
-def qaiyqtar(): s = Site("qaiyqtar", R=230); P = around(s, "qaiyq", 312, 0, 225, gap=7.2, ok=water_ok(s), tries=60, tilt=3); [it.__setitem__(7, 0.0) for it in s.it["qaiyq"]]; fix_lamps(s, "qaiyq"); say("қайық", len(P))
-def fix_lamps(s, part):
-    L0 = MET[part]["lamps"]; s.lamps = [[*(np.array([[q[0], q[1], q[2]], [q[4], q[5], q[6]], [q[8], q[9], q[10]]]) @ L[:3] + (q[3], q[7], q[11])), *L[3:]] for q in s.it[part] for L in L0]
-def tuiyqport(): s = Site("tuiyqport", R=130); s.put("belfry", 0, 0, 12, y=-2.2, tilt=(4, -6)); P = around(s, ["sunk0", "sunk1", "sunk2"], 30, 16, 122, gap=14.5, ok=lambda x, z: s.h(x, z) < 1.2, tilt=9); [it.__setitem__(7, float(-1.8 - s.r.uniform(0, 3.6))) for k in ("sunk0", "sunk1", "sunk2") for it in s.it.get(k, [])]; around(s, "qaiyq", 7, 10, 90, ok=water_ok(s), dy=0)
+BEDS = ("qaiyqs0", "qaiyqs1", "qaiyqs2"); AFLOAT = .15          # қайықтың судан көтеріңкілігі: едені судың бетінен жоғары
+def afloat(s, P=BEDS):
+    """Қайықтарды судың бетіне қояды, шамын жағады, ішінде жатқан адамның орнын жазады (WFolk)."""
+    s.extra["beds"] = s.extra.get("beds", []); s.lamps = []
+    for part in P:
+        for q in s.it.get(part, []):
+            q[7] = AFLOAT; M = np.array([q[0:3], q[4:7], q[8:11]]); o = np.array([q[3], AFLOAT, q[11]]); f = M @ V3(0, 1.188, 2.16) + o; s.it.setdefault("jalyn", []).append([*M[0], f[0], *M[1], f[1], *M[2], f[2], 1, 1, 1, 0]); s.lamps += [[*(M @ L[:3] + o), *L[3:]] for L in MET[part]["lamps"]]; s.extra["beds"] += np.round([*(M @ V3(0, .072, -1.40) + o), math.degrees(math.atan2(M[0, 2], M[2, 2]))], 2).tolist()
+V3 = lambda *a: np.array(a, "f8")
+def qaiyqtar(): s = Site("qaiyqtar", R=230); ok = water_ok(s); P = around(s, list(BEDS), 312, 0, 225, gap=7.2, ok=lambda x, z: ok(x, z) and jol_far(*s.w(x, z)) > 6.5, tries=60, tilt=2.2, col=.16); afloat(s); say("қайық", len(P))
+JOL = np.array([(-8184, 4936), (-8187, 4916), (-8181, 4896), (-8186, 4874), (-8178, 4852), (-8171, 4830), (-8178, 4808), (-8190, 4788), (-8204, 4771), (-8214, 4754), (-8221, 4739)], "f8")
+def spline(P, st=.25):
+    """Нүктелерден өтетін жатық қисық (Catmull-Rom), әр st метр сайын: x, z, бағыты."""
+    Q = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]]); o = [.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(Q[:-3], Q[1:-2], Q[2:-1], Q[3:]) for t in np.arange(0, 1, .01)] + [P[-1]]; o = np.array(o); L = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(o, axis=0).T))]); q = np.arange(0, L[-1], st); x, z = np.interp(q, L, o[:, 0]), np.interp(q, L, o[:, 1]); return np.stack([x, z, np.degrees(np.arctan2(np.gradient(x), np.gradient(z)))], 1), L[-1]
+_JS = spline(JOL)[0]
+def jol_far(x, z): return float(np.hypot(_JS[:, 0] - x, _JS[:, 1] - z).min())
+DECK, SHAM = .46, (13., 50., 88., 128., 168.)          # тақтайдың биіктігі; шамдар жолдың нешінші метрінде
+def uiqy():
+    """Ұйқы батпағы (1-тараудың үшінші бөлігі, world/mist.gd): тақтай жол, сөніп қалған бес шам, ұйықтаған адамдардың қайықтары. Жолдың нүктелері мен шамдар places.json ішінде."""
+    s = Site("uiqy", -8195, 4835, 0, 130); r = s.r; S, L = spline(JOL); at = lambda m: S[min(len(S) - 1, max(0, int(m / .25)))]; loc = lambda X, Z: (X - s.cx, Z - s.cz); h0 = float(hgt(*JOL[0])) + .07; top = lambda m: DECK + (h0 - DECK) * max(0, 1 - m / 7.) if m < 7 else DECK
+    n = int(L // 3.86); st = L / n
+    for i in range(n): m = (i + .5) * st; x, z, a = at(m); dy = top(m + 1.93) - top(m - 1.93); s.put(("jol0", "jol1", "jol0", "jol1", "jol2")[int(r.integers(0, 5))] if 3 < i < n - 3 else "jol0", *loc(x, z), a, y=top(m) + r.uniform(-.006, .006), tilt=(-math.degrees(math.atan2(dy, 3.86)), r.uniform(-.8, .8)), col=jit(r, .10))
+    x, z, a = S[-1]; f = P2(a, 2.3); E_ = V3(x + f[0], z + f[1]); s.put("alan", *loc(*E_), a, y=DECK - .004); side = lambda u, v: E_ + V3(*P2(a, v)) + V3(*P2(a + 90, u)); s.put("qonbag", *loc(*side(-1.45, 1.35)), a + 90, y=DECK); s.put("qonyrau", *loc(*side(-1.45, 1.35)), a + 90, y=DECK + 2.165)
+    bed = side(.55, 3.62); s.put("qaiyqs3", *loc(*bed), a + 84, y=AFLOAT, tilt=(1.2, 1.5)); B = [tuple(bed)]; lamps = []
+    for j, m in enumerate(SHAM): x, z, a_ = at(m); sd = 1 if j % 2 else -1; q = V3(x, z) + V3(*P2(a_ + 90, sd * 1.02)); yaw = a_ + (180 if sd > 0 else 0); s.put("shambag", *loc(*q), yaw, y=DECK, tilt=(r.uniform(-2, 2), 0)); g = q + V3(*P2(yaw + 90, .328)); lamps += np.round([g[0], DECK + 2.195, g[1], yaw, m], 3).tolist(); B.append(tuple(q))
+    near = []
+    for i, m in enumerate(np.arange(20, L - 10, 8.6)):          # жол бойындағы қайықтар: ішіндегі адам анық көрінеді
+        for _ in range(12):
+            sd = (-1) ** i * (1 if r.random() < .85 else -1); x, z, a_ = at(m + r.uniform(-2.5, 2.5)); o = r.uniform(2.05, 3.3); q = V3(x, z) + V3(*P2(a_ + 90, sd * o)); yaw = a_ + r.uniform(-24, 24) + (180 if r.random() < .5 else 0); e = [q + V3(*P2(yaw, t)) for t in (-2.3, 0, 2.4)]
+            if hgt(*q) < -.30 and all(jol_far(*u) > 1.72 for u in e) and all(math.hypot(u[0] - c[0], u[1] - c[1]) > (2.0 if c in B[:6] else 3.4) for c in B for u in e): break
+        else: continue
+        k = int(r.integers(0, 3)); s.put(BEDS[k], *loc(*q), yaw, y=0, tilt=(r.uniform(-1.8, 1.8), r.uniform(-2.5, 2.5)), col=jit(r, .16)); B.append(tuple(q)); near += np.round([*q, yaw, k, m], 2).tolist()
+    c = 0
+    for _ in range(4000):                    # тұманда қылаң берген алыс қайықтар
+        q = V3(r.uniform(-8262, -8122), r.uniform(4700, 4930)); d = jol_far(*q)
+        if c > 34 or hgt(*q) > -.32 or not 6 < d < 48 or any(math.hypot(q[0] - u, q[1] - v) < 7.5 for u, v in B): continue
+        if q[1] < 4782 and d > 22: continue          # солтүстігінде «Ұйқыдағы қайықтар» тұр
+        s.put(BEDS[int(r.integers(0, 3))], *loc(*q), r.uniform(0, 360), y=0, tilt=(r.uniform(-2, 2), r.uniform(-3, 3)), col=jit(r, .16)); B.append(tuple(q)); c += 1
+    afloat(s); s.lamps, s.it["jalyn"] = [], []; del s.it["jalyn"]          # бұл жерде қайықтың шамы да сөніп қалған
+    def strew(parts, n, lo, hi, d0, gap, k, y=None, dmax=60, tilt=0., tries=60):
+        P = []
+        for _ in range(n * tries):
+            if len(P) >= n: break
+            q = V3(r.uniform(-8268, -8118), r.uniform(4698, 4934)); h, d = float(hgt(*q)), jol_far(*q)
+            if not lo < h < hi or not d0 < d < dmax or r.random() > math.exp(-max(0, d - 9) / 26) + .06 or any(math.hypot(q[0] - u, q[1] - v) < gap for u, v in P) or any(math.hypot(q[0] - u, q[1] - v) < 2.7 + gap * .2 for u, v in B): continue
+            P.append(tuple(q)); s.put(str(r.choice(parts)), *loc(*q), r.uniform(0, 360), r.uniform(*k), y=(h if y is None else y), tilt=(r.uniform(-tilt, tilt), r.uniform(-tilt, tilt)), col=jit(r, .16))
+        return P
+    T_ = strew(["quagash0", "quagash1", "quagash2"], 15, -.8, .5, 3.6, 13, (.75, 1.2), dmax=55, tilt=4); B += T_; n1 = len(strew(["qamys0", "qamys1", "qamys2"], 190, -.75, .12, 1.75, 1.5, (.72, 1.25), y=0., tilt=3)); n2 = len(strew(["tungiyq0", "tungiyq1"], 62, -3, -.22, 2.3, 2.4, (.8, 1.35), y=.012))
+    s.extra.update(way=np.round([v for i in range(0, len(S), 4) for v in (S[i, 0], top(i * .25), S[i, 1])], 2).tolist(), sham=lamps, near=near, end=np.round([E_[0], DECK, E_[1], a], 3).tolist(), bed=np.round([bed[0], AFLOAT + .072, bed[1], a + 84], 3).tolist()); say("Ұйқы батпағы: жол", round(L), "м, қайық", len(near) // 5, "+", c, "қамыс", n1, "жапырақ", n2)
+def tuiyqport(): s = Site("tuiyqport", R=130); s.put("belfry", 0, 0, 12, y=-2.2, tilt=(4, -6)); P = around(s, ["sunk0", "sunk1", "sunk2"], 30, 16, 122, gap=14.5, ok=lambda x, z: s.h(x, z) < 1.2, tilt=9); [it.__setitem__(7, float(-1.8 - s.r.uniform(0, 3.6))) for k in ("sunk0", "sunk1", "sunk2") for it in s.it.get(k, [])]; around(s, list(BEDS), 7, 10, 90, ok=water_ok(s), dy=0); afloat(s)
 # ================================================================ шөл
 def shynyqala():
     s = Site("shynyqala"); s.put("obelisk", 0, 0, 0, 1.7, base="mid"); n, g, S = town(s, ["sand0", "sand1", "sand2", "sand3"], [3, 2.6, 2, 2], 112, False, 26, (.44, .76), fillers=420, extra=4, deco=("crates", "barrels", "stall", "stall")); [s.put("stall", *P2(a, 19), a + 180, base="mid", col=(.6 + .3 * (i % 3), 1.0, 1.2 - .2 * (i % 4))) for i, a in enumerate(np.arange(0, 360, 30))]; [s.put("obelisk", *P2(a + o, 114), a, base="mid") for a in g for o in (-5, 5)]; say("Айнабазар", n)
@@ -317,7 +362,7 @@ def streets():
         for P, w in s.paths: q = np.round(((P + (16500, 8000)) / 2.5) * 16).astype("i4"); cv2.polylines(m, [q.reshape(-1, 1, 2)], False, 255, max(1, int(round(w / 2.5))), cv2.LINE_AA, 4)
     np.save(CACHE / "street.npy", cv2.resize(m, (6600, 3200), interpolation=cv2.INTER_AREA))
 def main():
-    for f in (ordatas, eskikopir, tuzaqala, sarqyt, ushyrau, farms, bridges, atagash, tasqaqpa, aiday, qaqpatau, saghat, korikti, tuime, iyq, alaqan, turegel, jelqala, oshaq, tynyq, aqjar, shamq, kesh, beacons, tuspaq, qaiyqtar, tuiyqport, shynyqala, shaiqas, suiek, atbazar, janartau, tottemir, qyraukent, algashqy, aiazana, jetikapitan, tynyshtyq, qashqyn, qoishy, jaga, lager, ungir, argy, adal, pillars, jangyryq, shatqal, qyzyl, samuryq, qauyrsyn): f()
+    for f in (ordatas, eskikopir, tuzaqala, sarqyt, ushyrau, farms, bridges, atagash, tasqaqpa, aiday, qaqpatau, saghat, korikti, tuime, iyq, alaqan, turegel, jelqala, oshaq, tynyq, aqjar, shamq, kesh, beacons, tuspaq, qaiyqtar, uiqy, tuiyqport, shynyqala, shaiqas, suiek, atbazar, janartau, tottemir, qyraukent, algashqy, aiazana, jetikapitan, tynyshtyq, qashqyn, qoishy, jaga, lager, ungir, argy, adal, pillars, jangyryq, shatqal, qyzyl, samuryq, qauyrsyn): f()
     b, J = bytearray(), {}; reg = np.frombuffer((DATA / "region.dat").read_bytes(), "u1").reshape(800, 1650); tot = 0
     def put(a): a = np.round(np.asarray(a, "f8") * 1024) / 1024; o = len(b); b.extend(a.astype("<f4").tobytes()); return o
     # бір шаршыдағы (128 м) бірдей бөлшектер бір топ болады: алыстағысы жеңілге ауысады, көрінбейтіні салынбайды
@@ -327,6 +372,6 @@ def main():
             for q in L: g.setdefault((part, int(q[3] // 128), int(q[11] // 128)), []).append(q)
         L = []
         for (part, _, _), Q in g.items(): a = np.array(Q); m = MET[part]; r_ = max(np.abs(m["lo"] + m["hi"]).max() * np.abs(a[:, [0, 1, 2, 4, 5, 6, 8, 9, 10]]).max(), 1); lo, hi = a[:, [3, 7, 11]].min(0) - r_, a[:, [3, 7, 11]].max(0) + r_; L.append([part, put(a), len(a), *np.round(lo).astype(int).tolist(), *np.round(hi).astype(int).tolist()]); tot += len(a)
-        rg = int(reg[min(799, max(0, int((s.cz + 8000) / 20))), min(1649, max(0, int((s.cx + 16500) / 20)))]); J[id_] = dict(g=L, land=RID[rg - 1] if rg else PL.get(id_, {}).get("land", ""), lamps=[put(s.lamps), len(s.lamps)], fires=[put(s.fires), len(s.fires)], smokes=[put(s.smokes), len(s.smokes)], c=[round(s.cx, 1), round(s.cz, 1)], r=s.R, walk=[np.round(P, 1).ravel().tolist() for P, w_ in s.paths if w_ < 20 and len(P) > 1 and id_ not in ('eskikopir',)] + [np.round(P, 1).ravel().tolist() for P, w_ in s.paths[1:] if w_ < 20 and len(P) > 1 and id_ == 'eskikopir'], leaf=[put(s.leaf), len(s.leaf)])
+        rg = int(reg[min(799, max(0, int((s.cz + 8000) / 20))), min(1649, max(0, int((s.cx + 16500) / 20)))]); J[id_] = dict(g=L, land=RID[rg - 1] if rg else PL.get(id_, {}).get("land", ""), lamps=[put(s.lamps), len(s.lamps)], fires=[put(s.fires), len(s.fires)], smokes=[put(s.smokes), len(s.smokes)], c=[round(s.cx, 1), round(s.cz, 1)], r=s.R, walk=[np.round(P, 1).ravel().tolist() for P, w_ in s.paths if w_ < 20 and len(P) > 1 and id_ not in ('eskikopir',)] + [np.round(P, 1).ravel().tolist() for P, w_ in s.paths[1:] if w_ < 20 and len(P) > 1 and id_ == 'eskikopir'], leaf=[put(s.leaf), len(s.leaf)], **s.extra)
     raw = bytes(b); (DATA / "places.dat").write_bytes(zlib.compress(raw, 9)); (DATA / "places.json").write_text(json.dumps(dict(size=len(raw), sites=J), separators=(",", ":"))); np.save(CACHE / "extra.npy", np.array(TREES, "f8")); streets(); say("барлығы", tot, "зат,", sum(len(j["g"]) for j in J.values()), "топ,", round(len(zlib.compress(raw, 9)) / 1e6, 2), "МБ; ағаш", len(TREES))
 if __name__ == "__main__": main()

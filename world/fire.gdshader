@@ -14,7 +14,7 @@ void fragment() {
 	if (cu.x < .5) {          // бес тіл: ортасы биік, шеттері аласа, әрқайсысы өзінше тербеледі
 		float t = wind.w * 1.9 + sd * 40., k = 0., hot = 0.;
 		for (int i = 0; i < 5; i++) {
-			float q = float(i) - 2., h = hash12(vec2(sd * 31., q + 7.)), top_ = (1. - abs(q) * .23) * (.80 + .20 * sin(t * (1.3 + h) + q * 2.4)), y = (1. - UV.y) / top_; if (y > 1.) continue;
+			float q = float(i) - 2., h = hash12(vec2(sd * 31., q + 7.)), top_ = (1. - abs(q) * .23) * (.80 + .20 * sin(t * (1.3 + h) + q * 2.4)), y = max(1. - UV.y, 0.) / top_; if (y > 1.) continue;
 			float n = vnoise(vec2(p.x * 2.6 + h * 9., y * 2.2 - t * 1.7)) * .6 + vnoise(vec2(p.x * 6.5 + h * 5., y * 5. - t * 3.1)) * .4, x = p.x - q * .20 * (1. - y * .55) - (h - .5) * .12 + (n - .5) * .62 * y;
 			float w = mix(.30, .03, pow(y, .85)), a = smoothstep(w, w * .1, abs(x)) * smoothstep(1., .62, y + (1. - n) * .30); k = 1. - (1. - k) * (1. - a); hot = max(hot, a * (1. - y * .8));
 		}

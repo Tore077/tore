@@ -460,6 +460,8 @@ func _pace(dt: float) -> void:
 ## Сынақ: --shots=аты:x,z,биіктік,бағыт,еңіс,сағат;... --out=қалта (x,z карта бірлігімен, биіктік жерден, м)
 func _shots() -> void:
 	day.env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	day.murk = float(args.get("murk", "0"))                   # сынақ: --murk=.05 қою тұман, --dream түстің аспаны
+	day.dream = 1.0 if args.has("dream") else 0.0
 	for n in args.get("hide", "").split(",", false):          # сынақ: --hide=storm,fall
 		get(n).visible = false
 	var out: String = args.get("out", "/tmp/shots")

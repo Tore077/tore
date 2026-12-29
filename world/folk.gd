@@ -13,7 +13,9 @@ const IDLE := 50
 const TALK := 67
 const FOLD := 84
 const BOW := 101          # 101 тік тұрып иілу, 102 тізе бүгу
-const ROWS := 103
+const LIE := 103          # ұйықтап жатыр: 103 қолы кеудесінде, 104 бір қолы ғана кеудесінде
+const ROWS := 105
+const SLEEPY := ["m0", "f0", "m1", "e0", "f1", "m2", "d0", "f0", "e1", "k0", "m0", "f1", "d1", "g1"]          # қайықта ұйықтап жатқандар: әр халықтан
 const NEAR := 24.0
 const FAR := 68.0
 static var _kind := {}
@@ -38,23 +40,53 @@ static func kind(who: String) -> Dictionary:
 			_row(img, d.bones, a, b, _still(k, i / 16.0))
 	_row(img, d.bones, a, b, _still(BOW, 0.0))
 	_row(img, d.bones, a, b, _still(BOW + 1, 0.0))
+	for i in 2:                               # аяғы төменірек: кең көйлек көрпеден шығып тұрмасын
+		_row(img, d.bones, a, b, _still(LIE + i, 0.0), -1e6, Transform3D(Basis(Vector3.RIGHT, PI / 2 - .165 / a.head.y), Vector3(0, -.056, 0)))
 	var pic := Image.create_from_data(51, ROWS, false, Image.FORMAT_RGBAF, img.to_byte_array())
 	pic.convert(Image.FORMAT_RGBAH)
 	var r := 0
 	for i in 4:
 		if KIN[i].has(who):
 			r = i
-	var m := WLook.other("folk", {pic = load("res://world/data/crowd/%s.webp" % who), relief = load("res://world/data/crowd/%s_n.webp" % who), light_map = load("res://world/data/light.png"), bones = ImageTexture.create_from_image(pic), rows = float(ROWS), last = float(BOW), race = r, grey = GREY.get(who, 0.0)})
+	var m := WLook.other("folk", {pic = load("res://world/data/crowd/%s.webp" % who), relief = load("res://world/data/crowd/%s_n.webp" % who), light_map = load("res://world/data/light.png"), bones = ImageTexture.create_from_image(pic), rows = float(ROWS), last = float(BOW), race = r, grey = GREY.get(who, 0.0), lid = _lid(who)})
 	var l := Vector2(a.thighL.distance_to(a.shinL), a.shinL.distance_to(a.footL))
-	_kind[who] = {race = r, mat = m, size = SIZE.get(who, 1.0), walk = WRig.stride(l.x, l.y, 0.0), run = WRig.stride(l.x, l.y, 1.0), mesh = range(3).map(func(i): return WMesh.make("crowd", "%s_%d" % [who, i], {folk = m}))}
+	_kind[who] = {race = r, mat = m, size = SIZE.get(who, 1.0), walk = WRig.stride(l.x, l.y, 0.0), run = WRig.stride(l.x, l.y, 1.0), tall = a.head.y + .075, mesh = range(3).map(func(i): return WMesh.make("crowd", "%s_%d" % [who, i], {folk = m}))}
 	return _kind[who]
 
+## Қабақтың түсі: ұйықтағанда көз алмасы осы түске боялады. Беттің көзге ең жақын терісінен алынады
+static func _lid(who: String) -> Vector3:
+	var m: Mesh = WMesh.make("crowd", who + "_0", {})
+	var a := m.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var eye := Vector3.ZERO
+	var n := 0
+	for i in v.size():
+		if int(c[i].r * 8.0 + .5) == 5 and v[i].x > 0.0:
+			eye += v[i]
+			n += 1
+	if n == 0:
+		return Vector3(.35, .22, .16)
+	eye = eye / n + Vector3(0, .016, -.012)
+	var best := -1
+	var bd := 1e9
+	for i in v.size():
+		if int(c[i].r * 8.0 + .5) == 3 and v[i].distance_squared_to(eye) < bd:
+			bd = v[i].distance_squared_to(eye)
+			best = i
+	var im: Image = (load("res://world/data/crowd/%s.webp" % who) as Texture2D).get_image()
+	if im.is_compressed():
+		im.decompress()
+	var q := im.get_pixel(clampi(int(u[best].x * im.get_width()), 0, im.get_width() - 1), clampi(int(u[best].y * im.get_height()), 0, im.get_height() - 1)).srgb_to_linear()
+	return Vector3(q.r, q.g, q.b)
+
 ## Бір қалыпты суреттің бір қатарына жазады. Бұрышы: Vector3 (сүйектің өз бұрылысы) не [бағыт, үсті] (кеудеге қарағандағы бағыт)
-static func _row(out: PackedFloat32Array, bones: Array, a: Dictionary, b: Dictionary, o: Dictionary, arc := -1e6) -> void:
+static func _row(out: PackedFloat32Array, bones: Array, a: Dictionary, b: Dictionary, o: Dictionary, arc := -1e6, root: Variant = null) -> void:
 	var g := {}
-	var lift := maxf(WRig.pin(o, a, b), arc)
+	var base: Transform3D = root if root != null else Transform3D(Basis(), Vector3(0, maxf(WRig.pin(o, a, b), arc), 0))
 	for k in bones:
-		var up: Transform3D = g[k.p] if k.p != null else Transform3D(Basis(), Vector3(0, lift, 0))
+		var up: Transform3D = g[k.p] if k.p != null else base
 		var at: Vector3 = up * (a[k.n] - (a[k.p] if k.p != null else Vector3.ZERO))
 		var q: Variant = o.get(k.n, Vector3.ZERO)
 		var t := Transform3D(up.basis * Basis.from_euler(q), at) if q is Vector3 else Transform3D(g.chest.basis * WRig._frame(q[0], q[1]) * WRig._frame(b[k.n] - a[k.n], Vector3.UP).inverse(), at)
@@ -82,6 +114,12 @@ static func _still(k: int, u: float) -> Dictionary:
 		o.foreL = [Vector3(-.90, .16, -.46), Vector3(0, 1, 0)]
 		o.armR = [Vector3(-.24, -1, -.56 - s * .01), Vector3(0, 0, -1)]
 		o.foreR = [Vector3(.92, .06, -.40), Vector3(0, 1, 0)]
+	elif k >= LIE:                             # арқасымен жатыр
+		o = {spine = Vector3(.04, 0, 0), chest = Vector3(.05, 0, 0), neck = Vector3(-.10, .06, 0), head = Vector3(-.10, .34 if k == LIE else -.52, .06), thighL = Vector3(.05, 0, -.03), shinL = Vector3(-.06, 0, 0), footL = Vector3(-.35, .1, 0), thighR = Vector3(.03, 0, .04), shinR = Vector3(-.03, 0, 0), footR = Vector3(-.38, -.15, 0),
+			armL = [Vector3(.26, -1, -.10), Vector3(0, 0, -1)], foreL = [Vector3(-.74, .46, -.52), Vector3(0, 1, 0)], armR = [Vector3(-.26, -1, -.10), Vector3(0, 0, -1)], foreR = [Vector3(.78, .30, -.56), Vector3(0, 1, 0)]}
+		if k > LIE:
+			o.armR = Vector3(.05, 0, .10)
+			o.foreR = Vector3(.10, 0, 0)
 	elif k == BOW:
 		o.merge({hips = Vector3(-.22, 0, 0), spine = Vector3(-.34, 0, 0), chest = Vector3(-.26, 0, 0), neck = Vector3(-.16, 0, 0), head = Vector3(-.22, 0, 0), thighL = Vector3(.22, 0, 0), thighR = Vector3(.24, 0, 0), shinL = Vector3(-.06, 0, 0), shinR = Vector3(-.08, 0, 0), footL = Vector3(.06, 0, 0), footR = Vector3(.06, 0, 0),
 			armL = Vector3(.72, 0, -.16), foreL = Vector3(.12, 0, 0), armR = Vector3(.62, 0, .10), foreR = Vector3(1.85, 0, .75)}, true)
@@ -92,6 +130,7 @@ static func _still(k: int, u: float) -> Dictionary:
 
 var g: WGround
 var sites := []
+var beds := []                          # қайықтардағы ұйықтап жатқандар: {at, r, b: [x, y, z, қайықтың бұрышы]...}
 var now := ""
 var men := []
 var sets := {}
@@ -103,6 +142,8 @@ func setup(ground: WGround, places: WPlaces) -> void:
 	g = ground
 	for id in places.idx.sites:
 		var s: Dictionary = places.idx.sites[id]
+		if s.has("beds"):
+			beds.append({at = Vector2(s.c[0], s.c[1]), r = float(s.r) + 40.0, b = PackedFloat32Array(s.beds)})
 		if s.has("walk") and s.walk.size():
 			sites.append({id = id, land = s.land, at = Vector2(s.c[0], s.c[1]), r = float(s.r), walk = s.walk})
 
@@ -202,6 +243,9 @@ func follow(p: Vector3, dt: float, night: float) -> void:
 			var co := cos(q.yaw) * size
 			var si := sin(q.yaw) * size
 			b[q.kind][j].append_array([co, 0, si, at.x, 0, size, 0, y, -si, 0, co, at.y, q.hue, q.ph, float(q.act), -smoothstep(0.0, 1.0, bow)])
+	for s in beds:
+		if Vector2(p.x, p.z).distance_to(s.at) < s.r + 110.0:
+			_asleep(s.b, p, b)
 	for who in b:
 		_trio(who)
 	for who in sets:
@@ -212,6 +256,24 @@ func follow(p: Vector3, dt: float, night: float) -> void:
 			if x.size():
 				x.resize(most * 16)
 				mm.buffer = x
+
+## Қайықта ұйықтап жатқандар: көзі жұмулы, көрпенің астында
+func _asleep(L: PackedFloat32Array, p: Vector3, b: Dictionary) -> void:
+	for i in range(0, L.size(), 4):
+		var at := Vector3(L[i], L[i + 1], L[i + 2])
+		var l := at.distance_to(p)
+		if l > 110.0:
+			continue
+		var h := fposmod(sin(at.x * 12.9898 + at.z * 78.233) * 43758.5453, 1.0)
+		var who: String = SLEEPY[int(h * 997.0) % SLEEPY.size()]
+		var f: Dictionary = kind(who)
+		var size: float = f.size
+		var a := deg_to_rad(L[i + 3]) + PI
+		var co := cos(a) * size
+		var si := sin(a) * size
+		if not b.has(who):
+			b[who] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+		b[who][0 if l < 14.0 else 1 if l < 40.0 else 2].append_array([co, 0, si, at.x - si * f.tall, 0, size, 0, at.y, -si, 0, co, at.z - co * f.tall, h, 0.0, float(LIE + int(h * 61.0) % 2), 0.0])
 
 func _fill(s: Dictionary) -> void:
 	var r := RandomNumberGenerator.new()

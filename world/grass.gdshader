@@ -33,7 +33,7 @@ void fragment() {
 		a *= mix(.40, 1.16, smoothstep(0., .85, t_)); a = mix(a, a * vec3(1.12, 1.06, .74), t_ * t_ * .5); a = mix(a, col, head_);
 	}
 	float dim = 1. - clamp(sun_dir.y * 6. + .5, 0., 1.); a = mix(a, vec3(dot(a, vec3(.30, .55, .15))) * vec3(.92, 1., .84), dim * .62);          // түнде көз түсті нашар ажыратады: шөп жасыл шамдай жанбасын
-	ALBEDO = a; if (!FRONT_FACING) NORMAL = -NORMAL; NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0., 1., 0., 0.)).xyz, .46)); ROUGHNESS = woods > .5 ? .9 : .62; SPECULAR = (woods > .5 ? .06 : .3) * (1. - wood_ * .8); AO = ao_; AO_LIGHT_AFFECT = .55; EMISSION = mix(vec3(.10, .58, .52), vec3(.34, .60, .24), bl) * gl_ * pow(t_, 2.4) * .30;
+	ALBEDO = a; if (!FRONT_FACING) NORMAL = -NORMAL; NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0., 1., 0., 0.)).xyz, .46)); ROUGHNESS = woods > .5 ? .9 : .62; SPECULAR = (woods > .5 ? .06 : .3) * (1. - wood_ * .8); AO = ao_; AO_LIGHT_AFFECT = .55; EMISSION = mix(vec3(.10, .58, .52), vec3(.34, .60, .24), bl) * gl_ * pow(max(t_, 0.), 2.4) * .30;          // t_ сабақтың түбінде сәл теріс болып кетеді (MSAA): онсыз қара нүкте мен ақ дақ шығады
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT), s = LIGHT_IS_DIRECTIONAL ? sh : 1.; float back = pow(clamp(dot(-VIEW, LIGHT), 0., 1.), 4.); vec3 l = LIGHT_COLOR * ATTENUATION * s;

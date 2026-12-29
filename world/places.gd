@@ -10,7 +10,8 @@ const SKIN := {     # өлке: тасының реңкі, үстіне жата
 	aral = [Color(1.05, 1.0, .90), Color(.42, .48, .24, .12), Color(.46, .40, .28)], tylsym = [Color(.95, .97, .94), Color(.33, .44, .25, .30), Color(.28, .28, .19)],
 	griffin = [Color(1.30, 1.22, 1.06), Color(.44, .46, .28, .55), Color(.44, .39, .29)], pyraq = [Color(1.05, 1.0, .98), Color(.48, .40, .36, .15), Color(.40, .33, .28)],
 	wyvern = [Color(1.45, .94, .66), Color(.62, .44, .29, .22), Color(.48, .32, .21)], ajdar = [Color(.74, .80, .92), Color(.33, .35, .30, .25), Color(.22, .22, .22)], qus = [Color(.92, .94, .86), Color(.27, .37, .16, .75), Color(.22, .23, .14)]}
-const SOFT := ["streamer", "mastpole", "flag14", "hay", "dream0", "dream1", "dream2", "dream3", "dream4", "stepb_"]
+const SOFT := ["streamer", "mastpole", "flag14", "hay", "dream0", "dream1", "dream2", "dream3", "dream4", "stepb_", "qamys0", "qamys1", "qamys2", "tungiyq0", "tungiyq1", "jalyn", "quagash0", "quagash1", "quagash2"]
+const PLAIN := ["jol0", "jol1", "jol2", "alan", "qaiyqs0", "qaiyqs1", "qaiyqs2", "qaiyqs3"]          # қатты денесі жеңіл моделінен: аяқ тақтайдың арасына түспейді
 var cave := Vector4(0, -9999, 0, 1)
 var g: WGround
 var idx: Dictionary
@@ -233,7 +234,7 @@ func _solid(p: Vector3) -> void:
 
 func _shape(part: String) -> Shape3D:
 	for k in meshes:
-		if k.begins_with(part + "/"):
+		if k.begins_with(part + ("~/" if part in PLAIN else "/")):
 			var s: ConcavePolygonShape3D = meshes[k].create_trimesh_shape()
 			s.backface_collision = true
 			return s
