@@ -62,6 +62,8 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 - `world/data/`: `tools/world/` есептеп шығарған дайын мәлімет (биіктік, бояу, модельдер, орындар).
 - `tools/world/`: әлемді жасайтын Python. Реті: `coast → relief → ground → ground2 → pack → props → places → paint → pack → scatter`,
   бөлек: `tiles, skins, skynoise, treepack, wyrm, beings, folk, sounds`. Аралық файлдары `build/world/` ішінде.
+  `people.py` (адамдар, MakeHuman) пен `sew.py` (шапан, жаға, бұрым), `leaves.py` (жапырақ пен орман өсімдігі), `walls.py` (үйдің сегіз материалы), `texts.py` (атлас мәтіні ғана өзгерсе).
+- `skin.gdshader`, `person.gdshader`, `hair.gdshader`: адамның терісі, киімі, шашы (денесін `look.gd` құрайды, `rig.gd` қозғайды). `world/fx.gd`: кино әсерлері (күн сәулесі, шаң, кино түсі), әрқайсысының баптауда қосқышы бар, тексеру: `--auto=aser`.
 - `atlas/`: әлем картасы (`world.js` ішінде барлық орынның мәтіні).
 - `unreal/`: Unreal жобасының жоспары, тексерілмеген.
 - `world/CREDITS.txt`: бөгде материалдар мен олардың лицензиясы.
@@ -101,4 +103,4 @@ xvfb-run godot --path . --rendering-method gl_compatibility res://tests/input1.t
 Ескі әлемді суретке түсіру: `tests/look.sh GODOT ҚАЛТА faces|world|more 1`
 
 Белгілі бір жерді суретке түсіру: `godot --path . res://world/world.tscn -- "--shots=аты:x,y,биіктік,бағыт,еңіс,сағат" --out=ҚАЛТА`
-(x, y карта бірлігімен, 1 бірлік = 10 м).
+(x, y карта бірлігімен, 1 бірлік = 10 м). Соңына `,3,фаза` қоссаң, қасында Ерен тұрады. Қосымшасы: `--no=rays,dust,film` әсерлерді өшіреді, `--load` үшбұрыш санын жазады, `--q=0..3` сапа, `--still --dist=2.4` жақын кадр.
