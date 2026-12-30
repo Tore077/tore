@@ -588,7 +588,8 @@ func _bell() -> void:
 	t.shot(low + bb * Vector3(-1.55, 1.75, 1.75), low + bb * Vector3(.05, .05, .0), 46)                    # баланың өзі, торы, садағы
 	await t.wait(.8)
 	t.mark("бала")
-	await t.say(Story3.T.boy.slice(0, 2))
+	await t.say(Story3.T.boy.slice(0, 1), true)          # торы көрініп тұрсын
+	await t.say(Story3.T.boy.slice(1, 2))
 	var head := boat + bb * Vector3(0, .16, -1.40)
 	t.shot(head + bb * Vector3(-.80, .95, .95), head + bb * Vector3(.06, .02, .22), 38)                      # беті
 	await t.say(Story3.T.boy.slice(2))
@@ -1220,12 +1221,12 @@ func _faces() -> void:
 	await t.say(Story3.T.truth.slice(3, 4))
 	await _drift(o(D_, .15, 3.1, 1.25), o(D_, .02, .5, 1.50), 38, o(D_, .12, 2.6, 1.28))
 	t.mark("шындық")
-	await t.say(Story3.T.truth.slice(4, 5))
+	await t.say(Story3.T.truth.slice(4, 5), true)          # кадрда ата-анасы
 	_baby_to(o(D_, 2.3, 6.6), o(D_, 0, 2.6))                                             # балапан Ереннің үстінен еңкейеді
 	t.shot(o(D_, -1.60, 1.50, 1.00), o(D_, .45, 3.7, 1.42), 48)
-	await t.say(Story3.T.truth.slice(5, 6))
+	await t.say(Story3.T.truth.slice(5, 6), true)
 	await _drift(o(D_, .12, 2.7, 1.30), o(D_, .02, .5, 1.52), 34, o(D_, .08, 2.1, 1.34))
-	await t.say(Story3.T.truth.slice(6))
+	await t.say(Story3.T.truth.slice(6), true)
 	_baby_to(o(D_, 6.4, -4.0), o(D_, 0, 2.0))
 	t.shot(o(D_, 1.7, 5.0, 1.6), o(D_, -1.4, 1.6, 1.45), 50)
 	await t.say(Story3.T.offer)
@@ -1496,7 +1497,7 @@ func wake() -> void:
 	await t.wait(.6)
 	await t.say(Story3.T.free.slice(0, 1))
 	# Торды ашады: балапан Ереннің иығына қайтады
-	t.sfx("whoosh", 1.5, -10)
+	t.sfx("dodge", 1.3, -10)
 	arm = {R = null, L = null}
 	spark.visible = false
 	net.visible = false

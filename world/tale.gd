@@ -1522,7 +1522,7 @@ func _frolic() -> void:
 	while true:
 		way = baby.position
 		baby_spot = baby.position if near(baby.position, 2.2) else hero.global_position + hero.global_basis.z * 1.0
-		var here: bool = near(baby.position, 2.0) and not ui.chat.visible          # сөзі айтылып бітсін
+		var here: bool = near(baby.position, 2.0) and ui.chat.text == ""          # сөзі айтылып бітсін
 		hint("E   иыққа отырғызу" if here else "")
 		if here and used:
 			break
@@ -1987,7 +1987,6 @@ func _arrive(b: WFoe) -> void:
 	if w.args.has("stage"):
 		b.hp = b.floor_hp + 1.0
 	sfx("roar", .6, 4.0)
-	bark("boss")
 	aim("boss")
 	var eye := hero.global_position + Vector3(0, 1.9, 0) + flat(hero.global_position - b.position).normalized() * 3.2
 	var t := 0.0

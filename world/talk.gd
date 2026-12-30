@@ -156,7 +156,7 @@ func tick(dt: float) -> void:
 		if chat.text != "" and not talking:
 			voice[1] = ""
 		chat.text = ""
-		if queue and not talking and not asking:
+		if queue and not talking and not asking and want_bars < .5:          # кино кадрында жазу көрінбейді: сөз соның соңын күтеді
 			var q: Array = queue.pop_front()
 			chat.text = "%s: %s" % q.slice(0, 2)
 			_voice(q[0], q[1], q[2] if q.size() > 2 else "")

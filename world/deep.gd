@@ -942,7 +942,6 @@ func _dawn(pick: int) -> void:
 	await t.wait(1.8)
 	t.mark("dawn")
 	await t.say(Story2.PRICE[pick][3])
-	t.shot(t.hero.global_position + out * 2.7 + Vector3(0, 1.8, 0), t.hero.global_position + Vector3(0, 1.58, 0), 40)
 	await t.say(Story2.T.forgot)
 	t.shot(f.call(.6, 16.9) + Vector3(0, 1.5, 0), f.call(.65, 13.8) + Vector3(0, 1.12, 0), 38)          # үшеуі бірге
 	await t.say(Story2.T.join)

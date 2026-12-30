@@ -9,6 +9,8 @@ var t: WTale
 var home = null                      # көріністің өз кадры
 var side := Vector3.ZERO             # камера екі адамның бір жағында ғана жүреді: көрермен кім қайда тұрғанын шатастырмасын
 var last: Node3D = null
+var _mine = null                     # өзіміз қойған кадр, сол кезде сөйлеген адамның орны
+var _at := Vector3.ZERO
 var _late := []                      # [қашан, кім, сөздің нөмірі]: кадр ауысуы кейінге қалды
 var wide := false                     # әдейі алыс кадр: бетке жақындамайды
 var press := Vector4.ZERO
@@ -66,6 +68,13 @@ func tick() -> void:
 		_late = []
 		if home != null and is_same(t.cine, home) and t.ui.voice_id == q[2] and is_instance_valid(q[1]):
 			_cut(q[1])
+	if last is WEren and is_same(t.cine, _mine):          # жүріп келе жатып сөйлесе, камера да қатар жүреді
+		var v := WTale.flat(last.global_position - _at)
+		_at = last.global_position
+		t.cine.pos += v
+		t.cine.look += v
+		if t._cin:
+			t._cin.p += v
 
 func _cut(m: Node3D) -> void:
 	_turn(m)
@@ -73,6 +82,8 @@ func _cut(m: Node3D) -> void:
 	if c == null:
 		return
 	last = m
+	_mine = c
+	_at = m.global_position
 	t.cine = c
 	t._cin = {p = c.pos + (c.pos - c.look) * .09, d = (c.look - c.pos).normalized(), f = c.fov}          # сөйлеп болғанша білінбей жақындай береді
 	if not t.w.inside:          # жақын кадрда шөп бетті жаппасын
@@ -91,7 +102,7 @@ static func front(m: Node3D) -> Vector3:
 	return Vector3(d.x, 0, d.z).normalized()
 
 ## Осы кадрда сөйлеген адамның беті анық көріне ме
-func _seen(c: Dictionary, m: Node3D, big: float) -> bool:
+func _seen(c: Dictionary, m: Node3D, big: float, side_ := .10) -> bool:
 	if _perched() and m in [t.hero, t.baby]:          # екеуі бір кадрда: Ерен де бетімен тұрсын, балапанның басы оны жаппасын
 		var v: Vector3 = (c.pos - face(t.hero)).normalized()
 		if front(t.hero).dot(v) < .10 or t.hero.global_basis.x.normalized().dot(v) > .50:
@@ -101,12 +112,20 @@ func _seen(c: Dictionary, m: Node3D, big: float) -> bool:
 	var h := tan(deg_to_rad(c.fov) * .5)
 	var tall: float = .24 * size(m) / (2.0 * d.length() * h)
 	var wide := rad_to_deg(atan(1.70 * h))
-	return tall > big and rad_to_deg(d.angle_to(c.look - c.pos)) < wide and front(m).dot(-d.normalized()) > .10
+	return tall > big and rad_to_deg(d.angle_to(c.look - c.pos)) < wide and front(m).dot(-d.normalized()) > (side_ if m is WEren else -.35)          # айдаһар қырынан да әдемі
 
 ## Тексеру үшін (бот): сөйлеген адамның беті дәл қазір кадрда көрініп тұр ма
 func shown(m: Node3D) -> bool:
 	var c: Camera3D = t.w.cam
-	return _seen({pos = c.global_position, look = c.global_position - c.global_basis.z, fov = c.fov}, m, .035) and _block(m, face(m), c.global_position, _others(m)) < 5.0
+	return _seen({pos = c.global_position, look = c.global_position - c.global_basis.z, fov = c.fov}, m, .035, -.05) and _block(m, face(m), c.global_position, _others(m)) < 5.0
+
+## Көрінбесе, неге көрінбей тұр
+func why(m: Node3D) -> String:
+	var c: Camera3D = t.w.cam
+	var f := face(m)
+	var d: Vector3 = f - c.global_position
+	return "%s: биіктігі %.3f, шеттен %d°, бетінің қарауы %.2f, жабуы %.0f, өз кадры %s, қашықтығы %.1f" % ["бетке жақындады" if last == m else "жақындамады", .24 * size(m) / (2.0 * d.length() * tan(deg_to_rad(c.fov) * .5)),
+		rad_to_deg(d.angle_to(-c.global_basis.z)), front(m).dot(-d.normalized()), _block(m, f, c.global_position, _others(m)), "көрінеді" if home != null and _seen(home, m, BIG) else "көрінбейді", d.length()]
 
 func _others(m: Node3D) -> Array:
 	var o: Array = t.people().filter(func(q): return q != m and q.is_visible_in_tree())
@@ -123,7 +142,7 @@ func _to(m: Node3D) -> Node3D:
 	return null
 
 func _perched() -> bool:
-	return t.baby != null and t.baby_at == "shoulder"
+	return t.baby != null and t.baby_at == "shoulder" and not t.baby_hold.is_valid()
 
 ## Ойыншы әңгімеге теріс қарап келіп қалса, Ерен кадр ауысқан сәтте сөйлескен адамына бұрылып тұрады
 func _turn(m: Node3D) -> void:
@@ -237,6 +256,8 @@ func _block(m: Node3D, f: Vector3, p: Vector3, o: Array) -> float:
 		var at: Vector3 = q.global_position
 		var big: float = .50 if q is WEren else maxf(q.size * 3.0, .12)
 		var top: float = at.y + (q.rig.rest.head.y * q.rig.scale.y + .28 if q is WEren else q.size * 3.0)
+		if q is WEren and q.rig.nap > .5:          # жатқан адам камераға кедергі емес
+			top = at.y + .5
 		var v := WTale.flat(p - f)
 		var h := clampf(WTale.flat(at - f).dot(v) / maxf(v.length_squared(), .001), 0.0, 1.0)
 		var n := f.lerp(p, h)

@@ -479,7 +479,7 @@ func _story() -> void:
 	var told_nan := false
 	var line_id := 0
 	var line_at := -9
-	var said := [0, "", 0, 0, 0, 0]          # сөздің нөмірі, өзі, қанша кадр айтылды, соның қаншасында жазуы көрінді; кино кадрында қанша айтылды, қаншасында беті көрінді
+	var said := [0, "", 0, 0, 0, 0, ""]          # сөздің нөмірі, өзі, қанша кадр айтылды, соның қаншасында жазуы көрінді; кино кадрында қанша айтылды, қаншасында беті көрінді
 	var hidden := []
 	var faceless := []
 	while is_instance_valid(t) and w.tale == t and n < 36000:
@@ -492,14 +492,16 @@ func _story() -> void:
 			if said[2] > 20 and said[3] < said[2] * .5:
 				hidden.append(said[1])
 			if said[4] > 15 and said[5] < said[4] * .4:
-				faceless.append(said[1])
-			said = [t.ui.voice_id, "%s: %s" % [t.ui.voice[0], t.ui.voice[1]], 0, 0, 0, 0]
+				faceless.append(said[1] + said[6])
+			said = [t.ui.voice_id, "%s: %s" % [t.ui.voice[0], t.ui.voice[1]], 0, 0, 0, 0, ""]
 		if t.ui.voice[1] != "":
 			said[2] += 1
 			said[3] += int(t.ui.talking and t.ui.line.visible or t.ui.chat.visible and t.ui.chat.text != "")
 			if t.ui.talking and t.cine and not t.lens.wide and t.time - t.shot_t > WLens.FRESH + .1 and is_instance_valid(t.speech.who):
 				said[4] += 1
 				said[5] += int(t.lens.shown(t.speech.who))
+				if said[4] % 12 == 0 and not t.lens.shown(t.speech.who):
+					said[6] = " [%s]" % t.lens.why(t.speech.who)
 		if w.args.has("one") and t.scene != from and t.scene != "":      # бір ғана көрініс: --one
 			ok(true, "%s өтті, %d с" % [from, n / 30])
 			ok(hidden.is_empty(), "айтылған сөздің бәрі экранда көрінді" if hidden.is_empty() else "экранда көрінбеген сөз: %s" % [hidden])
@@ -529,10 +531,10 @@ func _story() -> void:
 						m = ev - int(q * 30.0) + n
 				if not left:                      # соңғы сурет түсті: қалғанын ойнап отырмайды
 					return
-			if w.args.has("lines"):               # --lines: айтылған әр сөзге бір сурет, сөздің жартысы өткенде
+			if w.args.has("lines"):               # --lines: айтылған әр сөзге бір сурет, сөздің жартысы өткенде; --lines=қозы,Иә.: осы сөзі барларға ғана
 				if t.ui.voice_id != line_id:
 					line_id = t.ui.voice_id
-					line_at = n + int((t.ui.voice[1].length() + 10) / 42.0 * 30.0 * .72) if t.ui.voice[1] != "" else -9
+					line_at = n + int((t.ui.voice[1].length() + 10) / 42.0 * 30.0 * .72) if t.ui.voice[1] != "" and (w.args.lines == "1" or Array(String(w.args.lines).split(",")).any(func(x): return x in t.ui.voice[1])) else -9
 				m = ev - 1 - (line_at - n) if line_at - n in [0, 1] else 0
 				if w.args.has("near"):            # --near=60: алысты салмайды, сурет бірнеше есе тез шығады
 					w.cam.far = minf(w.cam.far, float(w.args.near))
