@@ -3,7 +3,7 @@
 from common import *
 from sew import SM, UN, wind, grid
 from scipy.spatial import ConvexHull, cKDTree
-from scipy.ndimage import gaussian_filter1d, map_coordinates
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
 from scipy.interpolate import PchipInterpolator
 A = lambda *a: np.array(a, "f8"); X, Y, Z = A(1, 0, 0), A(0, 1, 0), A(0, 0, 1); D = np.radians
 class Girth:
@@ -80,14 +80,14 @@ def armour(S, B, NI):
     y0 = hy + .082
     for back in (0, 1):
         u, v = np.meshgrid(np.linspace(-1, 1, 53), np.linspace(0, 1, 30)); yt = yn - (.030 if back else .050) + .030 * np.abs(u) ** 1.7; y = y0 + (yt - y0) * v; k = SM(ya - .10, ya + .025, y); r = torso.r(y, back * np.pi); tm = 1.47 * (1 - k) + np.arcsin(np.clip(.118 / np.maximum(r, .119), 0, 1)) * k; t = u * tm
-        off = .013 + .013 * SM(.09, 0, v) + (0 if back else .0085 * np.exp(-(t / .11) ** 2) * SM(0, .2, v) * SM(1.05, .7, v)); P = torso.at(y, t + back * np.pi, off); P = clear(P, tree, bp, bn, .008, it=4); w = lambda p: (lambda h: dict(spine=h * .6, hips=h * .0, chest=1 - h * .6))(SM(y0 + .10, y0 - .02, p[:, 1])); n = s.sheet("steel", P[::-1], (0, y0 + .2, 0), w, thick=.004, rim=.0036); n = n[::-1]
+        off = .013 + .013 * SM(.09, 0, v) + (0 if back else .0085 * np.exp(-(t / .11) ** 2) * SM(0, .2, v) * SM(1.05, .7, v)); P = torso.at(y, t + back * np.pi, off); P = P + gaussian_filter(clear(P, tree, bp, bn, .008, it=4) - P, (1.5, 2.5, 0), mode="nearest") * A(1, .2, 1); w = lambda p: (lambda h: dict(spine=h * .6, hips=h * .0, chest=1 - h * .6))(SM(y0 + .10, y0 - .02, p[:, 1])); n = s.sheet("steel", P[::-1], (0, y0 + .2, 0), w, thick=.004, rim=.0036); n = n[::-1]
         rv = [(3, j) for j in (3, 15, 37, 49)] + [(i, j) for i in (11, 17) for j in (2, 50)]; s.stud("brass", [P[i, j] + n[i, j] * .0004 for i, j in rv], [n[i, j] for i, j in rv], .0042, w)
     for e in (-1, 1):          # бүйіріндегі қайыстар
         for yy in (y0 + .055, y0 + .125): u, v = np.meshgrid(np.linspace(1.18, np.pi - 1.18, 11), np.linspace(-1, 1, 3)); P = torso.at(yy + v * .010, e * u, .0185); s.sheet("glove", P, (0, yy, 0), one("chest"), thick=.002, rim=0); s.stud("brass", [P[1, 2], P[1, 8]], [e * X, e * X], .005, one("chest"))
     # ---- мойын: қара жаға, үстінен болат алқа
     neck = Girth(bp[(limb < .1) & (b_("neck", "chest", "head") > .5)], (0, 0, J("neck")[2] - .012), Y, -Z, X, yn - .02, yn + .075, win=.012, soft=1.5); u = np.linspace(-np.pi, np.pi, 41); nk = lambda p: (lambda k: dict(chest=1 - k, neck=k))(SM(yn, yn + .06, p[:, 1]) * .7)
     v = np.linspace(0, 1, 8)[:, None]; P = neck.at(yn - .015 + v * .072 - .010 * np.cos(u)[None] * v, u[None], .0045 + .002 * np.sin(v * np.pi)); s.sheet("collar", P, (0, yn, neck.a[2]), nk, thick=.003, rim=.0028, ring=True, uvs=4)
-    v = np.linspace(0, 1, 10)[:, None]; g = SM(.15, 1, v); r = (neck.r(yn + .03, u)[None] + .011) * (1 - g) + g / np.sqrt((np.cos(u) / .100) ** 2 + (np.sin(u) / .122) ** 2)[None]; yy = yn + .036 - .004 * np.cos(u)[None] - v * .070 - g * (.026 * np.maximum(np.cos(u), 0) - .012 * np.sin(u) ** 2)[None]; P = neck.a + np.stack([np.sin(u)[None] * r, yy, -np.cos(u)[None] * r], -1); P[1:] = clear(P, tree, bp, bn, .007, it=1)[1:]; P[-3:] = clear(P[-3:], tree, bp, bn, .020, it=1); P[:, -1] = P[:, 0]; s.sheet("steel", P, (0, yn, neck.a[2]), nk, rim=.0032, ring=True)
+    v = np.linspace(0, 1, 10)[:, None]; g = SM(.15, 1, v); r = (neck.r(yn + .03, u)[None] + .011) * (1 - g) + g / np.sqrt((np.cos(u) / .100) ** 2 + (np.sin(u) / .122) ** 2)[None]; yy = yn + .036 - .004 * np.cos(u)[None] - v * .070 - g * (.026 * np.maximum(np.cos(u), 0) - .012 * np.sin(u) ** 2)[None]; P = neck.a + np.stack([np.sin(u)[None] * r, yy, -np.cos(u)[None] * r], -1); Q = P.copy(); Q[1:] = clear(P, tree, bp, bn, .007, it=1)[1:]; Q[-3:] = clear(Q[-3:], tree, bp, bn, .020, it=1); P[:, :-1] += gaussian_filter1d((Q - P)[:, :-1], 1.6, axis=1, mode="wrap"); P[:, -1] = P[:, 0]; s.sheet("steel", P, (0, yn, neck.a[2]), nk, rim=.0032, ring=True)
     # ---- иық: күмбез бен үш тақта
     for e, q in ((1, "L"), (-1, "R")):
         M = A(e, 1, 1); a, d = J("arm" + q) * M, UN((J("arm" + q, "b") - J("arm" + q)) * M); T_ = [0, .30, .55, 1.]; C = PchipInterpolator(T_, np.array([A(.108, a[1] + .012, a[2] + .004), A(a[0] - .012, a[1] + .004, a[2]), a + d * .015, a + d * .155])); nd = PchipInterpolator(T_, np.array([A(-.10, 1, 0), A(.30, .95, 0), A(.72, .68, 0), A(-d[1], d[0], 0)])); arm = Girth(bp[b_("arm" + q) > .5] * M, a, d, UN(np.cross(d, Z) * np.sign(np.cross(d, Z)[0])), Z, .02, .20, soft=2); h1 = float(arm.r(.13, 0.)) + .016; w1 = float(arm.r(.13, np.pi / 2)) + .016; H = PchipInterpolator(T_, [.058, .074, .078, h1]); Wd = PchipInterpolator(T_, [.058, .080, .086, w1]); F = PchipInterpolator(T_, D([52, 86, 98, 100]))
