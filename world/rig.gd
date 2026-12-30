@@ -77,7 +77,7 @@ func aim(want: Dictionary) -> Dictionary:
 
 ## Қолын нүктеге жеткізеді: иық пен шынтақтың бұрышын өзі есептейді.
 ## to: дененің өз осі бойынша (метр, алды -Z, L жағы +X). roll: алақанын бұрады, L үшін 1.6 алақаны жоғары, -1.6 төмен (R керісінше)
-func reach(side: String, to: Vector3, roll := 0.0) -> void:
+func reach(side: String, to: Vector3, roll := 0.0, pole := Vector3(.45, -1, .30)) -> void:          # pole: L жағының шынтағы қай жаққа қарайды
 	var a: Vector3 = rest["arm" + side]
 	var e0: Vector3 = rest["fore" + side]
 	var h0: Vector3 = rest["hand" + side]
@@ -86,7 +86,8 @@ func reach(side: String, to: Vector3, roll := 0.0) -> void:
 	var u := (to - a).normalized()
 	var l := clampf((to - a).length(), .14, la + lb - .004)
 	var x := (la * la + l * l - lb * lb) / (2.0 * l)
-	var pole := Vector3(.45 if side == "L" else -.45, -1, .30)          # шынтақ төмен әрі сыртқа қарайды
+	if side == "R":
+		pole.x = -pole.x
 	var e := a + u * x + (pole - u * pole.dot(u)).normalized() * sqrt(maxf(la * la - x * x, 0.0))
 	var q := Quaternion((e0 - a).normalized(), (e - a).normalized())
 	pose["arm" + side] = q

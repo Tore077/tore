@@ -61,7 +61,7 @@ def clear(P, tree, bp, bn, need, keep=0, it=6):
         d, i = tree.query(P); e = need - ((P - bp[i]) * bn[i]).sum(-1); m = (e > 0) & (d < .10); P = P.copy(); P[m] += bn[i][m] * e[m][:, None]
         if k < it - 1: Q = P.copy(); Q[1:-1, 1:-1] = P[1:-1, 1:-1] * .5 + (P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:]) * .125; P = Q
     return P
-SWORD = (A(.222, .085, -.045), (np.pi - .58, 0., .10))          # қылыштың белдегі орны: world/tale.gd ішіндегі HILT дәл осындай болсын
+SWORD = (A(.216, .020, -.070), (np.pi - .58, 0., -.05))          # қылыштың белдегі орны: world/tale.gd ішіндегі HILT дәл осындай болсын
 def euler(x, y, z): c, s = np.cos, np.sin; return np.array([[c(y), 0, s(y)], [0, 1, 0], [-s(y), 0, c(y)]]) @ np.array([[1, 0, 0], [0, c(x), -s(x)], [0, s(x), c(x)]]) @ np.array([[c(z), -s(z), 0], [s(z), c(z), 0], [0, 0, 1]])
 def armour(S, B, NI):
     """S: people.py шығарған бөліктер, B: сүйектер. Қайтарады: жаңа бөліктер"""
@@ -122,7 +122,7 @@ def armour(S, B, NI):
     s.stud("brass", [c - Z * .002], [-Z], .0068, hip)
     t = np.linspace(.12, 1.62, 25)[None]; v = np.linspace(-1, 1, 4)[:, None]; P = torso.at(by - .012 - .070 * SM(.0, 1.5, t) + v * .011, t, .034 + .018 * SM(.4, 1.4, t)); s.sheet("glove", P, (0, by, 0), hip, thick=.003, rim=.0016)
     # ---- қызыл қынап: қылышпен бір орында (SWORD)
-    Rm = euler(*SWORD[1]); O_ = J("hips") + SWORD[0]; tr = lambda p: O_ + np.asarray(p) @ Rm.T; t = np.linspace(0, 1, 22); yy = .124 + t * .945; wd = np.interp(t, [0, .06, .9, .97, 1], [.0315, .0300, .0215, .0165, .006]); td = np.interp(t, [0, .06, .9, 1], [.0125, .0115, .0095, .005]); th = np.linspace(0, 2 * np.pi, 17); q = np.stack([np.cos(th)[None] * wd[:, None], np.broadcast_to(yy[:, None], (22, 17)), np.sin(th)[None] * td[:, None]], -1); nn = np.stack([np.cos(th)[None] / wd[:, None], np.zeros((22, 17)), np.sin(th)[None] / td[:, None]], -1); s.put("lacquer", tr(q), UN(nn) @ Rm.T, np.stack(np.broadcast_arrays(th[None] * .02, yy[:, None]), -1), np.tile([0, 1, 1, 1], (22 * 17, 1)), grid(17, 22), hip)
+    Rm = euler(*SWORD[1]) @ euler(0, np.pi / 2, 0); O_ = J("hips") + SWORD[0]; tr = lambda p: O_ + np.asarray(p) @ Rm.T; t = np.linspace(0, 1, 22); yy = .124 + t * .945; wd = np.interp(t, [0, .06, .9, .97, 1], [.0315, .0300, .0215, .0165, .006]); td = np.interp(t, [0, .06, .9, 1], [.0125, .0115, .0095, .005]); th = np.linspace(0, 2 * np.pi, 17); q = np.stack([np.cos(th)[None] * wd[:, None], np.broadcast_to(yy[:, None], (22, 17)), np.sin(th)[None] * td[:, None]], -1); nn = np.stack([np.cos(th)[None] / wd[:, None], np.zeros((22, 17)), np.sin(th)[None] / td[:, None]], -1); s.put("lacquer", tr(q), UN(nn) @ Rm.T, np.stack(np.broadcast_arrays(th[None] * .02, yy[:, None]), -1), np.tile([0, 1, 1, 1], (22 * 17, 1)), grid(17, 22), hip)
     for a, b, m, o in ((.120, .165, "brass", .0022), (.250, .268, "glove", .0035), (.400, .418, "glove", .0035), (.955, 1.074, "brass", .0020)):
         k = np.linspace(a, b, 8); w_ = np.interp(k, yy, wd) + o; t_ = np.interp(k, yy, td) + o; q = np.stack([np.cos(th)[None] * w_[:, None], np.broadcast_to(k[:, None], (8, 17)), np.sin(th)[None] * t_[:, None]], -1); s.sheet(m, tr(q), tr([0, (a + b) / 2, 0]), hip, thick=.002, rim=.0016, ring=True)
     return s.out()

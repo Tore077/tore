@@ -990,7 +990,7 @@ func add_pyraq(p: Vector3, face: Vector3) -> void:
 	pyraq.rotation.y = atan2(p.x - face.x, p.z - face.z)
 
 ## Қылыштың қынаптағы орны: қынабы денесіне қосылып жасалған (tools/world/sauyt.py ішіндегі SWORD дәл осындай болсын)
-static var HILT := Transform3D(Basis.from_euler(Vector3(PI - .58, 0, .10)), Vector3(.222, .085, -.045))
+static var HILT := Transform3D(Basis.from_euler(Vector3(PI - .58, 0, -.05)) * Basis(Vector3.UP, PI / 2), Vector3(.216, .020, -.070))
 func add_qyrau(p: Vector3, face: Vector3) -> void:
 	qyrau = WEren.new()
 	add_child(qyrau)
@@ -1011,6 +1011,8 @@ func add_qyrau(p: Vector3, face: Vector3) -> void:
 func _q_pose(_dt: float) -> void:
 	var r := qyrau.rig
 	match qyrau.get_meta("mode"):
+		"stand":
+			_rest_hand(r, (1.0 - qyrau.run_k) * (0.0 if qyrau.swim or not qyrau.grounded else 1.0))
 		"sit":
 			_sit(r, time + 2.0)
 		"fall":                                   # жерге отырып қалған: бір қолымен тіреніп, екіншісімен бетін қалқалайды
@@ -1039,6 +1041,20 @@ func _q_pose(_dt: float) -> void:
 			r.turn("armL", .55, 0, -.35)
 			r.turn("foreL", .9)
 			r.turn("spine", -.10, -.25 + .7 * k)
+
+## Сол қолын белдегі қылыштың сабына қойып тұрады: қылыш жамбаспен, қол кеудемен бұрылады, сондықтан орнын қаңқадан есептейді
+func _rest_hand(r: WRig, k: float) -> void:
+	if k <= .01:
+		return
+	var hip := Transform3D(Basis(WRig.quat(r.pose.hips)), r.rest.hips)
+	var ch := hip * Transform3D(Basis(WRig.quat(r.pose.spine)), r.rest.spine - r.rest.hips) * Transform3D(Basis(WRig.quat(r.pose.chest)), r.rest.chest - r.rest.spine)
+	var to: Vector3 = ch.affine_inverse() * (hip * (HILT * Vector3(0, -.150, 0))) + r.rest.chest
+	var was := {}
+	for b in ["armL", "foreL", "handL"]:
+		was[b] = WRig.quat(r.pose.get(b, Vector3.ZERO))
+	r.reach("L", to, -1.2, Vector3(.55, -.35, 1.0))
+	for b in was:
+		r.pose[b] = was[b].slerp(WRig.quat(r.pose[b]), k)
 
 func _people(dt: float) -> void:
 	for m in extras:
