@@ -166,30 +166,32 @@ def wood(h, lod):
             for k in range(2 if n < 3 else 3): branch(b * (.5 - .2 * k) + c * (.5 + .2 * k) if k else c, d + V(s_ * r.uniform(-.25, .75), r.uniform(.0, .8), r.uniform(-.75, .6)), l * r.uniform(.60, .80), rr * .62, n - 1)
         branch(h.w.t("head", V(s_ * .17, 1.82, -4.76)), V(s_ * .55, 1, .45), .85, .085, 3 if lod == 0 else 2)
         for p, d in L:
-            for j in range(3 if lod == 0 else 2): h.tuft("leaf", p, d + V(*r.uniform(-1, 1, 3)), r.uniform(.22, .40), .20, V(*r.uniform(-1, 1, 3)) + V(0, .6, 0), "head", .15)
+            for j in range(6 if lod == 0 else 2): h.tuft("leaf", p, d + V(*r.uniform(-1, 1, 3)), r.uniform(.16, .28), .13, V(*r.uniform(-1, 1, 3)) + V(0, .6, 0), "head", .15)
         for j in range(7): h.tuft("leaf", V(s_ * .28, 1.66 + .02 * j, -4.72), V(s_ * 1.1, .42 - .10 * j, .8), .75 - .05 * j, .26, V(0, 1, .3), "head", .12, head=True)          # құлағы
         for j in range(12): h.tuft("leaf", V(s_ * r.uniform(.02, .14), 1.20, r.uniform(-5.6, -4.9)), V(s_ * .2, -1, .5), r.uniform(.25, .45), .13, V(0, .2, -1), "jaw", .1, head=True)
-    k = 1 if lod == 0 else 2
-    for i in range(0, 26, k): h.ring(.8 + i * .20, 15 // k, (.25 + .012 * i, .30 + .014 * i), "leaf", .50 + .012 * i, .24 * k ** .5, 1.0)
-    for i in range(0, 220, k * k):
-        t = r.uniform(6, 15.5); p, b = h.at(t); x = r.uniform(-1, 1); w = .42 if b in ("chest", "spine", "root") else .16; h.tuft("leaf", p + V(x * w, -.05 - x * x * w * .4, 0), V(x * .9, .75, 1.1), r.uniform(.30, .52), .20 * k ** .5, V(x, 1, -.3), b, .2)
+    k = 1 if lod == 0 else 3
+    for i in range(0, 44, k): h.ring(.8 + i * .118, 24 // k, (.25 + .0071 * i, .30 + .0083 * i), "leaf", .34 + .007 * i, .145 * k ** .5, 1.0, k=1.15)
+    for i in range(0, 520, k * k):
+        t = r.uniform(6, 15.5); p, b = h.at(t); x = r.uniform(-1, 1); w = .42 if b in ("chest", "spine", "root") else .16; h.tuft("leaf", p + V(x * w, -.05 - x * x * w * .4, 0), V(x * .9, .75, 1.1), r.uniform(.20, .36), .125 * k ** .5, V(x, 1, -.3), b, .2)
     p = h.w.t("tail6", V(0, 0, 9.3))
-    for i in range(44): a = r.uniform(-1.2, 1.2); h.tuft("leaf", p - V(0, 0, r.uniform(0, .9)), V(math.sin(a), r.uniform(-.25, .35), math.cos(a)), r.uniform(.6, 1.15), .32, V(0, 1, .1), "tail6", .1)
+    for i in range(110 // k): a = r.uniform(-1.2, 1.2); h.tuft("leaf", p - V(0, 0, r.uniform(-.3, 1.1)), V(math.sin(a), r.uniform(-.35, .45), math.cos(a)), r.uniform(.35, .70), .17 * k ** .5, V(0, 1, .1), "tail6", .1)
     teeth(h, np.linspace(-5.75, -5.3, 4), lambda z: .075 + .05 * (z + 5.75) / .45, .04, .012)
 #  ---------------------------------------------------------------- дала: төрт қанат, алтын жал, қыран тұмсық, киік мүйіз
 def steppe_head(P): return S(P).e((0, 1.58, -4.90), (.32, .32, .50), .1).c((0, 1.58, -5.1), (0, 1.52, -5.75), .27, .17, .16, (.95, 1)).c((0, 1.53, -5.72), (0, 1.33, -6.08), .155, .045, .08, (.8, 1)).c((.13, 1.74, -5.55), (.29, 1.84, -4.75), .045, .095, .10).e((.26, 1.46, -4.80), (.13, .20, .32), .1).cut((.275, 1.690, -5.12), (.082, .060, .105)).cut((.115, 1.575, -5.70), (.035, .026, .06)).mouth(1.312, .10)
 def steppe_jaw(P): return S(P).c((.15, 1.29, -4.80), (.07, 1.265, -5.80), .13, .06).c((0, 1.23, -4.9), (0, 1.25, -5.82), .14, .07).e((.22, 1.38, -4.76), (.10, .17, .17), .06).lip(1.306)
 def steppe(h, lod):
-    r = h.r; k = 1 if lod == 0 else 2
+    r = h.r; k = 1 if lod == 0 else 7; w = k ** .5; g = 9 if lod == 0 else 4
     for s_ in (1, -1):
         m = lambda *a: [(s_ * x, y, z) for x, y, z in a]
-        h.horn("horn", m((.17, 1.84, -4.80), (.27, 2.30, -4.50), (.42, 2.75, -3.95), (.40, 3.10, -3.15), (.30, 3.55, -2.55)), .095, rad=9, seg=7)
-        for j in range(9): h.tuft("mane", V(s_ * .27, 1.70 - .03 * j, -4.70), V(s_ * .9, .35 - .13 * j, .9), .65, .16, V(0, 1, .4), "head", .1, head=True)
-        for j in range(16): h.tuft("mane", V(s_ * r.uniform(0, .13), 1.17, r.uniform(-5.55, -4.8)), V(s_ * .15, -1, .55), r.uniform(.35, .65), .11, V(0, .2, -1), "jaw", .1, head=True)
-    for i in range(0, 34, k): t = i / 33; h.ring(.55 + t * 5.6, 34 // k, (.27 + .30 * t ** 1.4, .32 + .36 * t ** 1.4), "mane", .62 + .75 * math.sin(math.pi * min(t * .8 + .15, 1)), .17 * k ** .5, 1.05, k=.95)
-    for i in range(0, 150, k): t = 6 + 9 * r.random(); p, b = h.at(t); h.tuft("mane", p + V(r.uniform(-.07, .07), -.04, 0), V(r.uniform(-.35, .35), .8, 1), r.uniform(.35, .60), .12, V(0, 1, -.5), b, .25)
-    p = h.w.t("tail6", V(0, 0, 9.2))
-    for i in range(0, 110, k): a = r.uniform(0, 6.28); d = V(math.sin(a), math.cos(a), 0); h.tuft("mane", p - V(0, 0, r.uniform(-.4, .9)), d * r.uniform(.3, .75) + V(0, 0, 1), r.uniform(.75, 1.35), .20, d, "tail6", .12)
+        h.horn("horn", m((.17, 1.84, -4.80), (.27, 2.30, -4.50), (.42, 2.75, -3.95), (.40, 3.10, -3.15), (.30, 3.55, -2.55)), .095, rad=11 if lod == 0 else 7, seg=g, ring=.10)
+        for j in range(5): z = -5.42 + .14 * j; h.horn("horn", m((.215 + .02 * j, 1.80 + .012 * j, z), (.250 + .022 * j, 1.86 + .016 * j, z + .08), (.255 + .026 * j, 1.89 + .022 * j, z + .17)), .022 + .003 * j, rad=6, seg=3)
+    chin = lambda g_, m: ((lambda z, sd: (np.stack([sd * g_.uniform(0, .13, m), np.full(m, 1.18), z], 1), np.stack([sd * g_.uniform(.05, .3, m), np.full(m, -1.), g_.uniform(.2, .6, m)], 1)))(g_.uniform(-5.55, -4.75, m), g_.choice([-1., 1.], m)))
+    cheek = lambda g_, m: ((lambda y, sd: (np.stack([sd * g_.uniform(.24, .33, m), y, g_.uniform(-4.85, -4.55, m)], 1), np.stack([sd * g_.uniform(.5, 1.0, m), g_.uniform(-.4, .5, m), np.full(m, 1.)], 1)))(g_.uniform(1.25, 1.80, m), g_.choice([-1., 1.], m)))
+    tuft = lambda g_, m: ((lambda a: (np.stack([.05 * np.sin(a), .05 * np.cos(a), g_.uniform(8.7, 9.8, m)], 1), np.stack([np.sin(a) * .55, np.cos(a) * .55, np.full(m, 1.)], 1)))(g_.uniform(0, 6.28, m)))
+    lay = lambda n, a, b, L, sp, li, sd, wd=.17, f=.22, back=1.: Q_.mane("steppe", n // k, a, b, L, spread=sp, fall=f, low=3.05, bk=back, wide=wd * w, lift=li, seed=sd, k=10, lie=True)
+    h.hair["mane"] = Q_.sheaf([lay(520, .05, 4.5, ((0, .5, 1), (.9, 1.2, .9)), 3.0, .07, 11, .20), lay(420, .05, 4.1, ((0, .4, 1), (1.0, 1.45, 1.1)), 3.0, .17, 12), lay(240, .05, 3.6, ((0, .4, 1), (1.0, 1.5, 1.2)), 2.2, .27, 13, .15),
+        lay(260, 4.2, 9.0, ((0, 1), (.95, .55)), .75, .10, 14, .13, .5), lay(150, 9.0, 13.9, ((0, 1), (.55, .7)), .8, .08, 15, .10, .5),
+        Q_.beard(70 // k, chin, lambda p, g_: g_.uniform(.40, .75, len(p)), "jaw", .6, .12 * w), Q_.beard(90 // k, cheek, lambda p, g_: g_.uniform(.60, 1.0, len(p)), "head", 1.6, .13 * w, 6), Q_.beard(150 // k, tuft, lambda p, g_: g_.uniform(.8, 1.4, len(p)), "tail6", 2.2, .16 * w, 7)])
 #  ---------------------------------------------------------------- Ұлан: қарт, сақалды, мүйізі өскен
 UL_EYE = (.226, 1.660, -5.12)
 def ulan_head(P):
@@ -229,8 +231,36 @@ def ulan(h, lod):
     cheek = lambda g, m: ((lambda y, sd: (np.stack([sd * g.uniform(.26, .32, m), y, g.uniform(-4.80, -4.62, m)], 1), np.stack([sd * g.uniform(.35, .7, m), g.uniform(-.5, .3, m), np.full(m, 1.)], 1)))(g.uniform(1.25, 1.60, m), g.choice([-1., 1.], m)))
     h.hair["mane"] = Q_.sheaf([Q_.mane("ulan", 330 // k, .30, 4.3, ((0, .3, .75, 1), (1.1, 1.55, 1.25, .6)), wide=.17 * k ** .5), Q_.mane("ulan", 150 // k, .28, 3.6, ((0, 1), (.7, .6)), spread=.22, fall=.75, wide=.13 * k ** .5, seed=12, lift=.15),
         Q_.beard(105 // k, chin, lambda p, g: (1.45 - .85 * np.abs(p[:, 2] + 5.72)) * g.uniform(.65, 1.1, len(p)), "jaw", .30, .15 * k ** .5), Q_.beard(44 // k, cheek, lambda p, g: g.uniform(.45, .85, len(p)), "head", 1.1, .11 * k ** .5, 6)])
+#  ---------------------------------------------------------------- бәріне ортақ: қабағы, бетінің терісі, басының қабыршағы
+def lidded(fn, E, R, H=(.036, .044), tilt=.18):
+    """Дайын басқа терең көз ұясы мен қабақ қосады."""
+    def f(P): Q = side(P); q = np.maximum(fn(P), -ell(Q, V(E[0] + R * .85, E[1], E[2]), (R * 1.22, R * 1.0, R * 1.5))); return smin(q, Q_.lids(Q, E, R + .001, H, R * 1.22, tilt), .016)
+    return f
+def face_of(E, z0, z1, lip=1.365, a=1., knob=.092, hollow=1., bump=1.):
+    """Беттің терісі: көз айналасы, тұмсықтың әжімі (z0..z1), еріннің тіс басқан ізі."""
+    def f(P):
+        Q = side(P); x, y, z = Q[..., 0], Q[..., 1], Q[..., 2]; g = lambda c, r: np.exp(-((Q - V(*c)) ** 2 / np.array(r) ** 2).sum(-1)); u = np.arctan2(y - E[1], z - E[2]); d = np.hypot(y - E[1], z - E[2])
+        h = hollow * (-.030 * g((E[0] - .02, E[1] + .08, E[2] + .26), (.10, .07, .16)) - .026 * g((E[0] - .05, E[1] - .19, E[2] - .30), (.08, .06, .20))) + a * .010 * np.cos(u * 11) * np.exp(-((d - .165) / .045) ** 2) * (x > .12)
+        h = h - a * .013 * Q_.pleats((z * .9 + y * 1.1 + .05 * Q_.noise(Q, 6.)) / .062, .5) * ss(z0, z0 - .15, z) * ss(z1, z1 + .12, z) * ss(lip + .075, lip + .155, y); h = h + a * .010 * np.cos(z * 2 * PI / knob) * np.exp(-((y - lip) / .035) ** 2) * ss(-5.0, -5.2, z)
+        return h - a * .012 * Q_.pleats((z + .5 * y) / .085, .5) * ss(1.27, 1.20, y) * ss(z1 + .1, z1 + .3, z) + bump * (.005 * Q_.noise(Q, 14.) + .004 * Q_.noise(Q, 27., 1))
+    return f
+def scales_of(E, gap, z1, lipy=.080, jaw=1.235, back=-4.50, clear=.128):
+    """Бастың қабыршағы: gap = (тұмсықта, желкеде) арақашықтығы. Көз, ерін, танау бос."""
+    def f(v, n, k):
+        x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]; e = np.hypot(np.hypot((y - E[1]), (z - E[2])), (x - E[0]) * .6 - .02); g = gap[0] + (gap[1] - gap[0]) * ss(-5.6, -4.6, z) + gap[0] * .2 * Q_.noise(v, 5.)
+        if k == "jaw": return (y < jaw) & (z > z1 + .1), g
+        return (e > clear) & (y > 1.312 + .10 * np.clip((z + 5.1) / .5, 0, 1) + lipy) & (z > z1) & (z < back), g
+    return f
 #  қабыршағы: n мойын мен денеде айналасына нешеу, nt құйрықта; lim қай бұрышқа дейін; back жотадағысы қанша ірі; belly бауыр тақтасы (басы, аяғы, ені)
-FILM = {"ulan": (ulan_head, ulan_jaw, ulan_face, dict(zip(("from", "to", "n", "nt", "step", "len", "lift", "back", "lost", "lim", "face", "belly"), (.12, 14.3, 36, 26, .80, 1.62, .30, .35, .02, ((0, 2.6, 3.8, 7, 9, 15), (1.75, 1.75, 2.15, 2.0, 2.5, 2.7)), ulan_scales, [(3.35, 8.8, ((3.3, 4.2, 6.5, 8.8), (.45, .80, .75, .60)), .155)]))))}
+def cfg(n, nt, lift, face, step=.80, ln=1.62, back=.35, lost=.0, lim=((0, 2.6, 3.8, 7, 9, 15), (1.95, 2.0, 2.15, 2.0, 2.5, 2.7)), belly=((.25, 8.8, ((0, 2.5, 4.2, 6.5, 8.8), (.75, .80, .85, .75, .60)), .135),), limb=1., frm=.12, **k): return dict(k, n=n, nt=nt, step=step, len=ln, lift=lift, back=back, lost=lost, lim=lim, face=face, belly=belly, limb=limb, to=14.3, **{"from": frm})
+EY = {"fire": ((.292, 1.688, -5.14), .080), "ice": ((.222, 1.655, -5.12), .074), "stone": ((.335, 1.640, -5.235), .074), "wood": ((.205, 1.665, -5.10), .096), "steppe": ((.236, 1.688, -5.12), .078)}
+FILM = {
+    "ulan": (ulan_head, ulan_jaw, ulan_face, cfg(36, 26, .30, ulan_scales, lost=.02, lim=((0, 2.6, 3.8, 7, 9, 15), (1.75, 1.75, 2.15, 2.0, 2.5, 2.7)), belly=((3.35, 8.8, ((3.3, 4.2, 6.5, 8.8), (.45, .80, .75, .60)), .155),))),
+    "fire": (lidded(fire_head, *EY["fire"], (.034, .040), .30), fire_jaw, face_of(EY["fire"][0], -5.40, -6.02, 1.36, 1.1), cfg(28, 22, .40, scales_of(EY["fire"][0], (.044, .080), -6.04), back=.55, step=.78, ln=1.75, limb=1.25)),
+    "ice": (lidded(ice_head, *EY["ice"], (.034, .036)), ice_jaw, face_of(EY["ice"][0], -5.5, -6.65, 1.36, .55, .10, .8, .6), cfg(44, 30, .17, scales_of(EY["ice"][0], (.030, .046), -6.60, .070), ln=2.05, back=.20, limb=.85, flift=.15)),
+    "stone": (lidded(stone_head, *EY["stone"], (.032, .040), .05), stone_jaw, face_of(EY["stone"][0], -5.35, -5.98, 1.36, 1.6, .12, 1.2, 1.6), cfg(19, 16, .34, scales_of(EY["stone"][0], (.052, .092), -5.98), ln=1.45, back=.25, lost=.06, limb=1.45, belly=((.3, 8.8, ((0, 2.5, 4.2, 6.5, 8.8), (.60, .70, .80, .70, .55)), .22),))),
+    "wood": (lidded(wood_head, *EY["wood"], (.056, .056)), wood_jaw, face_of(EY["wood"][0], -5.35, -5.72, 1.36, .7, .10, .8, .8), cfg(24, 18, .26, scales_of(EY["wood"][0], (.034, .062), -5.74), ln=2.7, back=.25, step=.95, limb=1.0, flift=.20)),
+    "steppe": (lidded(steppe_head, *EY["steppe"], (.036, .042), .28), steppe_jaw, face_of(EY["steppe"][0], -5.35, -5.70, 1.36, .7, .10, 1., .7), cfg(42, 28, .20, scales_of(EY["steppe"][0], (.028, .050), -5.66, .075), ln=1.8, back=.25, limb=.85, flift=.18))}
 #                 созылуы (x, y, z), басы, жағы, қосымшасы, көзі (орны, радиусы)
 KIND = {
     "ice": (dict(neck=(.84, 1.30, 1.55), head=(1.12, 1.12, 1.12), chest=(.84, .92, 1.10), spine=(.80, .88, 1.15), root=(.80, .86, 1.15), tail=(.88, .9, 1.45), wing=(1.12, 1, .92), leg=(.82, .92, .82)), ice_head, ice_jaw, ice, ((.232, 1.655, -5.12), .060)),
@@ -259,7 +289,9 @@ def build(kind, lod):
         return [np.concatenate(x) for x in (P, N_, U, C, I, B, W_)]
     #  тері: ескі басын алып тастап, жаңасын қоямыз. FILM ішіндегі түрдің денесін түгел qabyr.py мүсіндейді
     film = kind in FILM
-    if film: fh, fj, ff, cfg = FILM[kind]; D["skin"] = Q_.grow(kind, lod, cfg, fh, fj, ff)
+    if film:
+        fh, fj, ff, cf = FILM[kind]; D["skin"] = Q_.grow(kind, lod, cf, fh, fj, ff); hf = None
+        if kind in EY: eye = EY[kind]
     p, n, u, c, i, b, wt = D["skin"]; f = head_only(b, wt); keep = i if hf is None else i[~f[i].all(1)]; p2 = w.pts(p, b, wt)
     q, inv = np.unique(keep, return_inverse=True); i = inv.reshape(-1, 3); p, n, u, c, b, wt = p2[q], n[q], u[q], c[q], b[q], wt[q]; nn = tangent_free(p, i[:, ::-1]); nn = np.where(((nn * n).sum(1) < 0)[:, None], -nn, nn); g = np.linalg.norm(nn, axis=1) < .5; nn[g] = n[g]
     f = head_only(b, wt) & (not film); nn = np.where(f[:, None], n, nn); c = c.copy(); c[:, :3] = nn * .5 + .5; body = [p, nn, u, c, i, b, wt]; body = dup(*body)

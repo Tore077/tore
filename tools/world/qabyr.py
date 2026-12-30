@@ -5,7 +5,7 @@ drakes.py шақырады. Өлшемнің бәрі wyrm.py дегі баст�
   th  омыртқадан айналу бұрышы: 0 жотасы, pi/2 бүйірі, pi бауыры
 UV.x: ойықтың тереңдігі (0 қатпардың түбі, 1 ашық жер). UV.y: 0 дене, 1 аяқ пен қол (қабыршағы төмен қарайды), 2..3 қабыршақ (түбінен ұшына)"""
 from common import *
-import hashlib, inspect
+import hashlib
 from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 from wyrm import V, BONES, smin, rcone, ell, surf, grad, thin, body, weights
@@ -57,7 +57,22 @@ def dewlap(P, s, th, r, a, b, depth):
 def lids(P, c, R, H=(.050, .046), wide=.105, tilt=.18, th=.015):
     """Қабақ: көз алмасын орап тұрған жұқа қабық, ортасы бадам пішінді ойық. H: үсті мен астының ашылуы."""
     q = P - np.array(c); z, y = q[..., 2], q[..., 1] - tilt * q[..., 2]; e = np.clip(1 - (z / wide) ** 2, 0, 1) ** .75; op = np.where(y > 0, H[0], H[1]) * e - np.abs(y); return np.maximum(np.abs(np.linalg.norm(q, axis=-1) - R - th) - th, op)
-FLESH = {"ulan": ulan_flesh}
+def fire_flesh(P, s, th, r):
+    """Қуатты: мойны жуан сіңірлі, кеудесі бұлшық етті, терісі сом."""
+    return common_flesh(P, s, th, r) + cables(s, th, [(.55, .17, .050, .05), (1.15, .19, .060, .12), (1.80, .18, .050, .10)]) - .016 * pleats((s + .2 * np.sin(th * 2)) / .26) * ss(1.7, 2.3, th) * ss(.1, .4, s) * ss(4.1, 3.3, s)
+def ice_flesh(P, s, th, r):
+    """Сұңғақ: терісі тартылған, сіңірі жіңішке, қатпары аз."""
+    return .7 * common_flesh(P, s, th, r) + cables(s, th, [(.75, .09, .026, .04), (1.25, .08, .024, .07), (1.75, .09, .024, .06)])
+def stone_flesh(P, s, th, r):
+    """Пілдей: терісі қалың, ірі қатпарлы, буыны салбыраған."""
+    n = noise(np.stack([s * 1.1, th, s * 0], -1), 1.0, 1); limb = ss(.55, .85, np.abs(P[..., 0])); return 1.5 * common_flesh(P, s, th, r) - .040 * pleats((s + .12 * n + .10 * np.sin(th * 3)) / .34, .5) * ss(.7, 1.4, th) * ss(.0, .4, s) * ss(7.2, 6.4, s) - .022 * limb * pleats((P[..., 1] + .06 * n) / .21, .5) * (P[..., 1] < .1)
+def wood_flesh(P, s, th, r):
+    """Діңдей: бойлай есілген, түйінді."""
+    a = np.sin(th * 7 + s * 1.9 + 1.2 * noise(np.stack([s, th, s * 0], -1), .9, 2)); return common_flesh(P, s, th, r) + .020 * a * ss(.1, .5, s) * ss(9.5, 7.5, s) + cables(s, th, [(1.0, .13, .040, .16), (1.7, .13, .036, .14)])
+def steppe_flesh(P, s, th, r):
+    """Жүйріктей: құрғақ, бұлшық еті бедерлі, терісі жұқа."""
+    return 1.15 * common_flesh(P, s, th, r) + cables(s, th, [(.9, .14, .036, .08), (1.5, .13, .034, .09)])
+FLESH = {"ulan": ulan_flesh, "fire": fire_flesh, "ice": ice_flesh, "stone": stone_flesh, "wood": wood_flesh, "steppe": steppe_flesh}
 def flesh(kind, base=body):
     fl = FLESH[kind]
     def f(P):
@@ -111,9 +126,9 @@ def locks(C, nrm, wd, seed=3, shade=(.62, 1.)):
     """Тұтамдар: C[m,k,3] жолдары бойымен жатқан шаш суретті тасма. Қайтарады: (p, n, uv, түс, индекс)"""
     from shash import ribbon
     r = np.random.default_rng(seed); m, k = C.shape[:2]; col = r.choice(4, m, p=(.34, .30, .24, .12)); v, n, u, t = ribbon(C, nrm, wd, r, col, .16); q = np.repeat(r.uniform(*shade, m), k * 3) * np.tile(np.repeat(np.interp(np.linspace(0, 1, k), (0, .35, 1), (.55, 1, 1)), 3), m); return v, n, u, np.stack([q * 0 + .5, q * 0 + .5, q * 0 + .5, np.clip(q, 0, 1)], 1), t
-def mane(kind, m, a, b, L, spread=.42, fall=1.25, wide=.16, seed=8, lift=.10, k=14):
-    """Жал: жотадан шығып, мойынның екі жағына төгіледі. a..b қай жерінен қай жеріне дейін."""
-    rg = np.random.default_rng(seed); fl = flesh(kind, trunk); s0 = a + (b - a) * np.sort(rg.random(m)); side = np.where(rg.random(m) < .5, -1., 1.); t0 = np.abs(rg.normal(0, spread * .5, m)); l = np.interp((s0 - a) / (b - a), *L) * rg.uniform(.7, 1.15, m); t = np.linspace(0, 1, k); end = np.clip(t0 + fall * rg.uniform(.45, 1.1, m), 0, 2.0); s = s0[:, None] + l[:, None] * .80 * t; th = t0[:, None] + (end - t0)[:, None] * t ** 1.25 + .10 * np.sin(t * 7 + rg.uniform(0, 6, (m, 1))) * t; p, r, _ = cast(fl, s.ravel(), th.ravel(), np.repeat(side, k)); c, _ = axis(s.ravel()); o = p - c; o /= np.linalg.norm(o, axis=1, keepdims=True); up = lift * rg.uniform(.4, 1.5, (m, 1)) * np.clip((s0 - a) / .8, .25, 1)[:, None] * np.sin(PI * np.clip(t * .92 + .04, 0, 1)) + .010; C = (p + o * up.ravel()[:, None]).reshape(m, k, 3); C[:, 1:-1] = C[:, 1:-1] * .5 + (C[:, 2:] + C[:, :-2]) * .25; w = wide * rg.uniform(.7, 1.3, (m, 1)) * np.interp(t, (0, .25, .7, 1), (.55, 1, .85, .35)); q = locks(C, o.reshape(m, k, 3), w, seed); return q + weights(q[0], ["neck4", "neck3", "neck2", "neck1", "neck0", "chest", "spine", "root"])
+def mane(kind, m, a, b, L, spread=.42, fall=1.25, low=2.0, bk=.80, wide=.16, seed=8, lift=.10, k=14, lie=False):
+    """Жал: жотадан шығып, мойынның екі жағына төгіледі. a..b қай жерінен қай жеріне дейін. lie: арыстандікіндей мойынды түгел жауып, артқа тегіс жатады."""
+    rg = np.random.default_rng(seed); fl = flesh(kind, trunk); s0 = a + (b - a) * np.sort(rg.random(m)); side = np.where(rg.random(m) < .5, -1., 1.); t0 = rg.uniform(0, spread, m) if lie else np.abs(rg.normal(0, spread * .5, m)); l = np.interp((s0 - a) / (b - a), *L) * rg.uniform(.7, 1.15, m); t = np.linspace(0, 1, k); end = np.clip(t0 + fall * rg.uniform(.45, 1.1, m), 0, low); s = s0[:, None] + l[:, None] * bk * t; th = t0[:, None] + (end - t0)[:, None] * t ** 1.25 + (.05 if lie else .10) * np.sin(t * (4 if lie else 7) + rg.uniform(0, 6, (m, 1))) * t; p, r, _ = cast(fl, s.ravel(), th.ravel(), np.repeat(side, k)); c, _ = axis(s.ravel()); o = p - c; o /= np.linalg.norm(o, axis=1, keepdims=True); up = lift * rg.uniform(.4, 1.5, (m, 1)) * np.clip((s0 - a) / .8, .25, 1)[:, None] * (ss(0, .45, t) * (1 - .45 * t) if lie else np.sin(PI * np.clip(t * .92 + .04, 0, 1))) + .010; C = (p + o * up.ravel()[:, None]).reshape(m, k, 3); C[:, 1:-1] = C[:, 1:-1] * .5 + (C[:, 2:] + C[:, :-2]) * .25; w = wide * rg.uniform(.7, 1.3, (m, 1)) * np.interp(t, (0, .25, .7, 1), (.55, 1, .85, .35)); q = locks(C, o.reshape(m, k, 3), w, seed); return q + weights(q[0], ["neck4", "neck3", "neck2", "neck1", "neck0", "chest", "spine", "root"] + [f"tail{i}" for i in range(7)])
 def beard(m, root, L, bone, back=.45, wide=.13, seed=4, k=11):
     """Сақал: root(q) -> түбі мен бағыты, төмен қарай салбырап, артқа сәл иіледі."""
     rg = np.random.default_rng(seed); p, d = root(rg, m); l = L(p, rg); t = np.linspace(0, 1, k)[None, :, None]; d = d / np.linalg.norm(d, axis=1, keepdims=True); g = V(0, -1, back); C = p[:, None] + l[:, None, None] * (d[:, None] * (t - t * t * .5) + g * (t * t * .55)); ph = rg.uniform(0, 6, (m, 1)); C[..., 0] += l[:, None] * .05 * t[..., 0] * np.sin(t[..., 0] * 6 + ph); C[..., 2] += l[:, None] * .045 * t[..., 0] * np.sin(t[..., 0] * 5 + ph * 1.7); n = np.stack([np.sign(p[:, 0]) * .8 + rg.normal(0, .5, m), np.zeros(m), rg.normal(-.3, .5, m)], 1); n /= np.linalg.norm(n, axis=1, keepdims=True); w = wide * rg.uniform(.7, 1.3, (m, 1)) * np.interp(t[0, :, 0], (0, .3, .75, 1), (.6, 1, .8, .3)); q = locks(C, np.repeat(n[:, None], k, 1), w, seed); z = len(q[0]); return q + (np.tile([BI[bone], 0, 0, 0], (z, 1)), np.tile([1., 0, 0, 0], (z, 1)))
@@ -131,12 +146,13 @@ def tile(n=(15, 18), seed=4, N=1024):
 #  ---------------------------------------------------------------- бәрін жинау
 def grow(kind, lod, cfg, head, jaw, face):
     """Терінің бәрі бір бетте: дене, бас, қабыршақ. Қайтарады: (p, n, uv, түс, индекс, сүйек, салмақ) бастапқы өлшемде."""
-    src = "".join(inspect.getsource(x) for x in (FLESH[kind], common_flesh, cables, pleats, dewlap, flesh, body, trunk, head, jaw, face)) + str(lod); key = pathlib.Path(f"/tmp/qabyr/{kind}_{hashlib.md5(src.encode()).hexdigest()[:10]}.npz"); key.parent.mkdir(exist_ok=True); O = []
+    G0 = np.random.default_rng(1); A_, B_ = G0.uniform((-1.4, -2.4, -4.9), (1.4, 1.6, 9.), (30000, 3)), G0.uniform((-.5, .95, -6.6), (.5, 2.1, -4.3), (30000, 3)); fp = b"".join(np.round(q, 4).astype("f4").tobytes() for q in (flesh(kind)(A_), head(B_), jaw(B_), face(B_)))
+    key = pathlib.Path(f"/tmp/qabyr/{kind}_{hashlib.md5(fp + str((lod, kind, 2)).encode()).hexdigest()[:10]}.npz"); key.parent.mkdir(exist_ok=True); O = []
     if key.exists(): z = np.load(key); G = [(z[f"v{i}"], z[f"t{i}"], str(z["k"][i])) for i in range(len(z["k"]))]
     else:
         fl = flesh(kind); st = .032 if lod == 0 else .075; G = []; q = 1 if lod == 0 else 9
         for lo, hi, st_, n, k in (((-1.42, -2.75, -5.0), (1.42, 2.2, 10.2), st, 64000, "body"), ((1.24, .1, -2.3), (11., 1.6, 4.7), st * 1.35, 15000, "body"), ((-11., .1, -2.3), (-1.24, 1.6, 4.7), st * 1.35, 15000, "body")): v, t = surf(fl, lo, hi, st_); v, t = thin(v, t, n // q); G.append((v, t, k)); say("  дене", len(t))
-        for f, k, n in ((lambda P: head(P) - face(P), "head", 30000), (lambda P: jaw(P) - face(P), "jaw", 12000)): v, t = surf(f, (-.62, .85, -6.75), (.62, 2.3, -4.15), .0125 if lod == 0 else .036); v, t = thin(v, t, n // (10 if lod else 1)); G.append((v, t, k)); say("  бас", len(t))
+        for f, k, n in ((lambda P: head(P) - face(P), "head", 30000), (lambda P: jaw(P) - face(P), "jaw", 12000)): v, t = surf(f, (-.62, .85, -7.05), (.62, 2.3, -4.15), .0125 if lod == 0 else .036); v, t = thin(v, t, n // (10 if lod else 1)); G.append((v, t, k)); say("  бас", len(t))
         np.savez(key, k=np.array([g[2] for g in G]), **{f"v{i}": g[0] for i, g in enumerate(G)}, **{f"t{i}": g[1] for i, g in enumerate(G)})
     for v, t, k in G:
         v = v.astype("f8"); fn = flesh(kind) if k == "body" else (lambda P, F=(head if k == "head" else jaw): F(P) - face(P)); n = grad(fn, v, .012); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); t = np.where(((f * n[t[:, 0]]).sum(1) > 0)[:, None], t, t[:, ::-1])

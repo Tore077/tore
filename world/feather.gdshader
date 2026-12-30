@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque;
 #include "res://world/common.gdshaderinc"
-uniform vec3 tone : source_color = vec3(.30, .20, .12); uniform vec3 tip : source_color = vec3(.08, .06, .05); uniform vec3 bar : source_color = vec3(.55, .42, .28); uniform float hair = 0.;
+uniform vec3 tone : source_color = vec3(.30, .20, .12); uniform vec3 tip : source_color = vec3(.08, .06, .05); uniform vec3 bar : source_color = vec3(.55, .42, .28); uniform float hair = 0.; uniform float leafy = 0.;          // leafy: ағаш жапырағы
 uniform float when = -1.; instance uniform float closed = 0.;          // when: 0 жайылған қанат, 1 жиналған қанат, 2 дененің ұсақ қауырсыны, -1 құйрық пен мойын (соңғы екеуі әрқашан көрінеді)
 varying vec4 cc;
 void vertex() { cc = COLOR; if (when > -.5 && when < 1.5 && abs(when - step(.5, closed)) > .5) VERTEX = vec3(0.); }
@@ -15,6 +15,12 @@ void lock(vec2 uv, vec3 pos, bool face, vec3 nrm, out vec3 alb, out vec3 n, out 
 }
 void fragment() {
 	if (hair > .5) { vec3 a, n; float o; bool cut; lock(UV, VERTEX, FRONT_FACING, NORMAL, a, n, o, cut); if (cut) discard; ALBEDO = a; NORMAL = n; AO = o; ROUGHNESS = .52; SPECULAR = .35; BACKLIGHT = a * .55; }
+	else if (leafy > .5) {          // ұшы үшкір, шеті тісті, тамырлы жапырақ
+		float x = (UV.x * 2. - 1.) * 1.05, t = UV.y, w = sin(3.1416 * pow(clamp(t, 0., 1.), .72)) * .92 + .03; w *= 1. - .10 * abs(fract(t * 13.) - .5) * 2.; if (abs(x) > w) discard;
+		float vn = abs(fract(t * 8. - abs(x) * 2.4) - .5), px = fwidth(t * 8.), ve = (1. - smoothstep(.03, .10, vn)) * clamp(1.2 - px * 2., 0., 1.), mid = 1. - smoothstep(.02, .07, abs(x)), o = cc.g;
+		vec3 c = mix(tone, bar, clamp(o * .9 + vnoise(UV * 5. + cc.b * 40.) * .25 - .1, 0., 1.)); c = mix(c, tip, smoothstep(.80, .97, o) * .85 + smoothstep(.75, 1., t) * smoothstep(.5, .9, cc.b) * .5); c *= .74 + .34 * cc.b; c = mix(c, c * 1.55, max(ve * .45, mid * .7)); c *= mix(.45, 1., smoothstep(0., .4, t));
+		ALBEDO = c; vec3 n = FRONT_FACING ? NORMAL : -NORMAL; NORMAL = normalize(n + dent(0., 0., dFdx(VERTEX), dFdy(VERTEX)) + (VIEW_MATRIX * vec4(0., x * .5, 0., 0.)).xyz); ROUGHNESS = .55; SPECULAR = .35; BACKLIGHT = c * vec3(.9, 1.1, .4); AO = mix(.5, 1., t);
+	}
 	else {
 	if (when > .5) {          // жиналған қанат: тегіс, жиегі ақшыл, түбі үстіндегі қауырсынның көлеңкесінде
 		float x = abs(UV.x * 2. - 1.), t = UV.y, w = sqrt(clamp(1. - pow(max(t - .80, 0.) / .20, 2.), 0., 1.)); if (x > w) discard;

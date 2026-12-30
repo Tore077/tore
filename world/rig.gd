@@ -19,7 +19,7 @@ var _face := Vector4.ZERO
 var _purse := 0.0
 var _wink := 1.5                     # келесі жыпылықтауға дейінгі уақыт
 
-func build(pack: String, name_: String, materials: Dictionary, lod_name := "") -> void:
+func build(pack: String, name_: String, materials: Dictionary, lod_name := "", near := 130.0) -> void:
 	mats = materials
 	var d: Dictionary = WMesh.info(pack)[name_]
 	add_child(sk)
@@ -37,9 +37,9 @@ func build(pack: String, name_: String, materials: Dictionary, lod_name := "") -
 		sk.set_bone_pose_position(i, p)
 	mesh = _part(pack, name_, materials)
 	if lod_name != "":
-		mesh.visibility_range_end = 130.0
+		mesh.visibility_range_end = near
 		var far := _part(pack, lod_name, materials)
-		far.visibility_range_begin = 130.0
+		far.visibility_range_begin = near
 
 func _part(pack: String, n: String, m: Dictionary) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

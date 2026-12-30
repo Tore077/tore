@@ -32,7 +32,7 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 	add_child(rig)
 	wyrm = k == "wyrm" or k == "drake"
 	if k == "drake":                     # бес түрдің әрқайсысының өз денесі
-		rig.build("drake", look + "_0", WLook.drake(look), look + "_1")
+		rig.build("drake", look + "_0", WLook.drake(look), look + "_1", clampf(60.0 * s, 60.0, 220.0))          # толық денесі 200 мыңнан аса үшбұрыш: тек жақыннан
 		foot = WMesh.info("drake")[look + "_0"].foot
 		fold = WDragon.folded(rig)
 	elif wyrm:

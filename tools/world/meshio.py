@@ -25,6 +25,6 @@ class Pack:
                     if a in q: o = q[a]; q[a] = len(s.b); s.b.extend(raw[o:o + n])
             s.idx[k] = d
     def save(s, name):
-        import zlib; raw = bytes(s.b); (DATA / f"{name}.dat").write_bytes(zlib.compress(raw, 9) if s.small else raw); (DATA / f"{name}.json").write_text(json.dumps({**s.idx, **({"_z": len(raw)} if s.small else {})}, separators=(",", ":"), ensure_ascii=False)); say(name, len(s.idx), "модель,", round(len(s.b) / 1e6, 1), "МБ")
+        import zlib; raw = bytes(s.b); (DATA / f"{name}.dat").write_bytes(zlib.compress(raw, 7) if s.small else raw); (DATA / f"{name}.json").write_text(json.dumps({**s.idx, **({"_z": len(raw)} if s.small else {})}, separators=(",", ":"), ensure_ascii=False)); say(name, len(s.idx), "модель,", round(len(s.b) / 1e6, 1), "МБ")
 def tangent_free(p, i):
     p = np.asarray(p, "f4").reshape(-1, 3); i = np.asarray(i).reshape(-1, 3); f = np.cross(p[i[:, 1]] - p[i[:, 0]], p[i[:, 2]] - p[i[:, 0]]); n = np.zeros_like(p); [np.add.at(n, i[:, k], f) for k in range(3)]; return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)

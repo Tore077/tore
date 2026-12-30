@@ -51,45 +51,48 @@ static func wyrm(k: String) -> Dictionary:
 static func drake(k: String) -> Dictionary:
 	var m := wyrm(k)
 	var c: Array = WYRM[k]
+	m.eye = other("eye", {iris = c[5], glow = .9})
 	match k:
-		"ice":
-			m.skin = skin({tone = c[0], under = c[1], accent = c[2], layer = 3.0, size_a = 1.2, size_b = .34, bump = .9, rough = .30, gloss = .7})
-			m.horn = skin({tone = Color(.30, .42, .52), under = Color(.75, .85, .92), accent = Color(.3, .5, .65), layer = 1.0, size_a = 1.0, size_b = .3, rough = .25, horn = 1.0})
-			var g := StandardMaterial3D.new()
-			g.albedo_color = Color(.42, .74, .92)
-			g.roughness = .06
-			g.metallic_specular = .9
-			g.emission_enabled = true
-			g.emission = Color(.10, .42, .70)
-			g.emission_energy_multiplier = .35
-			g.rim_enabled = true
-			g.rim = .8
-			g.backlight_enabled = true
-			g.backlight = Color(.35, .65, .8)
-			m.gem = g
-		"stone":
-			m.web = other("web", {tone = Color(.34, .30, .25), thru = c[4]})
-			m.skin = skin({tone = Color(.33, .31, .28), under = Color(.46, .43, .37), accent = c[2], layer = 3.0, size_a = 2.6, size_b = .8, bump = 1.8, rough = .92, gloss = .2})
+		"ice":                                # шыныдай жылтыр ұсақ қабыршақ, үстінде қырау
+			m.skin = hide({tone = Color(.17, .30, .42), under = Color(.62, .74, .80), accent = Color(.07, .17, .30), worn = Color(.72, .86, .94), deep = Color(.01, .04, .08), grain = .70, wear = .75, rough = .30, gloss = .7, sheen = .4, dust = Color(.78, .88, .95), dusty = .45})
+			m.horn = horn(Color(.20, .32, .42), Color(.75, .85, .92), .28)
+			m.web = other("web", {tone = Color(.26, .42, .54), thru = Color(.50, .82, 1.0), vein = Color(.05, .16, .28), film = 1.0})
+			m.gem = other("gem", {pale = Color(.34, .62, .80), deep = Color(.02, .10, .21), glow = .10})
+		"stone":                              # жарылған ірі тақта, үстінде мүк
+			m.web = other("web", {tone = Color(.30, .27, .22), thru = c[4], vein = Color(.12, .09, .07), film = 1.0, torn = .5})
+			m.skin = hide({tone = Color(.27, .255, .23), under = Color(.42, .38, .32), accent = Color(.20, .19, .14), worn = Color(.60, .57, .50), deep = Color(.025, .022, .018), grain = 1.7, fold = .8, wear = .6, rough = .88, gloss = .25, bump = 1.35, dust = Color(.13, .19, .05), dusty = .75})
+			m.horn = horn(Color(.12, .11, .10), Color(.42, .39, .33), .75)
 			m.rock = rock({tone = Color(.20, .19, .175), under = Color(.42, .40, .35), accent = Color(.17, .23, .08), size_a = 2.4, size_b = .7, bump = 1.3, rough = .95, gloss = .15, horn = 1.0})
 			m.moss = other("feather", {tone = Color(.13, .22, .05), bar = Color(.30, .36, .10), hair = 1.0})
-		"fire":
-			m.skin = skin({tone = c[0], under = c[1], accent = Color(.05, .02, .02), layer = 3.0, size_a = 1.7, size_b = .5, bump = 1.4, rough = .5, hot = Vector3(4.0, .75, .07)})
-			m.horn = skin({tone = Color(.035, .025, .022), under = Color(.35, .10, .03), accent = Color(.10, .03, .02), layer = 1.0, size_a = 1.0, size_b = .3, rough = .38, horn = 1.0})
-		"wood":
-			m.web = other("web", {tone = Color(.22, .30, .10), thru = c[4]})
-			m.skin = skin({tone = Color(.20, .25, .11), under = Color(.42, .40, .22), accent = c[2], layer = 5.0, size_a = 1.5, size_b = .5, bump = .9, rough = .85, gloss = .2})
+		"fire":                               # қара қож қабыршақ, арасынан от көрінеді
+			m.skin = hide({tone = Color(.085, .030, .024), under = Color(.30, .085, .03), accent = Color(.030, .016, .016), worn = Color(.34, .10, .055), deep = Color(.012, .004, .003), grain = 1.05, wear = .55, rough = .42, gloss = .6, sheen = .15, hot = Vector3(3.8, .60, .05)})
+			m.horn = horn(Color(.030, .022, .020), Color(.26, .085, .035), .34)
+			m.web = other("web", {tone = Color(.24, .045, .022), thru = Color(1.0, .30, .06), vein = Color(.035, .008, .006), film = 1.0, torn = .35})
+		"wood":                               # қабықтай ұзын қабыршақ, мүк пен жапырақ
+			m.web = other("web", {tone = Color(.20, .28, .08), thru = Color(.65, .95, .25), vein = Color(.09, .10, .03), film = 1.0})
+			m.skin = hide({tone = Color(.17, .125, .07), under = Color(.42, .36, .21), accent = Color(.10, .15, .05), worn = Color(.44, .37, .24), deep = Color(.02, .016, .008), grain = .9, fold = .7, fine = 5.0, wear = .5, rough = .85, gloss = .2, bump = 1.2, dust = Color(.085, .14, .035), dusty = .9})
+			m.horn = horn(Color(.13, .09, .05), Color(.40, .32, .20), .7)
 			m.bark = skin({tone = Color(.16, .10, .055), under = Color(.34, .25, .14), accent = Color(.14, .20, .06), layer = 5.0, size_a = .7, size_b = .25, bump = 1.0, rough = .9, gloss = .15, horn = 1.0})
-			m.leaf = other("feather", {tone = Color(.12, .27, .045), tip = Color(.42, .30, .05), bar = Color(.28, .42, .08)})
-		"steppe":
-			m.skin = skin({tone = c[0], under = c[1], accent = c[2], layer = 1.0, size_a = .9, size_b = .30, bump = .8, rough = .7, gloss = .35})
-			m.mane = other("feather", {tone = Color(.42, .22, .05), bar = Color(.80, .52, .16), hair = 1.0})
+			m.leaf = other("feather", {tone = Color(.10, .24, .035), tip = Color(.46, .30, .04), bar = Color(.26, .42, .07), leafy = 1.0})
+		"steppe":                             # алтын құм түсті, ұсақ тегіс қабыршақ, арыстандай жал
+			m.skin = hide({tone = Color(.40, .25, .085), under = Color(.66, .52, .30), accent = Color(.24, .125, .04), worn = Color(.80, .64, .36), deep = Color(.05, .025, .008), grain = .70, wear = .6, rough = .50, gloss = .5, sheen = .2})
+			m.horn = horn(Color(.07, .055, .045), Color(.40, .30, .19), .45)
+			m.web = other("web", {tone = Color(.42, .22, .07), thru = Color(1.0, .66, .22), vein = Color(.16, .06, .02), film = 1.0})
+			m.mane = jal(Color(.90, .60, .25))
 		"ulan":                               # қарт: көнерген нефрит түсті, жиегі күмістей мүжілген
-			m.skin = other("hide", {pic = load("res://world/data/qabyr.webp"), tone = Color(.20, .30, .27), under = Color(.46, .46, .38), accent = Color(.09, .27, .25), worn = Color(.62, .68, .64), deep = Color(.018, .03, .028), grain = .95, wear = .7, rough = .52, sheen = .15})
-			m.horn = skin({tone = Color(.10, .085, .07), under = Color(.52, .47, .38), accent = Color(.16, .13, .10), layer = 1.0, size_a = 1.0, size_b = .3, bump = .55, rough = .58, horn = 1.0, ring = 34.0})
-			m.eye = other("eye", {iris = c[5], glow = .9})
+			m.skin = hide({tone = Color(.20, .30, .27), under = Color(.46, .46, .38), accent = Color(.09, .27, .25), worn = Color(.62, .68, .64), deep = Color(.018, .03, .028), grain = .95, wear = .7, rough = .52, sheen = .15})
+			m.horn = horn(Color(.10, .085, .07), Color(.52, .47, .38), .58)
 			m.web = other("web", {tone = Color(.20, .25, .21), thru = Color(.62, .85, .62), vein = Color(.05, .10, .09), film = 1.0, torn = 1.0})
 			m.mane = jal(Color(.66, .67, .64))
 	return m
+
+static func hide(p: Dictionary) -> ShaderMaterial:
+	p.pic = load("res://world/data/qabyr.webp")
+	return other("hide", p)
+
+## Мүйіз: түбі a, ұшы b, жылдық сақинасы бар
+static func horn(a: Color, b: Color, rough: float) -> ShaderMaterial:
+	return skin({tone = a, under = b, accent = a * 1.6, layer = 1.0, size_a = 1.0, size_b = .3, bump = .55, rough = rough, horn = 1.0, ring = 34.0})
 
 ## Айдаһардың жалы мен сақалы: Q_.locks тасмалары, суреті ақ, түсін осы жерден аламыз
 static func jal(c: Color) -> ShaderMaterial:

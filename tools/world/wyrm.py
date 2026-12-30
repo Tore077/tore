@@ -100,7 +100,10 @@ def wing(s, k):
     o = len(P); nk = V(s * .30, .62, -2.0); n = 10           # алдыңғы жарғақ: мойыннан білезікке
     for i in range(n + 1):
         u = i / n; bk = b("arm", u * 2) if u < .5 else b("fore", u * 2 - 1); w = {BI["arm" + k]: 1.} if u < .45 else {BI["fore" + k]: 1.}; fr = nk * (1 - u) ** 1.0 + b("fore", 1) * u + V(0, 0, .55 * math.sin(math.pi * u))
-        for j in range(4): v = j / 3; P.append(bk * (1 - v) + fr * v); U.append((1.4 + .3 * u, .3 + .1 * j)); q = {a: c * (1 - v) for a, c in w.items()}; q[BI["chest"]] = q.get(BI["chest"], 0) + v * (1 - u); q[BI["fore" + k]] = q.get(BI["fore" + k], 0) + v * u; W_.append(q); C.append((.9, .3, 0, 1))          # алдыңғы шеті мойын мен білезіктің арасында керіліп тұрады: қанат жиналғанда тікен болып шықпайды
+        for j in range(4):
+            v = j / 3; P.append(bk * (1 - v) + fr * v); U.append((1.4 + .3 * u, .3 + .1 * j)); q = {a: c * (1 - v) for a, c in w.items()}
+            for z, e in (("chest", (1 - u) ** 2.2), ("arm" + k, 1 - (1 - u) ** 2.2 - u ** 2.2), ("fore" + k, u ** 2.2)): q[BI[z]] = q.get(BI[z], 0) + v * e
+            W_.append(q); C.append((.9, .3, 0, 1))          # алдыңғы шеті қанат жиналғанда шынтаққа қарай тартылады
     for i in range(n):
         for j in range(3): a, c = o + i * 4 + j, o + (i + 1) * 4 + j; I.extend([(a, a + 1, c), (a + 1, c + 1, c)] if s > 0 else [(a, c, a + 1), (a + 1, c, c + 1)])
     B, Wt = np.zeros((len(P), 4), "i4"), np.zeros((len(P), 4), "f4")
