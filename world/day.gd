@@ -9,6 +9,7 @@ var gloom := 0.0
 var haze := 1.0
 var haze_col := Color(.62, .70, .80)
 var storm := 0.2
+var eye := 1.0                       # жақын кадрда беттің жарығына қарай ашықтық (WTale._eye)
 var murk := 0.0                      # қою тұман: 0 жоқ, .05 жиырма қадамнан әрі көрінбейді
 var murk_col := Color(.42, .50, .50)
 var murk_sun := 0.0                  # тұманнан күн қаншалық өтеді: 0 мүлде өтпейді, 1 ашық күндей (таңғы сирек тұман)
@@ -126,6 +127,6 @@ func apply(dt: float) -> void:
 	var mc := env.fog_light_color.srgb_to_linear() * env.fog_light_energy
 	sky.set_shader_parameter("murk_col", Vector3(mc.r, mc.g, mc.b))
 	sky.set_shader_parameter("dream", dream)
-	env.tonemap_exposure = lerpf(2.5, 1.0, day)
+	env.tonemap_exposure = lerpf(2.5, 1.0, day) * eye
 	env.ambient_light_energy = lerpf(2.7, 1.0, day) * (1.0 + .35 * mk)
 	env.ambient_light_color = Color(.013, .019, .034).lerp(Color(.60, .57, .52), day)

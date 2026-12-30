@@ -73,6 +73,7 @@ func setup(ground: WGround) -> void:
 		l.distance_fade_enabled = true
 		l.distance_fade_begin = 90.0
 		l.distance_fade_length = 40.0
+		l.add_to_group("lit")
 		add_child(l)
 		pool.append(l)
 

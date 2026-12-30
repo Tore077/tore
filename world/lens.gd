@@ -9,13 +9,16 @@ var t: WTale
 var home = null                      # көріністің өз кадры
 var side := Vector3.ZERO             # камера екі адамның бір жағында ғана жүреді: көрермен кім қайда тұрғанын шатастырмасын
 var last: Node3D = null
+var _late := []                      # [қашан, кім, сөздің нөмірі]: кадр ауысуы кейінге қалды
+var wide := false                     # әдейі алыс кадр: бетке жақындамайды
 var press := Vector4.ZERO
 var _faces := {}                     # зат -> үшбұрыштары
 
 func _init(tale: WTale) -> void:
 	t = tale
 
-func begin() -> void:
+func begin(wide_ := false) -> void:
+	wide = wide_
 	home = t.cine
 	last = null
 	press = t.press
@@ -23,6 +26,7 @@ func begin() -> void:
 		side = home.pos
 
 func done() -> void:
+	_late = []
 	if last != null:          # өзіміз қойған кадр ғана қайтарылады
 		_back()
 	home = null
@@ -35,7 +39,8 @@ func _back() -> void:
 	t._cin = {p = home.pos, d = (home.look - home.pos).normalized(), f = home.fov}
 
 ## Сөз айтылар алдында: i сөздің реті
-func line(name_: String, i: int) -> void:
+func line(name_: String, i: int, text := "") -> void:
+	_late = []
 	if home == null:
 		return
 	t.speech.people = t.people()
@@ -46,8 +51,23 @@ func line(name_: String, i: int) -> void:
 		if last != null:
 			_back()
 		return
-	if m == last or last == null and i == 0 and t.time - t.shot_t < FRESH:
+	if m == last:
 		return
+	if last == null and i == 0 and t.time - t.shot_t < FRESH:
+		if t.ui.time_of(text) > FRESH - (t.time - t.shot_t) + 1.0:          # жаңа кадрды көрсетіп алып, сөздің ортасында ауысады
+			_late = [t.shot_t + FRESH, m, t.ui.voice_id + 1]
+		return
+	_cut(m)
+
+## Кадр сайын: кейінге қалған ауысу
+func tick() -> void:
+	if _late and t.time >= _late[0]:
+		var q := _late
+		_late = []
+		if home != null and is_same(t.cine, home) and t.ui.voice_id == q[2] and is_instance_valid(q[1]):
+			_cut(q[1])
+
+func _cut(m: Node3D) -> void:
 	_turn(m)
 	var c = _close(m)
 	if c == null:
@@ -72,14 +92,21 @@ static func front(m: Node3D) -> Vector3:
 
 ## Осы кадрда сөйлеген адамның беті анық көріне ме
 func _seen(c: Dictionary, m: Node3D, big: float) -> bool:
-	if m == t.baby and _perched() and front(t.hero).dot((c.pos - face(t.hero)).normalized()) < .10:          # екеуі бір кадрда: Ерен де бетімен тұрсын
-		return false
+	if _perched() and m in [t.hero, t.baby]:          # екеуі бір кадрда: Ерен де бетімен тұрсын, балапанның басы оны жаппасын
+		var v: Vector3 = (c.pos - face(t.hero)).normalized()
+		if front(t.hero).dot(v) < .10 or t.hero.global_basis.x.normalized().dot(v) > .50:
+			return false
 	var f := face(m)
 	var d: Vector3 = f - c.pos
 	var h := tan(deg_to_rad(c.fov) * .5)
 	var tall: float = .24 * size(m) / (2.0 * d.length() * h)
 	var wide := rad_to_deg(atan(1.70 * h))
 	return tall > big and rad_to_deg(d.angle_to(c.look - c.pos)) < wide and front(m).dot(-d.normalized()) > .10
+
+## Тексеру үшін (бот): сөйлеген адамның беті дәл қазір кадрда көрініп тұр ма
+func shown(m: Node3D) -> bool:
+	var c: Camera3D = t.w.cam
+	return _seen({pos = c.global_position, look = c.global_position - c.global_basis.z, fov = c.fov}, m, .035) and _block(m, face(m), c.global_position, _others(m)) < 5.0
 
 func _others(m: Node3D) -> Array:
 	var o: Array = t.people().filter(func(q): return q != m and q.is_visible_in_tree())
@@ -110,6 +137,14 @@ func _turn(m: Node3D) -> void:
 		m.rotation.y = m.yaw
 		m.force_update_transform()
 
+## Адамдар тұрған жер жылжып бара жатса (көтергіш), кадр да бірге жылжиды
+func lift(v: Vector3) -> void:
+	for c in [t.cine] if home == null or is_same(home, t.cine) else [t.cine, home]:
+		c.pos += v
+		c.look += v
+	if t._cin:
+		t._cin.p += v
+
 ## Адамның беті қазір қайда қарайтын болады: басы сөйлескен адамына бұрылып үлгермесе де, камера соны күтіп тұрады
 func _gaze(m: Node3D, l: Vector3) -> Vector3:
 	if not m is WEren or t.speech._still(m) or l.length() < .5:
@@ -131,6 +166,10 @@ func _close(m: Node3D) -> Variant:
 		d = _gaze(m, l)
 		if l.dot(d) > -.35 and l.length() > .5:
 			d = (d * .35 + l * .65).normalized()
+	var pair := m == t.baby and _perched()
+	if pair:          # балапан Ереннің иығында сөйлейді: екеуінің беті қатар тұрсын
+		d = front(t.hero)
+		f = f.lerp(face(t.hero), .45)
 	var r := Vector3(-d.z, 0, d.x)
 	if r.dot(side - f) < 0.0:
 		r = -r
@@ -142,14 +181,15 @@ func _close(m: Node3D) -> Variant:
 			for l in [1.0, .84, 1.2, .62]:
 				var u: Vector3 = (d * cos(a) + r * s * sin(a)).normalized()
 				var p: Vector3 = f + u * far * l + Vector3(0, .03 * k + dip * far * l, 0)
-				var c := absf(a - .45) * 1.2 + (0.0 if s > 0.0 else .75) + absf(l - 1.0) * .8
+				var c := absf(a - (.25 if pair else .45)) * 1.2 + (0.0 if s > 0.0 else .75) + absf(l - 1.0) * .8
 				var low: float = t.g.height(p.x, p.z) + .35
-				if low > f.y + .3:          # таудың іші
+				if low < f.y + .3:
+					p.y = maxf(p.y, low)
+				elif not t.w.inside:          # жартастың іші; ал үңгірде төбедегі тау кедергі емес
 					continue
-				p.y = maxf(p.y, low)
 				c += _block(m, f, p, o)
-				if m == t.hero and _perched():          # иығындағы балапан бетін жаппасын
-					c += maxf(m.global_basis.x.dot(u), 0.0) * 2.0
+				if _perched() and m in [t.hero, t.baby]:          # иығындағы балапан бетін жаппасын
+					c += maxf(t.hero.global_basis.x.normalized().dot(u) - (.10 if pair else 0.0), 0.0) * 4.0
 				if c < 3.0:
 					all.append([c, p])
 	all.sort_custom(func(x, y): return x[0] < y[0])

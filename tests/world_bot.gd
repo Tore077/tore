@@ -479,8 +479,9 @@ func _story() -> void:
 	var told_nan := false
 	var line_id := 0
 	var line_at := -9
-	var said := [0, "", 0, 0]          # сөздің нөмірі, өзі, қанша кадр айтылды, соның қаншасында экранда көрінді
+	var said := [0, "", 0, 0, 0, 0]          # сөздің нөмірі, өзі, қанша кадр айтылды, соның қаншасында жазуы көрінді; кино кадрында қанша айтылды, қаншасында беті көрінді
 	var hidden := []
+	var faceless := []
 	while is_instance_valid(t) and w.tale == t and n < 36000:
 		await get_tree().process_frame
 		if not is_instance_valid(t) or w.tale != t:
@@ -490,13 +491,19 @@ func _story() -> void:
 		if t.ui.voice_id != said[0]:                # айтылған сөз экранда көрінуі керек
 			if said[2] > 20 and said[3] < said[2] * .5:
 				hidden.append(said[1])
-			said = [t.ui.voice_id, "%s: %s" % [t.ui.voice[0], t.ui.voice[1]], 0, 0]
+			if said[4] > 15 and said[5] < said[4] * .4:
+				faceless.append(said[1])
+			said = [t.ui.voice_id, "%s: %s" % [t.ui.voice[0], t.ui.voice[1]], 0, 0, 0, 0]
 		if t.ui.voice[1] != "":
 			said[2] += 1
 			said[3] += int(t.ui.talking and t.ui.line.visible or t.ui.chat.visible and t.ui.chat.text != "")
+			if t.ui.talking and t.cine and not t.lens.wide and t.time - t.shot_t > WLens.FRESH + .1 and is_instance_valid(t.speech.who):
+				said[4] += 1
+				said[5] += int(t.lens.shown(t.speech.who))
 		if w.args.has("one") and t.scene != from and t.scene != "":      # бір ғана көрініс: --one
 			ok(true, "%s өтті, %d с" % [from, n / 30])
 			ok(hidden.is_empty(), "айтылған сөздің бәрі экранда көрінді" if hidden.is_empty() else "экранда көрінбеген сөз: %s" % [hidden])
+			ok(faceless.is_empty(), "сөйлеген адамның беті әр әңгімеде көрінді" if faceless.is_empty() else "беті көрінбей сөйлеген: %s" % [faceless])
 			if w.args.has("rough"):
 				ok(lost > 0, "ұқыпсыз ойнаса жеңіледі, сосын қайта бастайды: %d рет" % lost)
 			return
@@ -585,6 +592,7 @@ func _story() -> void:
 			low = minf(low, t.hero.global_position.y - ground(t.hero.global_position))
 	print("  белгілер: ", seen)
 	ok(hidden.is_empty(), "айтылған сөздің бәрі экранда көрінді" if hidden.is_empty() else "экранда көрінбеген сөз: %s" % [hidden])
+	ok(faceless.is_empty(), "сөйлеген адамның беті әр әңгімеде көрінді" if faceless.is_empty() else "беті көрінбей сөйлеген: %s" % [faceless])
 	ok(n < 36000, "сюжет соңына жетті: ойын уақыты %d с" % (n / 30))
 	var must := {past = ["freed", "vow"], home = ["notches"], den = ["eggs"], hatch = ["born"], pyraq = ["trust"], storm = ["eye"], shore = ["boss", "spark", "won", "camp", "spy"],
 		trail = ["із 3"], forge = ["tuime", "key"], clock = ["cage", "open"], rise = ["lift", "price", "boy"],

@@ -25,6 +25,7 @@ var name_ := "Балапан"
 var calm := 0.0                     # дауылдың ортасындағы тыныштық
 var cine = null                     # {pos, look, fov, rate, play}: play болса, ойыншы ұшып жүр, жазу мен мақсат көрінеді
 var shot_t := 0.0                   # соңғы кадр қойылған сәт
+var _eye_p := Vector3.ZERO
 var _cin := {}                      # кино камерасының қазіргі орны
 var hp := 5
 var full := 5
@@ -150,6 +151,7 @@ func close() -> void:
 	w.me.reach = 4.0
 	w.me.dragon.visible = true
 	w.life.hide_looks = []
+	w.day.eye = 1.0
 	w.ui.prompt.text = ""
 	var p := hero.global_position
 	w.me.place(p.x, p.z, 120.0, w.me.look.x)
@@ -197,6 +199,7 @@ func tick(dt: float) -> void:
 	_e = e
 	_near_bits()
 	speech.tick(dt)
+	lens.tick()
 	var me: WPlayer = w.me
 	if scene != "storm":
 		var was := hero.global_position
@@ -239,9 +242,29 @@ func tick(dt: float) -> void:
 		_cin = {}
 	soft.global_position = w.cam.global_position + Vector3(0, .5, 0)
 	soft.light_energy = lerpf(2.6, .35, w.day.night()) * clampf(pow(cine.pos.distance_to(cine.look) / 2.8, 1.7), .14, 1.0) if cine else 0.0          # жақын кадрда бетті ағартып жібермесін
+	_eye(dt)
 	ui.want_bars = 1.0 if cine and not cine.has("play") else 0.0
 	ui.tick(dt)
 	frame.emit()
+
+## Жақын кадрда камера көз сияқты үйренеді: шамның жанында бет ағарып кетпейді, қараңғыда мүлде жоғалмайды
+func _eye(dt: float) -> void:
+	var want := 1.0
+	var d: float = cine.pos.distance_to(cine.look) if cine else 99.0
+	if d < 4.5:
+		var n: Vector3 = (cine.pos - cine.look) / d
+		var e := 0.0                 # бетке түскен шам жарығы, күннің жарығымен бір өлшемде
+		for l: OmniLight3D in get_tree().get_nodes_in_group("lit"):
+			var v: Vector3 = l.global_position - cine.look
+			var r := maxf(v.length(), .25)
+			if l != soft and r < l.omni_range and l.light_energy > .01 and l.is_visible_in_tree():
+				e += l.light_energy * l.light_color.get_luminance() * pow(1.0 - pow(r / l.omni_range, 4.0), 2.0) / pow(r, l.omni_attenuation) * clampf(v.dot(n) / r * .7 + .3, 0.0, 1.0)
+		var open: float = lerpf(1.0, 2.5, w.day.night())          # түнде кадр онсыз да ашық түсіріледі
+		want = clampf(1.35 / maxf(e * open, .01), .34, 1.0)
+		soft.light_energy = maxf(soft.light_energy, (.42 / open - e) * d)
+	var c: Vector3 = w.cam.global_position
+	w.day.eye = want if c.distance_to(_eye_p) > .8 and d < 4.5 else lerpf(w.day.eye, want, 1.0 - exp(-dt * 3.0))          # кадр ауысса, бірден
+	_eye_p = c
 
 func wait(sec: float) -> void:
 	var t := 0.0
@@ -254,11 +277,11 @@ func people() -> Array:
 
 ## wide: әдейі алыстан көрсетілетін кадр, камера сөйлегенге жақындамайды
 func say(list: Array, wide := false) -> void:
-	lens.begin()
+	lens.begin(wide)
 	for i in list.size():
 		var q: Array = list[i]
 		if not wide:
-			lens.line(q[0].replace("{ат}", name_), i)
+			lens.line(q[0].replace("{ат}", name_), i, q[1])
 		ui.say(q[0].replace("{ат}", name_), q[1].replace("{ат}", name_), q[2] if q.size() > 2 else "")
 		sfx("tick", 1.0, -16)
 		await ui.done
@@ -349,8 +372,9 @@ func toast(t: String, sec := 5.0) -> void:
 	ui.tip_t = sec
 
 func shot(pos: Vector3, look: Vector3, fov := 46.0, rate := 99.0) -> void:
+	if cine == null or cine.pos.distance_to(pos) + cine.look.distance_to(look) > .6:          # сілкінген кадр жаңа кадр емес
+		shot_t = time
 	cine = {pos = pos, look = look, fov = fov, rate = rate}
-	shot_t = time
 
 func free_hands() -> void:
 	cine = null
@@ -506,6 +530,7 @@ func light(p: Node3D, c: Color, e: float, r: float, at := Vector3.ZERO) -> OmniL
 	l.light_energy = e
 	l.omni_range = r
 	l.position = at
+	l.add_to_group("lit")
 	p.add_child(l)
 	return l
 
@@ -1497,7 +1522,7 @@ func _frolic() -> void:
 	while true:
 		way = baby.position
 		baby_spot = baby.position if near(baby.position, 2.2) else hero.global_position + hero.global_basis.z * 1.0
-		var here := near(baby.position, 2.0)
+		var here: bool = near(baby.position, 2.0) and not ui.chat.visible          # сөзі айтылып бітсін
 		hint("E   иыққа отырғызу" if here else "")
 		if here and used:
 			break

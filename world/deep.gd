@@ -910,8 +910,12 @@ func _ride() -> void:                           # көтеріліп бара ж
 		for m in [t.hero, tuime]:
 			m.global_position.y = car.p.y
 			m.grounded = true
-		if car.cam != null:
+		if car.cam != null:          # барлық кадр тақтаймен бірге көтеріледі
 			t.shot(car.p + car.cam, car.p + Vector3(0, 1.15, 0), 48)
+			car.cam = null
+			car.tied = true
+		elif t.cine and car.has("tied"):
+			t.lens.lift(Vector3(0, dy, 0))
 		await t.frame
 
 # ---------------------------------------------------------------- таң: тау сыртында

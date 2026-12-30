@@ -923,7 +923,7 @@ func _tuime() -> void:
 	await t.say(Story3.T.tuime_ok.slice(1, 2))
 	t.shot(o(A_, 1.0, 2.3, 1.3), o(A_, .3, -.4, .98), 44)
 	await t.say(Story3.T.tuime_ok.slice(2, 3))
-	t.shot(o(A_, .80, -1.75, 1.22), o(A_, 1.34, .35, 1.04), 30, .5)
+	t.shot(o(A_, .80, -1.75, 1.22), o(A_, 1.34, .35, 1.04), 31)
 	await t.say(Story3.T.tuime_ok.slice(3, 4))
 	t.shot(o(A_, 1.85, 1.15, 1.32), o(A_, .05, -1.0, 1.16), 38)          # Тоқпақтың беті
 	await t.say(Story3.T.tuime_ok.slice(4))

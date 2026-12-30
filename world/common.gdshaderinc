@@ -12,9 +12,11 @@ float sun_open(vec2 lm) {           // таудың көлеңкесі: күн �
 float cloud_shade(vec2 w) { vec2 p = w / 1900. + wind.xy * wind.w * .012; float n = vnoise(p) * .55 + vnoise(p * 2.3 + 7.) * .3 + vnoise(p * 5.1 + 3.) * .15; return 1. - smoothstep(.50, .68, n) * .62; }
 // Қанық стиль. vivid: реңкін сақтап, қанықтығын көтереді. lush: зәйтүн түсті шөпті таза жасылға бұрады, алтын дала мен құмға тимейді.
 // Тау қабаттары: ашық пен қою жолақ, арасында сұр қабат, тік қабырғада су аққан дақ. y дүние биіктігі, up нормальдің y-і.
+// Бір пиксельге бірнеше жұқа қабат сыйып кеткенде (алыстан) тау гофрленген картонға ұқсайды: сол кезде жұқасы өшіп, 30 бен 90 метрлік қалыңы ғана қалады.
 vec3 strata(vec3 c, vec3 w, float up) {
-	float b = w.y + (vnoise(w.xz / 34.) - .5) * 11. + (vnoise(w.xz / 9.) - .5) * 2.4, a = vnoise(vec2(b * .21, 3.3)), d = vnoise(vec2(b * .95, 9.1)); float l = dot(c, vec3(.30, .59, .11));
-	c = mix(c, l * vec3(1.36, .98, .70), smoothstep(.46, .82, a) * .55); c *= mix(.72, 1.20, a) * mix(.76, 1.16, d);
+	float b = w.y + (vnoise(w.xz / 34.) - .5) * 11. + (vnoise(w.xz / 9.) - .5) * 2.4, px = fwidth(b), ka = smoothstep(1.0, .22, px), kd = smoothstep(.40, .08, px), a = mix(.5, vnoise(vec2(b * .21, 3.3)), ka), d = mix(.5, vnoise(vec2(b * .95, 9.1)), kd); float l = dot(c, vec3(.30, .59, .11));
+	float t = w.y + dot(w.xz, vec2(.11, -.07)) + (vnoise(w.xz / 210.) - .5) * 70. + (vnoise(w.xz / 47.) - .5) * 14., g = smoothstep(.25, .75, vnoise(vec2(t * .034, 6.1)) * .62 + vnoise(vec2(t * .011, 2.4)) * .38), fz = 1. - ka;          // қалың қабат сәл еңкіш, ирек
+	c = mix(c, l * vec3(1.36, .98, .70), smoothstep(.46, .82, mix(a, g, fz)) * .55); c *= mix(.72, 1.20, a) * mix(.76, 1.16, d) * mix(1., mix(.80, 1.18, g), fz);
 	float st = vnoise(vec2(dot(w.xz, vec2(.83, .56)) * .75, w.y * .045)) * .65 + vnoise(vec2(dot(w.xz, vec2(-.56, .83)) * 2.1, w.y * .10 + 7.)) * .35; return c * mix(1., .62, smoothstep(.54, .78, st) * smoothstep(.75, .35, abs(up)));
 }
 vec3 vivid(vec3 c, float k) { float l = dot(c, vec3(.30, .59, .11)); return max(mix(vec3(l), c, k), vec3(0.)); }

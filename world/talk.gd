@@ -86,6 +86,10 @@ func say(name_: String, text: String, mood := "") -> void:
 	for l in [who, line]:
 		l.show()
 
+## Адам осы сөзді шамамен қанша секунд оқиды
+func time_of(text: String) -> float:
+	return .6 + text.length() * .05
+
 func big(text: String, sec: float, y := .5) -> void:
 	title = text
 	title_y = y
