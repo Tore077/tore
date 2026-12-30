@@ -157,6 +157,8 @@ def take(r, O, goal=None, bare=(.155, .115), face={}):
         def f(m, q): w = mass(m, q); p = G(np.array([q.matrix_world @ v.co for v in m.vertices], "f4")); return (p[:, 1] > neck[1] - bare[1]) & (np.abs(p[:, 0]) < np.where(p[:, 1] > neck[1] + .02, .155, bare[0])) & (w[:, NI["armL"]] + w[:, NI["armR"]] < .3) if head else w[:, [NI["handL"], NI["handR"]]].sum(1) > .04
         return f
     knee = J_("calf_l")[1] - .04; shin = lambda m, q: G(np.array([q.matrix_world @ v.co for v in m.vertices], "f4"))[:, 1] < knee          # ұзын көйлектің астында шалбардың тізеден төмені ғана керек
+    ks = 1.          # MakeHuman қалыптары бас үлкендігіне қарамайды: баланың жағы иегінен асып ашылмасын
+    if face: e = O["eye"].evaluated_get(dg); me = e.to_mesh(); ks = float(np.clip(np.mean([abs((e.matrix_world @ v.co)[0]) for v in me.vertices]) * 2 / .058, .55, 1)); e.to_mesh_clear()
     items = list(O.items()) if goal is None else [(k, O["skin" if k in ("head", "arms") else k]) for k in goal if goal[k] and (k in ("head", "arms") or k in O)]
     for k, o in items:
         if goal is None: e = o.evaluated_get(dg)
@@ -183,13 +185,13 @@ def take(r, O, goal=None, bare=(.155, .115), face={}):
         lid = M_ = None
         if face and k in face["shut"]:
             assert len(face["shut"][k]) == nv, k
-            D = {m: face[m][k] - p for m in face}; ao = cavity(p, t.reshape(-1, 3), D["jaw"]) if k == "skin" else 1 - .88 * np.clip((p[:, 2] - p[:, 2].min()) / (.017 if k == "teeth" else .030), 0, 1) if k in ("teeth", "tongue") else np.ones(nv)
+            D = {m: (face[m][k] - p) * (1. if m == "shut" else ks) for m in face}; D["jaw"] = D["jaw"] * (ks if k in ("teeth", "tongue") else 1.); ao = cavity(p, t.reshape(-1, 3), D["jaw"]) if k == "skin" else 1 - .88 * np.clip((p[:, 2] - p[:, 2].min()) / (.017 if k == "teeth" else .030), 0, 1) if k in ("teeth", "tongue") else np.ones(nv)
             if k == "teeth":          # әр тіс тұтас қозғалады: астыңғысы жақпен бірге түседі, үстіңгісі орнында
                 from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components as CC; T3 = t.reshape(-1, 3); lb = CC(coo_matrix((np.ones(len(T3) * 2), (np.r_[T3[:, 0], T3[:, 1]], np.r_[T3[:, 1], T3[:, 2]])), (nv, nv)), directed=False)[1]
                 for i in range(lb.max() + 1):
                     if 3 < (lb == i).sum() < 200: D["jaw"][lb == i] = np.median(D["jaw"][lb == i], 0)
-                low = D["jaw"][:, 1:2] < -.003; drop = D["jaw"][low[:, 0]].mean(0); ao = ao * np.where(low[:, 0], .6, 1); p = p + np.where(low, [0, -.0062, .0010], [0, -.0044, 0]).astype("f4")          # сөйлегенде үстіңгі тістің ұшы ғана көрінеді, астыңғысы ерінмен тең
-            if k == "tongue": p = p + np.array([0, -.0065, .012], "f4"); D["jaw"] = np.tile(drop * .96, (nv, 1))          # тіл төменгі жақпен бірге түседі
+                low = D["jaw"][:, 1:2] < -.003; drop = D["jaw"][low[:, 0]].mean(0); ao = ao * np.where(low[:, 0], .6, 1); p = p + np.where(low, [0, -.0062 * ks, .0010], [0, -.0044 * ks, 0]).astype("f4")          # сөйлегенде үстіңгі тістің ұшы ғана көрінеді, астыңғысы ерінмен тең
+            if k == "tongue": p = p + np.array([0, -.0065 * ks, .012 * ks], "f4"); D["jaw"] = np.tile(drop * .96, (nv, 1))          # тіл төменгі жақпен бірге түседі
             lid = np.concatenate([D["shut"][vi] / .04 + .5, ao[vi][:, None]], 1); M_ = np.concatenate([D["jaw"], D["purse"][:, :1], D["smile"], D["purse"][:, 1:2], D["sad"], D["purse"][:, 2:], D["brow"], np.zeros((nv, 1))], 1)[vi]
         S.append([k, p[vi], n[vi], np.stack([uv[first][:, 0], 1 - uv[first][:, 1]], 1), lid, inv.reshape(-1, 3)[:, ::-1] * 1, od, ww, None, M_]); e.to_mesh_clear()
     # үшбұрыштың айналу бағыты: нормальмен сәйкес (Godot сағат тілімен)

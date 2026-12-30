@@ -1013,6 +1013,25 @@ func _q_pose(_dt: float) -> void:
 	match qyrau.get_meta("mode"):
 		"sit":
 			_sit(r, time + 2.0)
+		"fall":                                   # жерге отырып қалған: бір қолымен тіреніп, екіншісімен бетін қалқалайды
+			var q := sin(time * 2.3) * .02
+			r.sk.position.y = -(r.rest.hips.y - .15)
+			r.turn("hips", .34)
+			r.turn("spine", .06 + q)
+			r.turn("chest", .04 + q)
+			r.turn("neck", .03)
+			r.turn("head", .07)
+			r.turn("thighL", 1.93, 0, .10)
+			r.turn("shinL", -1.80)
+			r.turn("footL", .25)
+			r.turn("thighR", 1.52, 0, -.14)
+			r.turn("shinR", -.78)
+			r.turn("footR", -.1)
+			r.turn("armL", -.82, 0, .22)
+			r.turn("foreL", .10)
+			r.turn("handL", -.9)
+			r.turn("armR", 1.10 + q, -.1, -.42)
+			r.turn("foreR", 1.05 - q)
 		"guard", "fight":
 			var k := sin(q_swing * PI)
 			r.turn("armR", .95 + 1.3 * k, -.2, .25 - .9 * k)
@@ -1055,7 +1074,9 @@ func _people(dt: float) -> void:
 	var ch := qyrau.rig.at("chest").orthonormalized()
 	(qyrau.get_meta("box") as Node3D).global_transform = ch * Transform3D(Basis.from_euler(Vector3(-.08, 0, 0)), Vector3(0, -.06, .27))
 	var s: Node3D = qyrau.get_meta("sword")
-	if mode in ["guard", "fight"]:
+	if qyrau.has_meta("drop"):
+		s.global_transform = qyrau.get_meta("drop")
+	elif mode in ["guard", "fight"]:
 		var h := qyrau.rig.at("handR")
 		s.global_transform = Transform3D(h.basis.orthonormalized() * Basis(Vector3.RIGHT, -1.25), h * Vector3(.02, -.05, 0))
 	else:
@@ -2018,7 +2039,9 @@ func _spark(b: WFoe) -> void:
 	b.prey = qyrau
 	b.position = q - to * 3.9 + Vector3(0, 2.0, 0)
 	b.go("held")
-	qyrau.set_meta("mode", "sit")
+	qyrau.set_meta("mode", "fall")
+	var fell := (rt * .85 - to * .5).normalized()          # қылышы қолынан ұшып, қасында шөпте жатыр
+	qyrau.set_meta("drop", Transform3D(Basis(fell.cross(Vector3.UP), fell, Vector3.UP), on(q.x + rt.x * .85 + to.x * .5, q.z + rt.z * .85 + to.z * .5) + Vector3(0, .035, 0)))
 	q_look = b.position
 	for o in foes:                          # қалғаны бұл сәтте кадрға кірмейді
 		if o != b:
@@ -2028,7 +2051,7 @@ func _spark(b: WFoe) -> void:
 	press = Vector4(q.x, q.y, q.z, 16.0)
 	sfx("roar", .7, 3.0)
 	w.me.shake = 1.0
-	shot(q + rt * 6.0 + to * 2.2 + Vector3(0, 1.5, 0), q - to * 1.2 + Vector3(0, 1.5, 0), 50)
+	shot(q + rt * 6.2 + to * 3.4 + Vector3(0, 1.1, 0), q - to * 1.6 + Vector3(0, 2.0, 0), 58)
 	await wait(1.6)
 	await say(Story1.T.pinned)
 	var face := hero.global_position + to * -2.0 + rt * .9 + Vector3(0, 1.75, 0)
@@ -2102,6 +2125,7 @@ func _spark(b: WFoe) -> void:
 	b.state = "held"
 	await say(Story1.T.spark)
 	b.go("burn")
+	qyrau.remove_meta("drop")
 	qyrau.set_meta("mode", "fight")
 	press = Vector4.ZERO
 	w.me.slow = 1.0

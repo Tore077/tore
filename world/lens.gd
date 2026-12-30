@@ -105,7 +105,7 @@ static func front(m: Node3D) -> Vector3:
 func _seen(c: Dictionary, m: Node3D, big: float, side_ := .10) -> bool:
 	if _perched() and m in [t.hero, t.baby]:          # екеуі бір кадрда: Ерен де бетімен тұрсын, балапанның басы оны жаппасын
 		var v: Vector3 = (c.pos - face(t.hero)).normalized()
-		if front(t.hero).dot(v) < .10 or t.hero.global_basis.x.normalized().dot(v) > .50:
+		if front(t.hero).dot(v) < side_ or t.hero.global_basis.x.normalized().dot(v) > .50:
 			return false
 	var f := face(m)
 	var d: Vector3 = f - c.pos
