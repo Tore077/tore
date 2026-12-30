@@ -62,7 +62,7 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 - `world/data/`: `tools/world/` есептеп шығарған дайын мәлімет (биіктік, бояу, модельдер, орындар).
 - `tools/world/`: әлемді жасайтын Python. Реті: `coast → relief → ground → ground2 → pack → props → places → paint → pack → scatter`,
   бөлек: `tiles, skins, skynoise, treepack, wyrm, beings, sounds, sounds_mist` (соңғысы: қоңырау, қорыл, бесік жыры). Аралық файлдары `build/world/` ішінде.
-  `people.py` (адамдар, MakeHuman) пен `sew.py` (шапан, жаға, бұрым), `crowd.py` (қала халқының жеңіл денелері, `people.py`-ға сүйенеді), `leaves.py` (жапырақ, ағаштың басы, алыс ағаштың суреті, орман өсімдігі; `crown`-нан кейін `far`-ды да қайта іске қос), `walls.py` (үйдің сегіз материалы), `texts.py` (атлас мәтіні ғана өзгерсе).
+  `people.py` (адамдар, MakeHuman) пен `sew.py` (шапан, жаға, бұрым), `sauyt.py` (Гүлімайдың сауыты, шашы, қолғабы), `crowd.py` (қала халқының жеңіл денелері, `people.py`-ға сүйенеді), `leaves.py` (жапырақ, ағаштың басы, алыс ағаштың суреті, орман өсімдігі; `crown`-нан кейін `far`-ды да қайта іске қос), `walls.py` (үйдің сегіз материалы), `texts.py` (атлас мәтіні ғана өзгерсе).
   Заттар: `props_a.py` (үй, жәшік, арба), `props_b.py` (ірі құрылыс, Жүрексағат), `props_c.py`, `props_d.py` (қойшының үйі), `props_e.py` (сюжеттің ұсақ заттары), `props_f.py` (батпақ, қайықтар, шамдар, Қайсардың заттары, түстегі үйлер), ортақ бөлшектері `bits.py`. Бәрін жинайтын `props.py`. Көру: `godot --path . res://tests/things.tscn -- --out=ҚАЛТА --only=tos,tor` (әр зат үш жақтан).
 - `skin.gdshader`, `person.gdshader`, `hair.gdshader`: адамның терісі, киімі, шашы (денесін `look.gd` құрайды, `rig.gd` қозғайды). `world/fx.gd`: кино әсерлері (күн сәулесі, шаң, кино түсі), әрқайсысының баптауда қосқышы бар, тексеру: `--auto=aser`.
 - `face.gdshaderinc`: беттің қалыптары (жақ, күлкі, мұң, қабақ, ерін). `speech.gd`: сөйлеген адамның аузы, көңіл күйі, тыңдағанның көзі мен басы, қол қимылы. `lens.gd`: әңгіме камерасы, сөйлегеннің бетіне өзі жақындайды. Көру: `godot --path . res://tests/people.tscn -- --out=ҚАЛТА --only=eren "--face=.4,0,0,0,0;0,1,0,0,0"` (жақ, күлкі, мұң, қабақ, ерін).
@@ -93,7 +93,7 @@ godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto=suiet 
 #   --from=home|den|hatch|gorge|pyraq|storm|shore|trail|forge|clock|rise|fog|dream|wake: осы көріністен; --one: тек соны; --all: бес естелікті де жинайды; --rough: ұқыпсыз ойнап, жеңілуді тексереді; --auto=mazir: сақтау мен жалғастыру
 #   --stage=n: көріністің ішіндегі n-ші жерден (shore: boss, meet; fog: 1-5 шам; dream: 1 Түйме, 2 Гүлімай, 3 Қайсар, 4 есік, 5 қашу, 6 қоңырау)
 #   --pics --every=4 --q=1 --out=қалта: әр 4 секунд сайын сурет (headless емес); --pics --at=3,12.5: тек осы секундтарда, тез;
-#   --pics --lines --near=60: айтылған әр сөзге бір сурет, алысты салмайды
+#   --pics --lines --near=60: айтылған әр сөзге бір сурет, алысты салмайды; --lines=сөз,сөз: тек осы сөзі бар репликаларға
 GODOT=godot tools/check/story.sh fog:--one "fog:--one --rough" dream:--one wake:--one      # бірнеше көріністі қатар тексереді
 godot --headless --fixed-fps 60 --path . -s tests/soar.gd      # айдаһардың жылдамдығы, қонуы, шақырғанда келуі: шын жерде өлшейді
 godot --headless --path . --fixed-fps 30 res://main.tscn -- --bot=part1         # бот бірінші бөлікті таза өтеді
