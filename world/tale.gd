@@ -990,6 +990,7 @@ func add_pyraq(p: Vector3, face: Vector3) -> void:
 	pyraq.rotation.y = atan2(p.x - face.x, p.z - face.z)
 
 ## Қылыштың қынаптағы орны: қынабы денесіне қосылып жасалған (tools/world/sauyt.py ішіндегі SWORD дәл осындай болсын)
+static var QUTY := Transform3D(Basis.from_euler(Vector3(-.10, -.45, 0)).scaled(Vector3.ONE * .55), Vector3(-.085, -.035, .205))          # мұз қораптың белбеудегі орны
 static var HILT := Transform3D(Basis.from_euler(Vector3(PI - .58, 0, -.05)) * Basis(Vector3.UP, PI / 2), Vector3(.216, .020, -.070))
 func add_qyrau(p: Vector3, face: Vector3) -> void:
 	qyrau = WEren.new()
@@ -1001,7 +1002,7 @@ func add_qyrau(p: Vector3, face: Vector3) -> void:
 	qyrau.add_child(s)
 	thing(s, "qylysh")
 	qyrau.set_meta("sword", s)
-	var box := Node3D.new()                        # арқасындағы мұз қорап: ішінде қатқан бір сөз бар (2-тарауда ашылады)
+	var box := Node3D.new()                        # белбеуінде артына ілінген кішкене мұз қорап: ішінде қатқан бір сөз бар (2-тарауда ашылады)
 	qyrau.add_child(box)
 	thing(box, "muzquty")
 	qyrau.set_meta("box", box)
@@ -1087,8 +1088,7 @@ func _people(dt: float) -> void:
 	if mv == Vector3.ZERO and q_look != null:
 		var d: Vector3 = q_look - qyrau.global_position
 		qyrau.yaw = lerp_angle(qyrau.yaw, atan2(-d.x, -d.z), 1.0 - exp(-dt * 6.0))
-	var ch := qyrau.rig.at("chest").orthonormalized()
-	(qyrau.get_meta("box") as Node3D).global_transform = ch * Transform3D(Basis.from_euler(Vector3(-.08, 0, 0)), Vector3(0, -.06, .27))
+	(qyrau.get_meta("box") as Node3D).global_transform = qyrau.rig.at("hips").orthonormalized() * QUTY
 	var s: Node3D = qyrau.get_meta("sword")
 	if qyrau.has_meta("drop"):
 		s.global_transform = qyrau.get_meta("drop")
@@ -2067,7 +2067,7 @@ func _spark(b: WFoe) -> void:
 	press = Vector4(q.x, q.y, q.z, 16.0)
 	sfx("roar", .7, 3.0)
 	w.me.shake = 1.0
-	shot(q + rt * 6.2 + to * 3.4 + Vector3(0, 1.1, 0), q - to * 1.6 + Vector3(0, 2.0, 0), 58)
+	shot(q + rt * 7.4 + to * 4.0 + Vector3(0, 1.1, 0), q - to * 1.7 + Vector3(0, 2.75, 0), 58)
 	await wait(1.6)
 	await say(Story1.T.pinned)
 	var face := hero.global_position + to * -2.0 + rt * .9 + Vector3(0, 1.75, 0)

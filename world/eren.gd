@@ -46,6 +46,9 @@ func wear(who: String) -> void:
 			if m.has(k):
 				(m[k] as ShaderMaterial).set_shader_parameter("sway", 1.0)
 				(m[k] as ShaderMaterial).set_shader_parameter("top", top)
+	if info.mats.get("tail", {}).has("sway"):          # ұзын құйрықты шаш желмен қозғалады
+		(m.tail as ShaderMaterial).set_shader_parameter("sway", 1.0)
+		(m.tail as ShaderMaterial).set_shader_parameter("top", info.mats.tail.sway)
 	rig.build("people", who, m)
 	leg = Vector2(rig.rest.thighL.distance_to(rig.rest.shinL), rig.rest.shinL.distance_to(rig.rest.footL))
 
@@ -81,7 +84,7 @@ func finish(dt: float, rate: float) -> void:
 	rig.blink(dt)
 
 func _blow(k: float) -> void:
-	for n in ["cape", "braid", "tuft", "tie"]:
+	for n in ["cape", "braid", "tuft", "tie", "tail"]:
 		if rig.mats.has(n):
 			(rig.mats[n] as ShaderMaterial).set_shader_parameter("gust", k)
 
