@@ -262,6 +262,8 @@ func _eye(dt: float) -> void:
 		var open: float = lerpf(1.0, 2.5, w.day.night())          # түнде кадр онсыз да ашық түсіріледі
 		want = clampf(1.35 / maxf(e * open, .01), .34, 1.0)
 		soft.light_energy = maxf(soft.light_energy, (.42 / open - e) * d)
+		if is_instance_valid(baby) and baby.is_visible_in_tree() and baby.rig.at("head").origin.distance_to(cine.look) < .9:
+			soft.light_energy = maxf(soft.light_energy, .55 * d)          # балапанның терісі қою: от жақтан түссе, беті қап-қара болады
 	var c: Vector3 = w.cam.global_position
 	w.day.eye = want if c.distance_to(_eye_p) > .8 and d < 4.5 else lerpf(w.day.eye, want, 1.0 - exp(-dt * 3.0))          # кадр ауысса, бірден
 	_eye_p = c
