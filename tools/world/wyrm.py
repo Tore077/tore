@@ -94,13 +94,13 @@ def wing(s, k):
     o = len(P); n = 12                      # білек пен иықтың артын толтыратын үшбұрыш
     for i in range(n + 1):
         u = i / n; f = b("fore", 1 - u * 2) if u < .5 else b("arm", 1 - (u - .5) * 2); w = {BI["fore" + k]: 1.} if u < .42 else {BI["fore" + k]: .5, BI["arm" + k]: .5} if u < .58 else {BI["arm" + k]: 1.}; g = b("fd", 0) * (1 - u) + flank(0) * u
-        for j in range(4): v = j / 3; P.append(f * (1 - v) + g * v); U.append((.84 + .5 * u, .02 * j)); W_.append({**{a: c * (1 - v) for a, c in w.items()}, (BI["fore" + k] if u < .35 else BI["arm" + k] if u < .75 else BI["chest"]): (w.get(BI["fore" + k] if u < .35 else BI["arm" + k] if u < .75 else BI["chest"], 0) * (1 - v) + v)}); C.append((1, 0, 0, 1))
+        for j in range(4): v = j / 3; P.append(f * (1 - v) + g * v); U.append((.84 + .5 * u, .02 * j)); q = {a: c * (1 - v) for a, c in w.items()}; q[BI["fore" + k]] = q.get(BI["fore" + k], 0) + v * (1 - u); q[BI["chest"]] = q.get(BI["chest"], 0) + v * u; W_.append(q); C.append((1, 0, 0, 1))
     for i in range(n):
         for j in range(3): a, c = o + i * 4 + j, o + (i + 1) * 4 + j; I.extend([(a, c, a + 1), (a + 1, c, c + 1)] if s > 0 else [(a, a + 1, c), (a + 1, c + 1, c)])
     o = len(P); nk = V(s * .30, .62, -2.0); n = 10           # алдыңғы жарғақ: мойыннан білезікке
     for i in range(n + 1):
         u = i / n; bk = b("arm", u * 2) if u < .5 else b("fore", u * 2 - 1); w = {BI["arm" + k]: 1.} if u < .45 else {BI["fore" + k]: 1.}; fr = nk * (1 - u) ** 1.0 + b("fore", 1) * u + V(0, 0, .55 * math.sin(math.pi * u))
-        for j in range(4): v = j / 3; P.append(bk * (1 - v) + fr * v); U.append((1.4 + .3 * u, .3 + .1 * j)); e = BI["fore" + k] if u > .5 else BI["arm" + k] if u > .12 else BI["chest"]; q = {a: c * (1 - v) for a, c in w.items()}; q[e] = q.get(e, 0) + v; W_.append(q); C.append((.9, .3, 0, 1))
+        for j in range(4): v = j / 3; P.append(bk * (1 - v) + fr * v); U.append((1.4 + .3 * u, .3 + .1 * j)); q = {a: c * (1 - v) for a, c in w.items()}; q[BI["chest"]] = q.get(BI["chest"], 0) + v * (1 - u); q[BI["fore" + k]] = q.get(BI["fore" + k], 0) + v * u; W_.append(q); C.append((.9, .3, 0, 1))          # алдыңғы шеті мойын мен білезіктің арасында керіліп тұрады: қанат жиналғанда тікен болып шықпайды
     for i in range(n):
         for j in range(3): a, c = o + i * 4 + j, o + (i + 1) * 4 + j; I.extend([(a, a + 1, c), (a + 1, c + 1, c)] if s > 0 else [(a, c, a + 1), (a + 1, c, c + 1)])
     B, Wt = np.zeros((len(P), 4), "i4"), np.zeros((len(P), 4), "f4")
@@ -122,7 +122,7 @@ def main():
         ws = [wing(1, "L"), wing(-1, "R")]; o = len(ws[0][0]); wp, wu, wi, wb, ww, wc = np.vstack([ws[0][0], ws[1][0]]), np.vstack([ws[0][1], ws[1][1]]), np.vstack([ws[0][2], ws[1][2] + o]), np.vstack([ws[0][3], ws[1][3]]), np.vstack([ws[0][4], ws[1][4]]), np.vstack([ws[0][5], ws[1][5]]); n_ = tangent_free(wp, wi); n_ = np.where(n_[:, 1:2] < 0, -n_, n_); s2 = ("web", wp, n_, wu, wc, wi[:, ::-1], wb, ww)
         ep, en, ei, eu, o = [], [], [], [], 0                    # көз
         for sx in (1, -1):
-            th, ph = np.meshgrid(np.linspace(0, np.pi, 9), np.linspace(0, 2 * np.pi, 13), indexing="ij"); d = np.stack([np.cos(th) * sx, np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph)], -1).reshape(-1, 3); ep.append(d * [.062, .062, .062] + V(sx * .255, 1.660, -5.10)); en.append(d); eu.append(np.stack([d[:, 1], d[:, 2]], 1) * .5 + .5); q = np.array([(i * 13 + j, (i + 1) * 13 + j, i * 13 + j + 1, i * 13 + j + 1, (i + 1) * 13 + j, (i + 1) * 13 + j + 1) for i in range(8) for j in range(12)]).reshape(-1, 3); ei.append((q if sx > 0 else q[:, ::-1]) + o); o += len(d)
+            th, ph = np.meshgrid(np.linspace(0, np.pi, 9), np.linspace(0, 2 * np.pi, 13), indexing="ij"); d = np.stack([np.cos(th) * sx, np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph)], -1).reshape(-1, 3); ep.append(d * [.062, .062, .062] + V(sx * .255, 1.660, -5.10)); en.append(d); eu.append(np.stack([d[:, 1], d[:, 2]], 1) * .5 + .5); q = np.array([(i * 13 + j, (i + 1) * 13 + j, i * 13 + j + 1, i * 13 + j + 1, (i + 1) * 13 + j, (i + 1) * 13 + j + 1) for i in range(8) for j in range(12)]).reshape(-1, 3); ei.append((q[:, ::-1] if sx > 0 else q) + o); o += len(d)
         ep, en, ei, eu = np.vstack(ep), np.vstack(en), np.vstack(ei), np.vstack(eu); s3 = ("eye", ep, en, eu, np.tile([1, 1, 1, 1], (len(ep), 1)), ei, np.tile([BI["head"], 0, 0, 0], (len(ep), 1)), np.tile([1, 0, 0, 0], (len(ep), 1)))
         pk.add(f"wyrm_{lod}", [s0, s1, s2, s3], bones=[dict(n=n, p=BONES[n][0], a=BONES[n][1].round(4).tolist(), b=BONES[n][2].round(4).tolist()) for n in NAMES] if lod == 0 else None); parts[lod] = (s0, s1, s2)
     pk.save("wyrm"); np.save("/tmp/wyrm.npy", np.array([(q[1], q[2], q[5]) for q in parts[0]], dtype=object), allow_pickle=True)

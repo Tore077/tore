@@ -83,8 +83,22 @@ static func drake(k: String) -> Dictionary:
 		"steppe":
 			m.skin = skin({tone = c[0], under = c[1], accent = c[2], layer = 1.0, size_a = .9, size_b = .30, bump = .8, rough = .7, gloss = .35})
 			m.mane = other("feather", {tone = Color(.42, .22, .05), bar = Color(.80, .52, .16), hair = 1.0})
-		"ulan":
-			m.mane = other("feather", {tone = Color(.36, .37, .34), bar = Color(.66, .66, .60), hair = 1.0})
+		"ulan":                               # қарт: көнерген нефрит түсті, жиегі күмістей мүжілген
+			m.skin = other("hide", {pic = load("res://world/data/qabyr.webp"), tone = Color(.20, .30, .27), under = Color(.46, .46, .38), accent = Color(.09, .27, .25), worn = Color(.62, .68, .64), deep = Color(.018, .03, .028), grain = .95, wear = .7, rough = .52, sheen = .15})
+			m.horn = skin({tone = Color(.10, .085, .07), under = Color(.52, .47, .38), accent = Color(.16, .13, .10), layer = 1.0, size_a = 1.0, size_b = .3, bump = .55, rough = .58, horn = 1.0, ring = 34.0})
+			m.eye = other("eye", {iris = c[5], glow = .9})
+			m.web = other("web", {tone = Color(.20, .25, .21), thru = Color(.62, .85, .62), vein = Color(.05, .10, .09), film = 1.0, torn = 1.0})
+			m.mane = jal(Color(.66, .67, .64))
+	return m
+
+## Айдаһардың жалы мен сақалы: Q_.locks тасмалары, суреті ақ, түсін осы жерден аламыз
+static func jal(c: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/hair.gdshader")
+	m.set_shader_parameter("pic", load("res://world/data/jal.webp"))
+	m.set_shader_parameter("tint", c)
+	m.set_shader_parameter("shine", 1.0)
+	m.set_shader_parameter("rough", .5)
 	return m
 
 static func eren() -> Dictionary:

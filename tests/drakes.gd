@@ -10,6 +10,7 @@ func _ready() -> void:
 		if a.begins_with("--only="): only = a.trim_prefix("--only=")
 	DirAccess.make_dir_recursive_absolute(out)
 	var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(.55, .66, .78); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color(.62, .70, .80); e.environment.ambient_light_energy = .7; e.environment.tonemap_mode = Environment.TONE_MAPPER_ACES; add_child(e)
+	if "--studio" in OS.get_cmdline_user_args(): await _studio(out, only, e.environment); get_tree().quit(); return
 	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-42, 215, 0); s.light_energy = 1.7; s.shadow_enabled = true; add_child(s)
 	var f := MeshInstance3D.new(); f.mesh = PlaneMesh.new(); f.mesh.size = Vector2(300, 300); f.position.y = 5; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(.23, .29, .13); f.material_override = fm; add_child(f)
 	var c := Camera3D.new(); c.fov = 32; add_child(c); var g := Flat.new()
@@ -29,3 +30,33 @@ func _ready() -> void:
 			get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [out, n, v])
 		b.queue_free()
 	get_tree().quit()
+
+## Жарығы дұрыс қойылған түсірілім: --studio. 0 бүтін денесі, 1 басы бүйірінен, 2 басы алдынан, 3 мойны мен иығы, 4 қанаты күнге қарсы, 5 ұшып барады
+func _studio(out: String, only: String, e: Environment) -> void:
+	e.background_color = Color(.16, .18, .21); e.ambient_light_color = Color(.62, .70, .82); e.ambient_light_energy = .55; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.25
+	for q in [[Vector3(-38, 200, 0), 2.6, Color(1, .95, .86)], [Vector3(-12, 110, 0), .55, Color(.70, .82, 1)], [Vector3(-30, 25, 0), 1.3, Color(.85, .92, 1)]]:
+		var l := DirectionalLight3D.new(); l.rotation_degrees = q[0]; l.light_energy = q[1]; l.light_color = q[2]; l.shadow_enabled = q[1] > 2.0; l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; l.directional_shadow_max_distance = 60.0; add_child(l)
+	var f := MeshInstance3D.new(); f.mesh = PlaneMesh.new(); f.mesh.size = Vector2(400, 400); f.position.y = 5; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(.15, .155, .16); fm.roughness = 1.0; f.material_override = fm; add_child(f)
+	var c := Camera3D.new(); c.fov = 30; add_child(c); var g := Flat.new(); var see := "012345"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--see="): see = a.trim_prefix("--see=")
+	for n in only.split(","):
+		var b := WBeast.new(); add_child(b); b.setup(g, "drake", n, 1.0)
+		for v in 7:
+			if not str(v) in see: continue
+			b.t = 2.0; b.ground = v < 4 or v == 6; b.rotation = Vector3.ZERO; b.position = Vector3(0, 5 + b.foot if b.ground else 30.0, 0); b.bank = 0; f.visible = b.ground
+			if not b.ground: b.flap = 1.0; b.ph = 1.0; b._pose_air()
+			else: b._pose_ground()
+			b.rig.flush(1.0); var h: Vector3 = b.rig.at("head").origin; var k: Vector3 = b.rig.at("neck1").origin
+			match v:
+				0: c.position = b.position + Vector3(15, 4.5, -19); c.look_at(b.position + Vector3(0, .5, -.6))
+				1: c.position = h + Vector3(6.6, .9, -1.6); c.look_at(h + Vector3(0, .05, -.35))
+				2: c.position = h + Vector3(3.4, .8, -6.6); c.look_at(h + Vector3(0, .10, -.3))
+				3: c.position = k + Vector3(8.5, 2.0, -3.6); c.look_at(k + Vector3(0, -.1, .8))
+				4: c.position = b.position + Vector3(16, -9, 10); c.look_at(b.position + Vector3(3.5, 1.0, .5))
+				6: c.position = h + Vector3(2.5, .5, -1.7); c.look_at(h + Vector3(0, .12, -.45))          # көзі
+				5: c.position = b.position + Vector3(22, -5, -30); c.look_at(b.position + Vector3(0, .8, 0))
+			for i in 3: await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [out, n, v])
+		b.queue_free()

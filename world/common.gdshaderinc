@@ -30,3 +30,6 @@ vec3 drape(vec3 v, float t, float gust, float top) {
 	float tm = wind.w, a = gust * 1.32 * smoothstep(.02, .35, t) + (sin(tm * 1.3) * .03 + .02) * t; vec2 q = vec2(v.y - top, v.z - .10); float c = cos(a), s = sin(a); q = vec2(q.x * c + max(q.y, 0.) * s * .3, q.y - q.x * s);
 	float wv = sin(tm * mix(3., 15., gust) - t * mix(5., 9., gust) + v.x * 6.) * (.012 + gust * .085) * t, w2 = sin(tm * mix(2.1, 9.7, gust) - t * 6. + v.x * 13.) * (.008 + gust * .05) * t; return vec3(v.x * (1. + gust * t * .12) + w2, top + q.x + wv, .10 + q.y + w2);
 }
+
+// Биіктіктен нормаль: кез келген есептелген бедерге (мүйіздің сақинасы, жарғақтың әжімі). p: VERTEX. Тек fragment ішінде.
+vec3 dent(float dx, float dy, vec3 px, vec3 py) { float a = dot(px, px), b = dot(px, py), c = dot(py, py); return -((c * dx - b * dy) * px + (a * dy - b * dx) * py) / max(a * c - b * b, 1e-14); }

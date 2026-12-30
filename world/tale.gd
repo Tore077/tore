@@ -953,12 +953,13 @@ func _baby(dt: float) -> void:
 		speech.beast(baby, dt)
 	baby.rig.flush(1.0 - exp(-dt * 9.0))
 
+const ULAN := 1.8                          # қарт Ұланның үлкендігі
 func add_ulan(z: float) -> void:
 	ulan = WBeast.new()
 	add_child(ulan)
-	ulan.setup(g, "drake", "ulan", 1.45)
+	ulan.setup(g, "drake", "ulan", ULAN)
 	ulan.position = spot("ungir", -8.0, -37.0)
-	ulan.position.y += ulan.foot * 1.45
+	ulan.position.y += ulan.foot * ULAN
 	var to := spot("ungir", 1.5, -14.0) - ulan.position
 	ulan.rotation.y = atan2(-to.x, -to.z)
 	ulan.doze = z
@@ -981,6 +982,8 @@ func _ulan(dt: float) -> void:
 			ulan.rig.pose[b] = Quaternion(Vector3.BACK, e * .75 * lift * (1.0 if e > 0 else .35)) * Quaternion(ulan.rig.pose[b])
 	speech.beast(ulan, dt)
 	ulan.rig.flush(1.0 - exp(-dt * 5.0))
+	if cine != null and is_same(ulan.get_meta("eye_on", null), cine):
+		cine.look = cine.look.lerp(ulan.rig.at("head").origin * .72 + ulan.rig.at("chest").origin * .28, 1.0 - exp(-dt * 3.0))
 
 func add_pyraq(p: Vector3, face: Vector3) -> void:
 	pyraq = WBeast.new()
@@ -1359,7 +1362,8 @@ func _den() -> void:
 	sfx("pebble", .6)
 	w.me.shake = 1.0
 	put(spot("ungir", 3.0, -13.0), bed)
-	shot(spot("ungir", 5.2, -9.6, 2.5), spot("ungir", -5.0, -30, 3.0), 34)
+	shot(spot("ungir", 5.0, -20.0, 1.7), ulan.rig.at("head").origin, 42)
+	ulan.set_meta("eye_on", cine)          # басын көтергенде осы кадр соңынан ереді
 	await wait(1.2)
 	ulan.set_meta("want", .35)
 	sfx("purr", .5, 0.0)
