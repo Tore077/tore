@@ -3,25 +3,26 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhvdkfnhnh6w1"
-path="res://.godot/imported/bota_boots.webp-85a2d2ac0237be0d1aa363cad0b4d758.ctex"
+path.bptc="res://.godot/imported/bota_boots.webp-85a2d2ac0237be0d1aa363cad0b4d758.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://world/data/people/bota_boots.webp"
-dest_files=["res://.godot/imported/bota_boots.webp-85a2d2ac0237be0d1aa363cad0b4d758.ctex"]
+dest_files=["res://.godot/imported/bota_boots.webp-85a2d2ac0237be0d1aa363cad0b4d758.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

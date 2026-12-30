@@ -11,7 +11,7 @@ void fragment() {
 	vec4 c = texture(pic, UV); vec2 sz = vec2(textureSize(pic, 0)); vec2 dx = dFdx(UV) * sz, dy = dFdy(UV) * sz; float lod = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy))));
 	if (hide > .5) discard;
 	c.rgb *= COLOR.a * (.70 + .30 * COLOR.a);          // астыңғы тұтамдар күңгірт
-	ALPHA = clamp(c.a * (1. + lod * .30), 0., 1.); ALPHA_SCISSOR_THRESHOLD = .45;          // алыста шаш сиреп кетпесін
+	ALPHA = clamp(c.a * (1. + lod * mix(.30, .70, shine)), 0., 1.); ALPHA_SCISSOR_THRESHOLD = .45;          // алыста шаш сиреп кетпесін
 	vec3 n = normalize(NORMAL); if (!FRONT_FACING) n = -n; ALBEDO = c.rgb * tint * mix(.55, 1., clamp(dot(n, VIEW) * 1.4, 0., 1.)); NORMAL = normalize(n + VIEW * .25); ROUGHNESS = rough; SPECULAR = .25; BACKLIGHT = c.rgb * tint * .2;
 	vec3 q1 = dFdx(VERTEX), q2 = dFdy(VERTEX); vec2 d1 = dFdx(UV), d2 = dFdy(UV); vec3 b = cross(q2, n) * d1.y + cross(n, q1) * d2.y; lock_ = b / max(length(b), 1e-9); float l = dot(c.rgb, vec3(.33)); lock_ = normalize(lock_ + n * (l / max(dot(texture(pic, UV, 5.).rgb, vec3(.33)), .02) - 1.) * .12);
 }

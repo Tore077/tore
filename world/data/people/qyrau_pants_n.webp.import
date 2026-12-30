@@ -3,25 +3,26 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cl7ei8q2laicu"
-path="res://.godot/imported/qyrau_pants_n.webp-d8dab7403de32de6c2f228ca6a333ce6.ctex"
+path.bptc="res://.godot/imported/qyrau_pants_n.webp-d8dab7403de32de6c2f228ca6a333ce6.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://world/data/people/qyrau_pants_n.webp"
-dest_files=["res://.godot/imported/qyrau_pants_n.webp-d8dab7403de32de6c2f228ca6a333ce6.ctex"]
+dest_files=["res://.godot/imported/qyrau_pants_n.webp-d8dab7403de32de6c2f228ca6a333ce6.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

@@ -3,25 +3,26 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwqd1gyjw408n"
-path="res://.godot/imported/ake_hair.webp-1e524dc92608b76446152b46722b741b.ctex"
+path.bptc="res://.godot/imported/ake_hair.webp-1e524dc92608b76446152b46722b741b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://world/data/people/ake_hair.webp"
-dest_files=["res://.godot/imported/ake_hair.webp-1e524dc92608b76446152b46722b741b.ctex"]
+dest_files=["res://.godot/imported/ake_hair.webp-1e524dc92608b76446152b46722b741b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
