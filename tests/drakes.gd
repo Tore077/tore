@@ -41,6 +41,7 @@ func _studio(out: String, only: String, e: Environment) -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--see="): see = a.trim_prefix("--see=")
 	for n in only.split(","):
+		if n == "mine": await _mine(out, see, c, f, g); continue
 		var b := WBeast.new(); add_child(b); b.setup(g, "drake", n, 1.0)
 		for v in 7:
 			if not str(v) in see: continue
@@ -60,3 +61,27 @@ func _studio(out: String, only: String, e: Environment) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [out, n, v])
 		b.queue_free()
+
+## Ереннің айдаһары (физикамен ұшатын Wyrm): --only=mine
+func _mine(out: String, see: String, c: Camera3D, f: Node3D, g: WGround) -> void:
+	var m := WMount.new(); add_child(m); m.setup(g)
+	for v in 8:
+		if not str(v) in see: continue
+		var fly := v in [4, 5]; f.visible = not fly; m.hold(false); m.put(Vector3(0, 30.0 if fly else 5.0, 0), 0.0, 0.0, not fly); m.hold(true)
+		var w := m.w; w.look = Vector3(.15, -.05, -1).normalized(); w.phase = 1.2; w.effort = .8 if fly else 0.0; w.load_g = 1.1 if fly else 0.0
+		if v == 7: w.fire = true
+		for i in 70: w._process(1.0 / 30.0)
+		var p: Vector3 = w.vis.origin; var h: Vector3 = w.vis * (w.last.head as Transform3D).origin; var k: Vector3 = w.vis * (w.last.n2 as Transform3D).origin
+		match v:
+			0: c.position = p + Vector3(15, 4.5, -19) * .92; c.look_at(p + Vector3(0, .4, -.4))
+			1, 7: c.position = h + Vector3(6.6, .9, -1.6); c.look_at(h + Vector3(0, .05, -.35))
+			2: c.position = h + Vector3(3.9, .7, -7.0); c.look_at(h + Vector3(0, .0, -.5))
+			3: c.position = k + Vector3(8.5, 2.0, -3.6); c.look_at(k + Vector3(0, -.4, 1.2))
+			4: c.position = p + Vector3(16, -9, 10); c.look_at(p + Vector3(3.5, 1.0, .5))
+			5: c.position = p + Vector3(20, 9, 22); c.look_at(p + Vector3(0, .3, 0))
+			6: c.position = h + Vector3(2.7, .5, -1.9); c.look_at(h + Vector3(0, .10, -.5))
+		for i in 3: await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/mine_%d.png" % [out, v])
+		w.fire = false
+	m.queue_free()

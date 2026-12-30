@@ -26,7 +26,6 @@ var membrane := ArrayMesh.new()
 var sheet: MeshInstance3D
 var hide_mat: ShaderMaterial
 var web_mat: ShaderMaterial
-var eye_mat: ShaderMaterial
 var throat: OmniLight3D
 var flame: CPUParticles3D
 var smoke: CPUParticles3D
@@ -194,306 +193,29 @@ func _bones() -> void:
 		_add("meta" + k, fr(hp + Vector3.DOWN * (THIGH + SHIN), Vector3.DOWN, Vector3.FORWARD))
 		_add("foot" + k, Transform3D(Basis(), hp + Vector3.DOWN * (THIGH + SHIN + 0.62)))
 
-# ================================================================ Мүсін
-var _v := PackedVector3Array()
-var _n := PackedVector3Array()
-var _c := PackedColorArray()
-var _b := PackedInt32Array()
-var _w := PackedFloat32Array()
-var _i := PackedInt32Array()
-
-const BACK := Color(0.58, 0.245, 0.15)
-const BELLY := Color(0.90, 0.66, 0.40)
-const HORN := Color(0.80, 0.72, 0.58)
-
-func _put(p: Vector3, c: Color, w: Array) -> int:
-	_v.append(p)
-	_n.append(Vector3.ZERO)
-	_c.append(Color(clampf(c.r, 0, 1), clampf(c.g, 0, 1), clampf(c.b, 0, 1)).srgb_to_linear())
-	for k in 4:
-		_b.append(w[k][0] if k < w.size() else 0)
-		_w.append(w[k][1] if k < w.size() else 0.0)
-	return _v.size() - 1
-
-func _tri(a: int, b: int, c: int) -> void:
-	_i.append_array([a, b, c])
-	var n := (_v[c] - _v[a]).cross(_v[b] - _v[a])
-	_n[a] += n
-	_n[b] += n
-	_n[c] += n
-
-## Сақиналардан тұратын дене: rings = [[нүктелер], ...]
-func _loft(rings: Array, caps := true) -> void:
-	var m: int = rings[0].size()
-	for r in rings.size() - 1:
-		for k in m:
-			var j := (k + 1) % m
-			_tri(rings[r][k], rings[r][j], rings[r + 1][k])
-			_tri(rings[r][j], rings[r + 1][j], rings[r + 1][k])
-	if caps:
-		for e in [0, rings.size() - 1]:
-			var mid := Vector3.ZERO
-			for k in rings[e]:
-				mid += _v[k]
-			var src: int = rings[e][0]
-			var w := []
-			for q in 4:
-				w.append([_b[src * 4 + q], _w[src * 4 + q]])
-			var c := _put(mid / m, _c[src], w)
-			for k in m:
-				var j := (k + 1) % m
-				if e == 0: _tri(c, rings[e][j], rings[e][k])
-				else: _tri(c, rings[e][k], rings[e][j])
-
-## Нүктелер бойымен жіңішкеретін түтік, бір сүйекке байланған.
-func _tube(pts: Array, r0: float, r1: float, c: Color, w: Array, sides := 9, flat_k := 1.0) -> void:
-	var rings := []
-	for i in pts.size():
-		var d: Vector3 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
-		var x := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
-		var y := x.cross(d)
-		var r := lerpf(r0, r1, float(i) / (pts.size() - 1))
-		var ring := []
-		for k in sides:
-			var a := TAU * k / sides
-			ring.append(_put(pts[i] + (x * cos(a) * flat_k + y * sin(a)) * r, c, w))
-		rings.append(ring)
-	_loft(rings)
-
-func _key(t: Array, z: float) -> Array:
-	for i in t.size() - 1:
-		if z <= t[i + 1][0]:
-			var u := smoothstep(0.0, 1.0, clampf((z - t[i][0]) / (t[i + 1][0] - t[i][0]), 0, 1))
-			var o := []
-			for k in range(1, t[i].size()):
-				o.append(lerpf(t[i][k], t[i + 1][k], u))
-			return o
-	return t[-1].slice(1)
-
-## Омыртқадағы орынға қарай екі сүйектің салмағы.
-func _spine_w(z: float) -> Array:
-	var ks := []
-	for i in range(TAIL - 1, -1, -1): ks.append("t%d" % i)
-	ks.append_array(["hip", "belly", "chest"])
-	for i in NECK: ks.append("n%d" % i)
-	ks.append("head")
-	var i := 0
-	while i < ks.size() - 1 and rest[bone[ks[i + 1]]].origin.z <= z:
-		i += 1
-	var z0: float = rest[bone[ks[i]]].origin.z
-	var z1: float = rest[bone[ks[i + 1]]].origin.z if i < ks.size() - 1 else z0 + 0.5
-	var t := clampf((z - z0) / (z1 - z0), 0, 1)
-	if t < 0.5 and i > 0:
-		return [[bone[ks[i]], 0.5 + t], [bone[ks[i - 1]], 0.5 - t]]
-	if t >= 0.5 and i < ks.size() - 1:
-		return [[bone[ks[i]], 1.5 - t], [bone[ks[i + 1]], t - 0.5]]
-	return [[bone[ks[i]], 1.0]]
+# ================================================================ Терісі
+## Дайын денесі: tools/world/bizdin.py (бүйірлері мен сүйек аттарының реті _bones() ішіндегідей).
+## Онда басы -z жаққа қарап тұр, сондықтан байлағанда 180 градус бұрамыз.
+const NEAR := 120.0           # осыдан алыста жеңіл денесі көрінеді
 
 func _skin() -> void:
-	seed(77)
-	# --- Дене: құйрықтың ұшынан мойынның басына дейін [z, ені, үсті, асты]
-	var body := [[-8.25, 0.02, 0.03, 0.02], [-7.4, 0.06, 0.08, 0.06], [-5.6, 0.15, 0.19, 0.15], [-3.6, 0.30, 0.36, 0.30], [-2.4, 0.50, 0.55, 0.50], [-1.5, 0.70, 0.66, 0.72], [-0.4, 0.68, 0.68, 0.74], [0.8, 0.84, 0.80, 0.98], [1.55, 0.72, 0.72, 0.84], [2.2, 0.47, 0.52, 0.55], [3.0, 0.33, 0.38, 0.38], [4.2, 0.27, 0.31, 0.30], [5.1, 0.25, 0.28, 0.27], [5.5, 0.27, 0.27, 0.27]]
-	var rings := []
-	var z := -8.25
-	while z <= 5.5:
-		var k := _key(body, z)
-		var w := _spine_w(z)
-		var ring := []
-		for q in 22:
-			var a := TAU * q / 22.0
-			var y := sin(a)
-			var p := Vector3(cos(a) * k[0], y * (k[1] if y > 0 else k[2]), z)
-			# Арқасы қырлы, қарны көлденең қабыршақты
-			if y > 0.9: p.y += k[1] * 0.10
-			var under := smoothstep(-0.35, -0.75, y)
-			var stripe := 0.86 + 0.14 * sin(z * 21.0)
-			var c := BACK.lerp(BELLY * stripe, under) * (1.0 + 0.10 * sin(z * 3.1 + a * 2.0))
-			c = c.lerp(BACK * 0.55, smoothstep(0.72, 1.0, y) * 0.8)
-			ring.append(_put(p, c, w))
-		rings.append(ring)
-		z += 0.125 if z > -2.5 else 0.17
-	_loft(rings)
-	# --- Арқа тікендері
-	z = -7.6
-	while z < 5.2:
-		var k := _key(body, z)
-		var tall := 0.10 + 0.30 * sin(clampf((z + 8.2) / 13.4, 0, 1) * PI) ** 0.7
-		if z > 0.9 and z < 2.1: tall *= 0.35      # Ерен отыратын жер
-		var y0: float = k[1] * 1.02
-		var w := _spine_w(z)
-		for s in [-1.0, 1.0]:
-			var a := _put(Vector3(0, y0 - 0.06, z + tall * 0.42), HORN * 0.55, w)
-			var b := _put(Vector3(s * tall * 0.16, y0 - 0.06, z - tall * 0.1), HORN * 0.55, w)
-			var c := _put(Vector3(0, y0 - 0.04, z - tall * 0.5), HORN * 0.55, w)
-			var t := _put(Vector3(0, y0 + tall, z - tall * 0.75), HORN, w)
-			if s > 0:
-				_tri(a, b, t); _tri(b, c, t)
-			else:
-				_tri(a, t, b); _tri(b, t, c)
-		z += 0.27 + tall * 0.35
-	_head_mesh()
-	for s in [-1, 1]:
-		_limb_mesh(s)
-	# --- Жинау
-	var nn := PackedVector3Array()
-	var c0 := PackedFloat32Array()
-	var c1 := PackedFloat32Array()
-	for i in _v.size():
-		var n := _n[i].normalized()
-		nn.append(n)
-		c0.append_array([_v[i].x * 0.2, _v[i].y * 0.2, _v[i].z * 0.2, 0.0])
-		c1.append_array([n.x, n.y, n.z, 0.0])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = _v
-	arr[Mesh.ARRAY_NORMAL] = nn
-	arr[Mesh.ARRAY_COLOR] = _c
-	arr[Mesh.ARRAY_BONES] = _b
-	arr[Mesh.ARRAY_WEIGHTS] = _w
-	arr[Mesh.ARRAY_CUSTOM0] = c0
-	arr[Mesh.ARRAY_CUSTOM1] = c1
-	arr[Mesh.ARRAY_INDEX] = _i
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
-	hide_mat = _mat(Color(1, 1, 1), "scale", 5.5, 0.75)
-	mesh.surface_set_material(0, hide_mat)
+	var m := WLook.drake("hero")
+	hide_mat = m.skin
+	web_mat = m.web
+	var names: Array = WMesh.info("bizdin")["hero_0"].bones
 	var skin := Skin.new()
 	for i in rest.size():
-		skin.add_bind(i, rest[i].affine_inverse())
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.skin = skin
-	mi.extra_cull_margin = 14.0
-	skel.add_child(mi)
-	mi.skeleton = NodePath("..")
-	web_mat = _mat(Color(1, 1, 1), "scale", 2.0, 0.22)
-	web_mat.set_shader_parameter("rim", 0.0)
-	web_mat.set_shader_parameter("through", Vector3(1.5, 0.55, 0.25))     # күн жарғақтан өтіп көрінеді
-	for s in [-1, 1]:
-		var at := BoneAttachment3D.new()
-		skel.add_child(at)
-		at.bone_name = "head"
-		var e := Kit.part(at, _eye(s), null, Vector3(0.262 * s, 0.205, 0.66))
-		eye_mat = _mat(Color("e8a030"), "weave", 1.0, 0.0)
-		eye_mat.set_shader_parameter("glow", 0.25)
-		eye_mat.set_shader_parameter("pupil", 0.5)
-		eye_mat.set_shader_parameter("slit", 0.3)
-		eye_mat.set_shader_parameter("gaze", Vector2(0.45, 0.1))
-		e.material_override = eye_mat
-
-func _mat(c: Color, tex: String, size: float, depth: float) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/skin.gdshader")
-	m.set_shader_parameter("tint", c)
-	m.set_shader_parameter("pic", Land.pic(tex + "_c.jpg"))
-	m.set_shader_parameter("relief", Land.pic(tex + "_n.png"))
-	m.set_shader_parameter("size", size)
-	m.set_shader_parameter("depth", depth)
-	m.set_shader_parameter("rim", 0.12)
-	return m
-
-## Көз: CUSTOM1.y алға қарайды, шейдер қарашықты содан табады.
-func _eye(_s: int) -> ArrayMesh:
-	var arr := Kit.ball(0.085, 20, 12).get_mesh_arrays()
-	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var c1 := PackedFloat32Array()
-	for v in vs:
-		var n := v.normalized()
-		c1.append_array([n.x, n.z, n.y, 0.0])
-	arr[Mesh.ARRAY_CUSTOM0] = c1
-	arr[Mesh.ARRAY_CUSTOM1] = c1
-	arr[Mesh.ARRAY_TANGENT] = null
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
-	return m
-
-func _head_mesh() -> void:
-	var o: Vector3 = rest[bone.head].origin
-	var w := [[bone.head, 1.0]]
-	# Бас сүйек [z, ені, үсті, асты]
-	var skull := [[-0.12, 0.24, 0.25, 0.25], [0.15, 0.34, 0.34, 0.27], [0.42, 0.37, 0.40, 0.17], [0.64, 0.30, 0.34, 0.11], [0.9, 0.225, 0.235, 0.10], [1.2, 0.20, 0.19, 0.095], [1.42, 0.205, 0.205, 0.09], [1.58, 0.15, 0.15, 0.075], [1.68, 0.05, 0.05, 0.04]]
-	var rings := []
-	for i in 30:
-		var z := lerpf(-0.12, 1.68, i / 29.0)
-		var k := _key(skull, z)
-		var ring := []
-		for q in 20:
-			var a := TAU * q / 20.0
-			var x := signf(cos(a)) * absf(cos(a)) ** 0.8
-			var y := signf(sin(a)) * absf(sin(a)) ** 0.85
-			var p := Vector3(x * k[0], y * (k[1] if y > 0 else k[2]), z)
-			# Көз шұңқыры мен бет сүйегі
-			var side := absf(cos(a))
-			if side > 0.55 and y > 0.1 and y < 0.8:
-				p.x *= 1.0 - 0.20 * exp(-((z - 0.70) / 0.14) ** 2)
-				p.x *= 1.0 + 0.16 * exp(-((z - 0.42) / 0.12) ** 2)
-			var c := (BACK * 0.95).lerp(BELLY * 0.8, smoothstep(0.1, -0.8, y) * 0.8)
-			ring.append(_put(o + p, c, w))
-		rings.append(ring)
-	_loft(rings)
-	# Төменгі жақ
-	var j := [[bone.jaw, 1.0]]
-	var jaw := [[0.12, 0.29, 0.03, 0.17], [0.45, 0.28, 0.03, 0.16], [0.9, 0.19, 0.02, 0.11], [1.3, 0.165, 0.02, 0.10], [1.5, 0.12, 0.02, 0.07], [1.58, 0.04, 0.01, 0.03]]
-	rings = []
-	for i in 18:
-		var z := lerpf(0.12, 1.58, i / 17.0)
-		var k := _key(jaw, z)
-		var ring := []
-		for q in 14:
-			var a := TAU * q / 14.0
-			var y := sin(a)
-			ring.append(_put(o + Vector3(cos(a) * k[0], -0.125 + y * (k[1] if y > 0 else k[2]), z), (BACK).lerp(BELLY, smoothstep(0.2, -0.7, y)), j))
-		rings.append(ring)
-	_loft(rings)
-	for s in [-1.0, 1.0]:
-		# Қабақ, мүйіз, щека тікені
-		_tube([o + Vector3(0.15 * s, 0.345, 0.24), o + Vector3(0.27 * s, 0.325, 0.44), o + Vector3(0.29 * s, 0.285, 0.64), o + Vector3(0.235 * s, 0.23, 0.82), o + Vector3(0.17 * s, 0.185, 1.0)], 0.06, 0.02, BACK * 0.62, w, 9, 1.35)
-		_tube([o + Vector3(0.2 * s, 0.31, 0.2), o + Vector3(0.33 * s, 0.50, -0.12), o + Vector3(0.45 * s, 0.60, -0.50), o + Vector3(0.52 * s, 0.60, -0.92), o + Vector3(0.53 * s, 0.52, -1.30)], 0.115, 0.012, HORN, w, 10)
-		_tube([o + Vector3(0.31 * s, 0.10, 0.16), o + Vector3(0.46 * s, 0.14, -0.10), o + Vector3(0.56 * s, 0.12, -0.42)], 0.07, 0.008, HORN * 0.9, w, 8)
-		_tube([o + Vector3(0.29 * s, -0.10, 0.2), o + Vector3(0.40 * s, -0.16, -0.02), o + Vector3(0.46 * s, -0.18, -0.24)], 0.055, 0.006, HORN * 0.85, j, 7)
-		_tube([o + Vector3(0.085 * s, 0.165, 1.36), o + Vector3(0.10 * s, 0.205, 1.44), o + Vector3(0.095 * s, 0.175, 1.53)], 0.03, 0.02, BACK * 0.55, w, 8, 1.3)
-		for i in 8:
-			var z := 0.72 + i * 0.112
-			var k := _key(skull, z)
-			var q := _key(jaw, z)
-			var l := 0.10 if i in [2, 6] else 0.062
-			_tube([o + Vector3((k[0] - 0.035) * s, -0.055, z), o + Vector3((k[0] - 0.02) * s, -0.10 - l, z + 0.01)], 0.02, 0.002, Color(0.92, 0.86, 0.74), w, 5)
-			_tube([o + Vector3((q[0] - 0.02) * s, -0.13, z + 0.05), o + Vector3((q[0] - 0.012) * s, -0.09 + l * 0.6, z + 0.055)], 0.017, 0.002, Color(0.92, 0.86, 0.74), j, 5)
-
-func _limb_mesh(s: int) -> void:
-	var k := "R" if s < 0 else "L"
-	var skin_c := BACK * 0.95
-	var limb := func(n: String, l: float, r0: float, r1: float, bulge := 0.0) -> void:
-		var t: Transform3D = rest[bone[n]]
-		var rings := []
-		for i in 9:
-			var u := i / 8.0
-			var r := lerpf(r0, r1, u) + bulge * sin(minf(u * 1.5, 1.0) * PI)
-			var ring := []
-			for q in 11:
-				var a := TAU * q / 11.0
-				ring.append(_put(t * Vector3(cos(a) * r, sin(a) * r, lerpf(-r0 * 0.5, l + r1 * 0.4, u)), skin_c.lerp(BELLY * 0.7, smoothstep(-0.2, -0.9, sin(a)) * 0.5), [[bone[n], 1.0]]))
-			rings.append(ring)
-		_loft(rings)
-	limb.call("arm" + k, ARM, 0.27, 0.15, 0.07)
-	limb.call("fore" + k, FORE, 0.16, 0.10, 0.04)
-	for i in 4:
-		var l: float = FINGER[i][1] * 0.5
-		limb.call("f%da%s" % [i, k], l, 0.085, 0.05, 0.0)
-		limb.call("f%db%s" % [i, k], l, 0.05, 0.012, 0.0)
-	limb.call("thigh" + k, THIGH, 0.36, 0.20, 0.10)
-	limb.call("shin" + k, SHIN, 0.20, 0.11, 0.05)
-	limb.call("meta" + k, 0.62, 0.12, 0.10, 0.0)
-	# Тырнақтар: артқы аяқ пен қанат буыны
-	var f: Transform3D = rest[bone["foot" + k]]
-	for it in [[-0.5, 0.52], [0.0, 0.62], [0.5, 0.52], [PI, 0.34]]:
-		var d := Vector3(sin(it[0]), 0, cos(it[0]))
-		_tube([f * (d * 0.02 + Vector3(0, 0.08, 0)), f * (d * it[1] * 0.55 + Vector3(0, 0.10, 0)), f * (d * it[1] + Vector3(0, 0.05, 0))], 0.10, 0.06, skin_c, [[bone["foot" + k], 1.0]], 7)
-		_tube([f * (d * it[1] + Vector3(0, 0.06, 0)), f * (d * (it[1] + 0.14) + Vector3(0, 0.06, 0)), f * (d * (it[1] + 0.25) + Vector3(0, -0.03, 0))], 0.05, 0.004, HORN * 0.6, [[bone["foot" + k], 1.0]], 6)
-	var p: Transform3D = rest[bone["palm" + k]]
-	for a in [-0.45, 0.2, 0.85]:
-		var d := Vector3(sin(a) * s, -0.15, cos(a))
-		_tube([p.origin, p.origin + p.basis * (d * 0.24), p.origin + p.basis * (d * 0.42 + Vector3(0, -0.06, 0))], 0.075, 0.006, HORN * 0.6, [[bone["palm" + k], 1.0]], 7)
+		assert(names[i] == skel.get_bone_name(i))
+		skin.add_bind(i, rest[i].affine_inverse() * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
+	for lod in 2:
+		var mi := MeshInstance3D.new()
+		mi.mesh = WMesh.make("bizdin", "hero_%d" % lod, m)
+		mi.skin = skin
+		mi.extra_cull_margin = 14.0
+		if lod == 0: mi.visibility_range_end = NEAR
+		else: mi.visibility_range_begin = NEAR
+		skel.add_child(mi)
+		mi.skeleton = NodePath("..")
 
 # ================================================================ Физика
 func _ready() -> void:
@@ -950,8 +672,9 @@ func _wings(pose: Dictionary) -> void:
 			pose["f%db%s" % [i, k]] = fr(m, c2, Vector3.UP)
 
 # ================================================================ Жарғақ
-const VN := 7        # сызық бойындағы нүкте саны
-const UN := 4        # екі сызықтың арасы
+const VN := 9        # сызық бойындағы нүкте саны
+const UN := 6        # екі сызықтың арасы
+const SPOT := [0.0, .33, .62, .84, 1.06, 1.28]          # әр сызықтың жарғақ суретіндегі орны (web.gdshader)
 
 func _line(pose: Dictionary, a: String, b: String, l: float, v: float) -> Vector3:
 	return pose[a] * Vector3(0, 0, v * l) if v <= 0.5 else pose[b] * Vector3(0, 0, (v - 0.5) * l)
@@ -959,7 +682,7 @@ func _line(pose: Dictionary, a: String, b: String, l: float, v: float) -> Vector
 func _membranes(pose: Dictionary) -> void:
 	var vs := PackedVector3Array()
 	var cs := PackedColorArray()
-	var c0 := PackedFloat32Array()
+	var uv := PackedVector2Array()
 	var ix := PackedInt32Array()
 	var belly := clampf(load_g, -0.6, 2.4) * 0.10 * spread + 0.02
 	for s in [-1, 1]:
@@ -1002,9 +725,8 @@ func _membranes(pose: Dictionary) -> void:
 					var flut := sin(wind_t * 17.0 + v * 5.0 + p * 1.7) * 0.022 * v * clampf(linear_velocity.length() * 0.05, 0, 1.4)
 					x += Vector3(0, (belly * v + flut) * bow * a.distance_to(b), 0)
 					vs.append(x)
-					var vein := 0.70 + 0.30 * bow
-					cs.append((Color(0.76, 0.30, 0.17) * vein * lerpf(1.0, 0.78, v)).srgb_to_linear())
-					c0.append_array([(p + t) * 0.35, v * 0.8, s * 0.3, 0.0])
+					uv.append(Vector2(lerpf(SPOT[p], SPOT[p + 1], t), v))
+					cs.append(Color(absf(t * 2.0 - 1.0) if p < 3 else maxf(1.0 - t * 2.0, 0.0) if p == 3 else maxf(t * 2.0 - 1.0, 0.0), v, 0))          # r: саусаққа жақындығы
 			for u in UN:
 				for q in VN - 1:
 					var i0 := base + u * VN + q
@@ -1012,39 +734,35 @@ func _membranes(pose: Dictionary) -> void:
 		# Иық пен буынның арасындағы алдыңғы жарғақ
 		var base := vs.size()
 		var wrist: Vector3 = pose["palm" + k].origin
-		for q in 6:
-			var v := q / 5.0
+		for q in 9:
+			var v := q / 8.0
 			var edge := arm.origin.lerp(wrist, v)
 			var bone_p := arm.origin.lerp(elbow, v * 2.0) if v < 0.5 else elbow.lerp(wrist, v * 2.0 - 1.0)
-			for x in [bone_p, bone_p.lerp(edge + (edge - bone_p) * -0.1, 0.85)]:
-				vs.append(x)
-				cs.append(Color(0.66, 0.26, 0.16).srgb_to_linear())
-				c0.append_array([v, 0.4, s * 0.3, 0.0])
-		for q in 5:
-			var i0 := base + q * 2
-			ix.append_array([i0, i0 + 1, i0 + 2, i0 + 2, i0 + 1, i0 + 3])
+			for x in 4:
+				vs.append(bone_p.lerp(edge + (edge - bone_p) * -0.1, x / 3.0 * 0.85))
+				uv.append(Vector2(1.4 + .3 * v, .3 + .1 * x))
+				cs.append(Color(.9 - .2 * x, .3, 0))
+		for q in 8:
+			for x in 3:
+				var i0 := base + q * 4 + x
+				ix.append_array([i0, i0 + 1, i0 + 4, i0 + 4, i0 + 1, i0 + 5])
 	var ns := PackedVector3Array()
 	ns.resize(vs.size())
 	for i in range(0, ix.size(), 3):
 		var n := (vs[ix[i + 2]] - vs[ix[i]]).cross(vs[ix[i + 1]] - vs[ix[i]])
 		for q in 3:
 			ns[ix[i + q]] += n
-	var c1 := PackedFloat32Array()
 	for i in ns.size():
 		ns[i] = ns[i].normalized()
-		if ns[i].y < 0 and spread > 0.4:
-			ns[i] = -ns[i]
-		c1.append_array([0.0, 0.0, 1.0, 0.0])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = vs
 	arr[Mesh.ARRAY_NORMAL] = ns
 	arr[Mesh.ARRAY_COLOR] = cs
-	arr[Mesh.ARRAY_CUSTOM0] = c0
-	arr[Mesh.ARRAY_CUSTOM1] = c1
+	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_INDEX] = ix
 	membrane.clear_surfaces()
-	membrane.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
+	membrane.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	membrane.surface_set_material(0, web_mat)
 
 func mouth() -> Transform3D:
