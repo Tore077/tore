@@ -72,7 +72,10 @@ def wood_flesh(P, s, th, r):
 def steppe_flesh(P, s, th, r):
     """Жүйріктей: құрғақ, бұлшық еті бедерлі, терісі жұқа."""
     return 1.15 * common_flesh(P, s, th, r) + cables(s, th, [(.9, .14, .036, .08), (1.5, .13, .034, .09)])
-FLESH = {"ulan": ulan_flesh, "fire": fire_flesh, "ice": ice_flesh, "stone": stone_flesh, "wood": wood_flesh, "steppe": steppe_flesh}
+def bala_flesh(P, s, th, r):
+    """Балапан: терісі жұмсақ, бұлшық еті жоқ, бауыры мен тамағында майда қатпар."""
+    return .45 * common_flesh(P, s, th, r) - .012 * pleats((s + .1 * np.sin(th * 2)) / .30, .5) * ss(1.3, 2.0, th) * ss(.1, .4, s) * ss(4.1, 3.3, s)
+FLESH = {"bala": bala_flesh, "ulan": ulan_flesh, "fire": fire_flesh, "ice": ice_flesh, "stone": stone_flesh, "wood": wood_flesh, "steppe": steppe_flesh}
 def flesh(kind, base=body):
     fl = FLESH[kind]
     def f(P):
@@ -150,9 +153,9 @@ def grow(kind, lod, cfg, head, jaw, face):
     key = pathlib.Path(f"/tmp/qabyr/{kind}_{hashlib.md5(fp + str((lod, kind, 2)).encode()).hexdigest()[:10]}.npz"); key.parent.mkdir(exist_ok=True); O = []
     if key.exists(): z = np.load(key); G = [(z[f"v{i}"], z[f"t{i}"], str(z["k"][i])) for i in range(len(z["k"]))]
     else:
-        fl = flesh(kind); st = .032 if lod == 0 else .075; G = []; q = 1 if lod == 0 else 9
+        fl = flesh(kind); st = .032 if lod == 0 else .075; G = []; q = cfg.get('thin', 1) if lod == 0 else 9
         for lo, hi, st_, n, k in (((-1.42, -2.75, -5.0), (1.42, 2.2, 10.2), st, 64000, "body"), ((1.24, .1, -2.3), (11., 1.6, 4.7), st * 1.35, 15000, "body"), ((-11., .1, -2.3), (-1.24, 1.6, 4.7), st * 1.35, 15000, "body")): v, t = surf(fl, lo, hi, st_); v, t = thin(v, t, n // q); G.append((v, t, k)); say("  дене", len(t))
-        for f, k, n in ((lambda P: head(P) - face(P), "head", 30000), (lambda P: jaw(P) - face(P), "jaw", 12000)): v, t = surf(f, (-.62, .85, -7.05), (.62, 2.3, -4.15), .0125 if lod == 0 else .036); v, t = thin(v, t, n // (10 if lod else 1)); G.append((v, t, k)); say("  бас", len(t))
+        for f, k, n in ((lambda P: head(P) - face(P), "head", 30000), (lambda P: jaw(P) - face(P), "jaw", 12000)): v, t = surf(f, (-.62, .85, -7.05), (.62, 2.3, -4.15), .0125 if lod == 0 else .036); v, t = thin(v, t, n // (10 if lod else q)); G.append((v, t, k)); say("  бас", len(t))
         np.savez(key, k=np.array([g[2] for g in G]), **{f"v{i}": g[0] for i, g in enumerate(G)}, **{f"t{i}": g[1] for i, g in enumerate(G)})
     for v, t, k in G:
         v = v.astype("f8"); fn = flesh(kind) if k == "body" else (lambda P, F=(head if k == "head" else jaw): F(P) - face(P)); n = grad(fn, v, .012); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); t = np.where(((f * n[t[:, 0]]).sum(1) > 0)[:, None], t, t[:, ::-1])

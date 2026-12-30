@@ -912,7 +912,7 @@ func choose(f: WFoe) -> Node3D:
 func add_baby(where: String, big := .085, look := "hero") -> void:
 	baby = WBeast.new()
 	add_child(baby)
-	baby.setup(g, "wyrm", look, .066 if where == "shoulder" else big)
+	baby.setup(g, "bala", look, .066 if where == "shoulder" else big)
 	baby.ground = true
 	baby.goal = Vector3.ZERO
 	for b in ["head", "jaw"]:
@@ -930,7 +930,7 @@ func _baby(dt: float) -> void:
 	elif baby_at == "shoulder":
 		var c := hero.rig.at("chest")
 		var b := Basis(Vector3.UP, hero.global_rotation.y) if pose != "lie" else hero.global_basis.orthonormalized()
-		baby.global_transform = Transform3D(b, c * Vector3(.20, .235, -.02) + Vector3(0, 2.42 * baby.size, 0))
+		baby.global_transform = Transform3D(b, c * Vector3(.20, .235, -.02) + Vector3(0, baby.foot * baby.size, 0))
 	else:
 		var d := flat(baby_spot - baby.position)
 		if d.length() > .12:
@@ -942,7 +942,7 @@ func _baby(dt: float) -> void:
 		elif baby_look != null:
 			var l: Vector3 = baby_look.global_position - baby.position if baby_look is Node3D else baby_look - baby.position
 			baby.rotation.y = lerp_angle(baby.rotation.y, atan2(-l.x, -l.z), 1.0 - exp(-dt * 4.0))
-		baby.position.y = g.height(baby.position.x, baby.position.z) + 2.42 * baby.size
+		baby.position.y = g.height(baby.position.x, baby.position.z) + baby.foot * baby.size
 	baby._pose_ground()
 	if stuck:
 		for i in 5:

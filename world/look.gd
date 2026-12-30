@@ -91,6 +91,16 @@ static func drake(k: String) -> Dictionary:
 			m.mane = jal(Color(.66, .67, .64))
 	return m
 
+## Балапан: сол айдаһардың түсі, бірақ терісі жұмсақ, қабыршағы дөңгелек, қанаты жұқа
+static func bala(k: String) -> Dictionary:
+	var m := drake(k)
+	var soft := {grain = 1.5, wear = .30, rough = .50, gloss = .45, fold = .5, sheen = .35, bump = .8}
+	for q in soft:
+		m.skin.set_shader_parameter(q, soft[q])
+	m.web.set_shader_parameter("torn", 0.0)
+	m.eye.set_shader_parameter("slit", .30)
+	return m
+
 static func hide(p: Dictionary) -> ShaderMaterial:
 	p.pic = load("res://world/data/qabyr.webp")
 	return other("hide", p)

@@ -30,8 +30,12 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 	kind = k
 	size = s
 	add_child(rig)
-	wyrm = k == "wyrm" or k == "drake"
-	if k == "drake":                     # бес түрдің әрқайсысының өз денесі
+	wyrm = k in ["wyrm", "drake", "bala"]
+	if k == "bala":                      # балапан: look түсі ғана (hero: біздікі, ulan: Ұланның бала кезі)
+		rig.build("drake", "bala_0", WLook.bala(look), "bala_1", 25.0)
+		foot = WMesh.info("drake").bala_0.foot
+		fold = WDragon.folded(rig)
+	elif k == "drake":                     # бес түрдің әрқайсысының өз денесі
 		rig.build("drake", look + "_0", WLook.drake(look), look + "_1", clampf(60.0 * s, 60.0, 220.0))          # толық денесі 200 мыңнан аса үшбұрыш: тек жақыннан
 		foot = WMesh.info("drake")[look + "_0"].foot
 		fold = WDragon.folded(rig)

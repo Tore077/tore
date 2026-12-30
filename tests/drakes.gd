@@ -42,7 +42,11 @@ func _studio(out: String, only: String, e: Environment) -> void:
 		if a.begins_with("--see="): see = a.trim_prefix("--see=")
 	for n in only.split(","):
 		if n == "mine": await _mine(out, see, c, f, g); continue
-		var b := WBeast.new(); add_child(b); b.setup(g, "drake", n, 1.0)
+		var b := WBeast.new(); add_child(b)
+		if n.begins_with("bala"):                 # балапан сюжеттегідей: басы 1.7 есе үлкен
+			b.setup(g, "bala", "ulan" if n == "balaulan" else "hero", 1.0)
+			b.rig.sk.set_bone_pose_scale(b.rig.id.head, Vector3.ONE * 1.7)
+		else: b.setup(g, "drake", n, 1.0)
 		for v in 7:
 			if not str(v) in see: continue
 			b.t = 2.0; b.ground = v < 4 or v == 6; b.rotation = Vector3.ZERO; b.position = Vector3(0, 5 + b.foot if b.ground else 30.0, 0); b.bank = 0; f.visible = b.ground

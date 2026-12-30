@@ -1551,7 +1551,7 @@ func _in_net() -> Transform3D:
 	net.global_transform = Transform3D(Basis(Vector3.UP, boy.global_rotation.y) * Basis(Vector3.FORWARD, sw), p)
 	_glow_at()
 	var y: float = boy.global_rotation.y + (-.5 if arm.L != null else -.25 + sin(t.time * .7) * .35)
-	return Transform3D(Basis(Vector3.UP, y) * Basis(Vector3.FORWARD, sw), p + Vector3(sw * .5, -.77 + 2.42 * t.baby.size, 0))
+	return Transform3D(Basis(Vector3.UP, y) * Basis(Vector3.FORWARD, sw), p + Vector3(sw * .5, -.77 + t.baby.foot * t.baby.size, 0))
 
 func _arms(dt: float, m: WEren) -> void:
 	var cold: float = 0.0 if arm.L != null else 1.0          # тоңып, қолы дірілдейді
