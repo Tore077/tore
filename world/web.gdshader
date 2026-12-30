@@ -21,6 +21,6 @@ void fragment() {
 		float v1 = line(fract(k1), .060 * (1.25 - t)) * smoothstep(1., .55, t), v2 = line(fract(k2), .075 * (1.2 - t)) * smoothstep(.95, .35, t) * .5 * step(.35, hash12(vec2(floor(k2), floor(u.x * 6.)))), v3 = line(vnoise(q * vec2(4.1, 3.3) + 19. + wb), .05) * .22, ve = clamp(v1 + v2 + v3, 0., 1.) * step(u.x, 1.3);
 		float px = fwidth(u.x) * 170., f1 = clamp(1.4 - px, 0., 1.), wr = vnoise(vec2(u.x * 85. + w1 * 1.3, u.y * 5.)) * .6 + vnoise(vec2(u.x * 190. + w1 * 3., u.y * 13.)) * .4 * f1 + mix(.5, 1. - a.z, .5) * .3, hgt = wr * .055 + ve * .020 * f1 - a.z * .012;          // саусақты бойлаған әжім
 		vec3 c = mix(tone, tone * 1.55, b.w) * (.62 + .55 * vnoise(q * .33 + 2.) + .22 * wr); c = mix(c, vein, ve * .55); c = mix(c, c * .42, near * .8); c = mix(c, tone * .30, edge * .75);
-		ALBEDO = c; NORMAL = normalize(n + dent(dFdx(hgt), dFdy(hgt), dFdx(VERTEX), dFdy(VERTEX)) * (FRONT_FACING ? 1. : 1.)); ROUGHNESS = .52; SPECULAR = .42; BACKLIGHT = thru * (.10 + .50 * vnoise(q * .5 + 4.) * (.6 + .4 * b.w)) * (1. - ve * .62) * (1. - near * .7) * (1. - edge * .5); AO = mix(.55, 1., 1. - near * .6);
+		ALBEDO = c; NORMAL = normalize(n + dent(dFdx(hgt), dFdy(hgt), dFdx(VERTEX), dFdy(VERTEX)) * (FRONT_FACING ? 1. : 1.)); ROUGHNESS = .66; SPECULAR = .20; BACKLIGHT = thru * (.10 + .50 * vnoise(q * .5 + 4.) * (.6 + .4 * b.w)) * (1. - ve * .62) * (1. - near * .7) * (1. - edge * .5); AO = mix(.55, 1., 1. - near * .6);
 	}
 }

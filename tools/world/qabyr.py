@@ -157,7 +157,7 @@ def grow(kind, lod, cfg, head, jaw, face):
     for v, t, k in G:
         v = v.astype("f8"); fn = flesh(kind) if k == "body" else (lambda P, F=(head if k == "head" else jaw): F(P) - face(P)); n = grad(fn, v, .012); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); t = np.where(((f * n[t[:, 0]]).sum(1) > 0)[:, None], t, t[:, ::-1])
         if k == "body": b, w = weights(v); be = ss(.15, -.75, n[:, 1]) * ss(1.2, .4, np.abs(v[:, 0])); cv = cavity(kind, v); lb = np.isin(b[:, 0], [i for i, x in enumerate(NAMES) if x[:-1] in ("thigh", "shin", "foot", "toe")]) * 1.
-        else: b = np.tile([BI[k], 0, 0, 0], (len(v), 1)); w = np.tile([1., 0, 0, 0], (len(v), 1)); be = ss(.15, -.75, n[:, 1]); cv = np.clip(.62 + face(v) / .030, 0, 1); lb = np.zeros(len(v))
+        else: b = np.tile([BI[k], 0, 0, 0], (len(v), 1)); w = np.tile([1., 0, 0, 0], (len(v), 1)); be = ss(.15, -.75, n[:, 1]); cv = np.clip(.62 + face(v) / .030, .30, 1); lb = np.zeros(len(v))
         O.append((v, n, np.stack([cv, lb], 1), be, t, b, w))
         if lod == 0 and cfg:
             Z = V(0, 0, 1.)
