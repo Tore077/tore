@@ -1,12 +1,20 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://world/face.gdshaderinc"
-// Адам: терісі, киімі, шашы, көзі (tools/world/people.py). kind: 0 тері, 1 киім, 2 шаш (hair.gdshader), 3 көз, 4 тіс пен тіл. COLOR.a: ауыздың іші күңгірт
+// Адам: терісі, киімі, шашы, көзі (tools/world/people.py). kind: 0 тері, 1 киім, 2 шаш (hair.gdshader), 3 көз, 4 тіс пен тіл, 5 сауыт (tools/world/sauyt.py: COLOR.r жиегінің қажалғаны, g көлеңкесі, b жиектен қашықтық). COLOR.a: ауыздың іші күңгірт
 uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic; uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic; uniform sampler2DArray skins : filter_linear_mipmap;
-uniform int kind = 1; uniform float bump = 0.; uniform float rough = .8; uniform vec3 tint = vec3(1.); uniform float hide = 0.; uniform vec2 look = vec2(0.);
+uniform int kind = 1; uniform float bump = 0.; uniform float rough = .8; uniform vec3 tint = vec3(1.); uniform float hide = 0.; uniform vec2 look = vec2(0.); uniform float metal = 0.;
 void vertex() { if (!still()) VERTEX += mimic(COLOR.rgb, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3); }          // тек people.dat ішіндегі сюжет адамдарында бар
 void fragment() {
 	if (hide > .5) discard;
+	if (kind == 5) {          // болат, жез, қызыл бояулы тақта
+		vec3 g = texture(pic, UV * 3.1).rgb, g2 = texture(pic, UV.yx * 11.).rgb; vec3 nn = normalize(NORMAL); float d = COLOR.b * .05, nr = 1. - smoothstep(1.5, 9., length(VERTEX)), w = fwidth(d) + .0004, worn = smoothstep(.35, .75, COLOR.r + (g.r - .5) * .9);
+		float cut = nr * COLOR.b * 1. * (smoothstep(.0011 + w, .0004, abs(d - .0105)) + smoothstep(.0011 + w, .0004, abs(d - .0145)));          // жиегін бойлай ойылған екі сызық
+		vec3 a = tint * (.80 + .40 * g.r) * (1. - .12 * g2.b), steel = vec3(.34, .35, .37); float m = metal, ro = rough + (g.r - .5) * .34 + (g2.b - .5) * .20 - worn * .08 + g.g * .10 * nr;
+		if (metal < .5) { a = mix(a, steel, worn * .85); m = worn * .85; ro += worn * .15; } else a *= 1. + worn * .30 + g.g * .18 * nr;
+		vec3 q1 = dFdx(VERTEX), q2 = dFdy(VERTEX); float h = (g.r * .0016 + g2.b * .00035) * nr; vec3 r1 = cross(q2, nn), r2 = cross(nn, q1); float dt = dot(q1, r1); vec3 gr = sign(dt) * (dFdx(h) * r1 + dFdy(h) * r2); nn = normalize(abs(dt) * nn - gr);          // қолмен соғылғаны білінеді
+		ALBEDO = a * (1. - .72 * clamp(cut, 0., 1.)) * mix(.35, 1., COLOR.g); METALLIC = m; ROUGHNESS = clamp(ro + cut * .3, .14, .9); SPECULAR = .5; NORMAL = nn; AO = COLOR.g; AO_LIGHT_AFFECT = .4;
+	} else {
 	vec4 c = texture(pic, kind == 3 ? UV + look * 20. : UV); vec3 n = normalize(NORMAL); vec3 a = c.rgb; float l = dot(a, vec3(.3, .59, .11)), near = 1. - smoothstep(3., 14., length(VERTEX));
 	if (bump > 0. || kind == 1) {          // бедері: тангенссіз, туындымен
 		vec3 dp1 = dFdx(VERTEX), dp2 = dFdy(VERTEX); vec2 d1 = dFdx(UV), d2 = dFdy(UV); vec3 q1 = cross(dp2, n), q2 = cross(n, dp1); vec3 T = q1 * d1.x + q2 * d2.x, B = q1 * d1.y + q2 * d2.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
@@ -19,4 +27,5 @@ void fragment() {
 	else if (kind == 1) { ROUGHNESS = clamp(rough + (.18 - l) * .5, .35, 1.); BACKLIGHT = a * .06; }
 	else if (kind == 4) { SPECULAR = .5 * COLOR.a; ROUGHNESS = .42; }
 	else { ALBEDO = mix(vec3(l), a, .62) * .62; SPECULAR = .6; ROUGHNESS = .12; }
+	}
 }

@@ -100,7 +100,11 @@ static func person(who: String) -> Dictionary:
 	var d: Dictionary = WMesh.info("people")[who].mats
 	for k in d:
 		var q: Dictionary = d[k]
-		var p := {pic = load("res://world/data/people/%s.webp" % q.t), kind = ["skin", "cloth", "hair", "eye", "mouth"].find(q.k), rough = q.r}
+		var p := {pic = load("res://world/data/people/%s.webp" % q.t), kind = ["skin", "cloth", "hair", "eye", "mouth", "plate"].find(q.k), rough = q.r}
+		if q.has("m"):
+			p.metal = q.m
+		if q.has("g"):
+			p.shine = 1.0
 		if q.has("c"):
 			p.tint = Vector3(q.c[0], q.c[1], q.c[2])
 		if q.has("n"):

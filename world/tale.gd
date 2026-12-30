@@ -989,6 +989,8 @@ func add_pyraq(p: Vector3, face: Vector3) -> void:
 	pyraq.position = p
 	pyraq.rotation.y = atan2(p.x - face.x, p.z - face.z)
 
+## Қылыштың қынаптағы орны: қынабы денесіне қосылып жасалған (tools/world/sauyt.py ішіндегі SWORD дәл осындай болсын)
+static var HILT := Transform3D(Basis.from_euler(Vector3(PI - .58, 0, .10)), Vector3(.222, .085, -.045))
 func add_qyrau(p: Vector3, face: Vector3) -> void:
 	qyrau = WEren.new()
 	add_child(qyrau)
@@ -1057,7 +1059,7 @@ func _people(dt: float) -> void:
 		var h := qyrau.rig.at("handR")
 		s.global_transform = Transform3D(h.basis.orthonormalized() * Basis(Vector3.RIGHT, -1.25), h * Vector3(.02, -.05, 0))
 	else:
-		s.global_transform = qyrau.rig.at("hips").orthonormalized() * Transform3D(Basis.from_euler(Vector3(PI - .35, 0, .12)), Vector3(.21, .10, .02))
+		s.global_transform = qyrau.rig.at("hips").orthonormalized() * HILT
 
 # ================================================================ 0. Мың жыл бұрын
 func _tug() -> void:                        # Ұланды құдықтан тарту: E-ні қайта-қайта басады

@@ -8,10 +8,10 @@ def wind(p, n, i):
     """Үшбұрыштың беті нормаль жаққа қарасын (Godot: сағат тілімен)"""
     i = np.asarray(i).reshape(-1, 3); f = np.cross(p[i[:, 1]] - p[i[:, 0]], p[i[:, 2]] - p[i[:, 0]]); q = (f * n[i].mean(1)).sum(1) > 0; i = i.copy(); i[q] = i[q][:, ::-1]; return i
 def grid(nu, nv): a = np.arange(nu * nv).reshape(nv, nu); q = np.stack([a[:-1, :-1], a[:-1, 1:], a[1:, 1:], a[1:, :-1]], -1).reshape(-1, 4); return np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
-def cloak(bp, bn, B, hem=.27, wide=1., rag=.012, folds=6.5, seed=3, nu=68, nv=34):
+def cloak(bp, bn, B, hem=.27, wide=1., rag=.012, folds=6.5, seed=3, nu=68, nv=34, arc=1.):
     """Шапан: мойыннан иыққа түсіп, қолдың артымен төмен салбырайды. bp, bn: дененің беті. Қайтарады: P[nv,nu,3], N, t, қатпары"""
     N, S = np.array(B["neck"]["a"]), np.array(B["armL"]["a"]); k = N[1] / 1.4928; sx = abs(S[0]) / .192; r = np.random.default_rng(seed); s = np.linspace(-1, 1, nu)
-    row = lambda deg, rx, rz, z0, y: np.stack([rx * np.sin(np.radians(deg) * s), y if np.ndim(y) else np.full(nu, y), z0 + rz * np.cos(np.radians(deg) * s)], 1); top = S[1] + .035 * k; yy = lambda t: top - (t - .16) / .84 * (top - hem)
+    row = lambda deg, rx, rz, z0, y: np.stack([rx * np.sin(np.radians(deg * arc) * s), y if np.ndim(y) else np.full(nu, y), z0 + rz * np.cos(np.radians(deg * arc) * s)], 1); top = S[1] + .035 * k; yy = lambda t: top - (t - .16) / .84 * (top - hem)
     T = [0, .07, .16, .30, .55, 1.]; R = [row(148, .098 * k, .092 * k, N[2] + .012 * k, N[1] + .035 * k + .030 * k * np.cos(np.radians(148) * s)), row(132, .150 * sx, .110 * k, N[2] + .010, N[1] - .012 * k), row(108, .245 * sx, .135 * k, N[2] + .012, yy(.16)),
         row(84, .285 * sx, .165 * k, .020, yy(.30)), row(76, .325 * sx * wide, .215 * k, .035, yy(.55)), row(72, .41 * sx * wide, .33 * k, .040, hem)]
     t = np.concatenate([np.linspace(0, .16, 9)[:-1], np.linspace(.16, 1, nv - 8)]); P = PchipInterpolator(T, np.array(R), axis=0)(t); tree = cKDTree(bp)
@@ -53,7 +53,7 @@ def braid(path, NI, r0=.024, r1=.015, amp=.021, pitch=.118, sides=8, tuft=.13, s
     def skin(v, q): t = np.clip(q, 0, 1); bi = np.zeros((len(v), 4), "i4"); w = np.zeros((len(v), 4), "f4"); bi[:, 0], bi[:, 1], bi[:, 2] = NI["head"], NI["chest"], NI["hips"]; h = 1 - SM(0, .13, t); g = .5 * SM(.3, 1, t); w[:, 0], w[:, 1], w[:, 2] = h, (1 - h) * (1 - g), (1 - h) * g; return bi, w
     top = path[0][1]; H = top - path[-1][1]; col = lambda v: np.stack([SM(.10, 1.1, (top - v[:, 1]) / H), v[:, 0] * 0 + 1, v[:, 0] * 0, v[:, 0] * 0 + 1], 1); f = lambda v: skin(v, (top - v[:, 1]) / H)
     return [["braid", V, N_, U, col(V), I, *f(V)], ["tuft", tv, tn, tu, col(tv), ti, *f(tv)], ["tie", rg, rn, rn[:, :2] * .02 + .5, col(rg), ri, *f(rg)]]
-def strands(path, tint, size=(512, 512), n=150, seed=1, tuft=True):
+def strands(path, tint, size=(512, 512), n=150, seed=1, tuft=True, var=.42, fat=1.):
     """Талдардың суреті. tuft: ұшына қарай сиреген тұтам (мөлдір), әйтпесе бойымен қайталанатын өрім талы."""
     r = np.random.default_rng(seed); h, w = size; tint = np.array(tint); im = np.zeros((h, w, 3), "f4"); al = np.zeros((h, w), "f4"); y = np.arange(h)
     if not tuft:
@@ -62,7 +62,7 @@ def strands(path, tint, size=(512, 512), n=150, seed=1, tuft=True):
         g = g / g.std(); im = np.exp(np.clip(g, -2.4, 2.2) * .36)[..., None] * tint; al += 1
     else:
         for i in range(n):
-            x0 = w * (.5 + r.uniform(-.36, .36)); x1 = x0 + w * r.normal(0, .10) + (x0 - w * .5) * .30; L = h * r.uniform(.55, .985); c = r.normal(0, .06) * w; t = np.linspace(0, 1, 26); xx = x0 + (x1 - x0) * t + c * np.sin(t * np.pi); yy = t * L; k = np.exp(r.normal(0, .42)); th = r.uniform(2.2, 5.0) * w / 512
+            x0 = w * (.5 + r.uniform(-.36, .36)); x1 = x0 + w * r.normal(0, .10) + (x0 - w * .5) * .30; L = h * r.uniform(.55, .985); c = r.normal(0, .06) * w; t = np.linspace(0, 1, 26); xx = x0 + (x1 - x0) * t + c * np.sin(t * np.pi); y0 = h * r.uniform(0, .10) if fat != 1 else 0; yy = y0 + t * (L - y0); k = np.exp(r.normal(0, var)); th = r.uniform(2.2, 5.0) * w / 512 * fat
             for a in range(25): z = max(1, int(round(th * (1 - .82 * t[a] ** 1.6) * 1.6))); p0, p1 = (int(xx[a]), int(yy[a])), (int(xx[a + 1]), int(yy[a + 1])); cv2.line(im, p0, p1, tuple(float(q) for q in tint * k * (.50 + .75 * t[a])), z, cv2.LINE_AA); cv2.line(al, p0, p1, 1., z, cv2.LINE_AA)
         f = cv2.GaussianBlur(im, (0, 0), 14) / np.maximum(cv2.GaussianBlur((al > .5).astype("f4"), (0, 0), 14), .02)[..., None]; im = np.where(al[..., None] > .5, im, np.clip(f, 0, 3))
     rgb = np.clip(im, 0, 1) ** (1 / 2.2); from PIL import Image; Image.fromarray((np.concatenate([rgb, np.clip(al, 0, 1)[..., None]], 2) * 255).astype("u1")).save(path, quality=92, method=6)

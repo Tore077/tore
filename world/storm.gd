@@ -76,3 +76,26 @@ func near(p: Vector3) -> float:
 		best = minf(best, v.distance_squared_to(Geometry2D.get_closest_point_to_segment(v, line[i], line[(i + 1) % n])))
 	deep = smoothstep(420.0, 60.0, sqrt(best)) * smoothstep(1500.0, 1000.0, p.y)
 	return deep
+
+## Қабырғаның екі шеті камерадан қай бағытта көрінеді: шейдер сол жерін біртіндеп сиретеді
+func _process(_dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or line.is_empty():
+		return
+	var c := Vector2(cam.global_position.x, cam.global_position.z)
+	var m := material_override as ShaderMaterial
+	if Geometry2D.is_point_in_polygon(c, line):          # ішінде тұрса, шеті жоқ
+		m.set_shader_parameter("ends", Vector2(-9, 9))
+		return
+	var s := Vector2.ZERO
+	for p in line:
+		s += p
+	var mid := (s / line.size() - c).normalized()
+	var a := 0.0
+	var b := 0.0
+	for p in line:
+		var k := mid.angle_to(p - c)
+		a = minf(a, k)
+		b = maxf(b, k)
+	m.set_shader_parameter("mid", mid)
+	m.set_shader_parameter("ends", Vector2(a, b))

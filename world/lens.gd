@@ -117,7 +117,7 @@ func _seen(c: Dictionary, m: Node3D, big: float, side_ := .10) -> bool:
 ## Тексеру үшін (бот): сөйлеген адамның беті дәл қазір кадрда көрініп тұр ма
 func shown(m: Node3D) -> bool:
 	var c: Camera3D = t.w.cam
-	return _seen({pos = c.global_position, look = c.global_position - c.global_basis.z, fov = c.fov}, m, .035, -.05) and _block(m, face(m), c.global_position, _others(m)) < 5.0
+	return _seen({pos = c.global_position, look = c.global_position - c.global_basis.z, fov = c.fov}, m, .035, -.15) and _block(m, face(m), c.global_position, _others(m), false) < 5.0
 
 ## Көрінбесе, неге көрінбей тұр
 func why(m: Node3D) -> String:
@@ -250,7 +250,7 @@ func _cuts(mesh: Mesh, at: Transform3D, f: Vector3, e: Vector3) -> bool:
 	return false
 
 ## Камера мен беттің арасында біреу не бір нәрсе тұр ма
-func _block(m: Node3D, f: Vector3, p: Vector3, o: Array) -> float:
+func _block(m: Node3D, f: Vector3, p: Vector3, o: Array, strict := true) -> float:
 	var c := 0.0
 	for q in o:
 		var at: Vector3 = q.global_position
@@ -265,6 +265,13 @@ func _block(m: Node3D, f: Vector3, p: Vector3, o: Array) -> float:
 			continue
 		if h > .12 and n.y < top and WTale.flat(n - at).length() < big * (.72 if h < .98 else 1.15):
 			c += 5.0
+	if not strict:          # тексергенде: бетінің ортасы не екі жағының бірі көрінсе жетеді (жіңішке бағана бетті түгел жаппайды)
+		var side: Vector3 = (p - f).cross(Vector3.UP).normalized() * .07
+		for q in [Vector3.ZERO, side, -side]:
+			var r: Dictionary = t.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(f + q, p, 1))
+			if r.is_empty() or (f + q).distance_to(r.position) < .12:
+				return c
+		return c + 5.0
 	var hit: Dictionary = t.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(f, p + (p - f).normalized() * .25, 1))
 	if hit and f.distance_to(hit.position) > .12:
 		c += 5.0
