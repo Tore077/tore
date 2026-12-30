@@ -982,7 +982,7 @@ func _ulan(dt: float) -> void:
 			ulan.rig.pose[b] = Quaternion(Vector3.BACK, e * .75 * lift * (1.0 if e > 0 else .35)) * Quaternion(ulan.rig.pose[b])
 	speech.beast(ulan, dt)
 	ulan.rig.flush(1.0 - exp(-dt * 5.0))
-	if cine != null and is_same(ulan.get_meta("eye_on", null), cine):
+	if cine != null and ulan.has_meta("eye_on") and is_same(ulan.get_meta("eye_on"), cine):
 		cine.look = cine.look.lerp(ulan.rig.at("head").origin * .72 + ulan.rig.at("chest").origin * .28, 1.0 - exp(-dt * 3.0))
 
 func add_pyraq(p: Vector3, face: Vector3) -> void:

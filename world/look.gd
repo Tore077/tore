@@ -79,7 +79,7 @@ static func drake(k: String) -> Dictionary:
 			m.horn = horn(Color(.07, .055, .045), Color(.40, .30, .19), .45)
 			m.web = other("web", {tone = Color(.42, .22, .07), thru = Color(1.0, .66, .22), vein = Color(.16, .06, .02), film = 1.0})
 			m.mane = jal(Color(.90, .60, .25))
-		"hero":                               # біздің айдаһар: жез қабыршақ, ойығында әкесі Ұланның көк-жасылы
+		"hero":                               # біздің айдаһар: жез қабыршақ, ойығында анасы Ұланның көк-жасылы
 			m.skin = hide({tone = Color(.30, .115, .048), under = Color(.62, .42, .20), accent = Color(.055, .19, .18), worn = Color(.88, .56, .28), deep = Color(.012, .045, .045), grain = .85, wear = .6, rough = .36, gloss = .65, sheen = .25})
 			m.horn = horn(Color(.055, .042, .036), Color(.50, .36, .20), .42)
 			m.web = other("web", {tone = Color(.33, .135, .065), thru = Color(.80, .45, .22), vein = Color(.07, .05, .035), film = 1.0})

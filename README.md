@@ -63,6 +63,7 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 - `tools/world/`: әлемді жасайтын Python. Реті: `coast → relief → ground → ground2 → pack → props → places → paint → pack → scatter`,
   бөлек: `tiles, skins, skynoise, treepack, wyrm, beings, sounds, sounds_mist` (соңғысы: қоңырау, қорыл, бесік жыры). Аралық файлдары `build/world/` ішінде.
   `people.py` (адамдар, MakeHuman) пен `sew.py` (шапан, жаға, бұрым), `sauyt.py` (Гүлімайдың сауыты мен қолғабы), `shash.py` (ұзын шашы), `mip.py` (жаңа суреттерге кішірейтілген көшірме қосады), `crowd.py` (қала халқының жеңіл денелері, `people.py`-ға сүйенеді), `leaves.py` (жапырақ, ағаштың басы, алыс ағаштың суреті, орман өсімдігі; `crown`-нан кейін `far`-ды да қайта іске қос), `walls.py` (үйдің сегіз материалы), `texts.py` (атлас мәтіні ғана өзгерсе).
+  Айдаһарлар: `wyrm.py` (негізгі дене), `qabyr.py` (мүсіндеу құралы: қабыршақ, мүйіз, жал), `drakes.py [fire ice stone wood steppe ulan bala]` (жабайы түрлер, Ұлан, балапан), `bizdin.py` (мінетін айдаһардың терісі, сүйектері `scripts/wyrm.gd` ішіндегімен бірдей). `wyrm.py`-дан кейін `drakes.py`-ды да қайта іске қос.
   Заттар: `props_a.py` (үй, жәшік, арба), `props_b.py` (ірі құрылыс, Жүрексағат), `props_c.py`, `props_d.py` (қойшының үйі), `props_e.py` (сюжеттің ұсақ заттары), `props_f.py` (батпақ, қайықтар, шамдар, Қайсардың заттары, түстегі үйлер), ортақ бөлшектері `bits.py`. Бәрін жинайтын `props.py`. Көру: `godot --path . res://tests/things.tscn -- --out=ҚАЛТА --only=tos,tor` (әр зат үш жақтан).
 - `skin.gdshader`, `person.gdshader`, `hair.gdshader`: адамның терісі, киімі, шашы (денесін `look.gd` құрайды, `rig.gd` қозғайды). `world/fx.gd`: кино әсерлері (күн сәулесі, шаң, кино түсі), әрқайсысының баптауда қосқышы бар, тексеру: `--auto=aser`.
 - `face.gdshaderinc`: беттің қалыптары (жақ, күлкі, мұң, қабақ, ерін). `speech.gd`: сөйлеген адамның аузы, көңіл күйі, тыңдағанның көзі мен басы, қол қимылы. `lens.gd`: әңгіме камерасы, сөйлегеннің бетіне өзі жақындайды. Көру: `godot --path . res://tests/people.tscn -- --out=ҚАЛТА --only=eren "--face=.4,0,0,0,0;0,1,0,0,0"` (жақ, күлкі, мұң, қабақ, ерін).
@@ -79,7 +80,7 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 - `scripts/land.gd`: ашық жердің негізі (рельеф, шөп, шырша, су). `jaylau.gd`, `coast.gd` осыдан шығады.
 - `scripts/den.gd`: Ұланның үңгірі. `scripts/storm.gd`: дауыл.
 - `scripts/ulan.gd`, `pyraq.gd`, `qyrau.gd`, `vivern.gd`, `dragon.gd`, `hero.gd`: кейіпкерлер.
-- `scripts/wyrm.gd`: ересек айдаһар. Мүсіні де, қозғалысы да кодпен: көтеру күші, қанат соғысы, құйрық, аяқ (дайын анимациясы жоқ).
+- `scripts/wyrm.gd`: ересек айдаһар. Терісі `world/data/bizdin.*` ішінен, қанатының жарғағы мен қозғалысы кодпен: көтеру күші, қанат соғысы, құйрық, аяқ (дайын анимациясы жоқ).
 - `scripts/yard.gd`, `scripts/fort.gd`: сынақ алаңы, қирайтын құрылыстар мен от. Физика: Godot-қа кірістірілген Jolt.
 - `scripts/rig.gd`, `scripts/garb.gd`: модельдердің анимациясы, бедері, киімі.
 - `models/`: Quaternius модельдері (CC0). `tools/make_textures.py`, `tools/make_sounds.py`: текстура мен дыбысты есептеп шығарады.
