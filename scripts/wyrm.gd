@@ -7,9 +7,10 @@ const AREA := 46.0            # қанат ауданы, м²
 const STAND := 2.05           # тұрғандағы кеуде биіктігі
 const NECK := 8
 const TAIL := 13
-const SEG_N := 0.44
+const SEG_N := 0.40
 const SEG_T := 0.50
-const FINGER := [[Vector3(1.0, 0, -0.10), 4.1], [Vector3(0.80, 0, -0.60), 3.9], [Vector3(0.44, 0, -0.90), 3.4], [Vector3(0.06, 0, -1.0), 2.9]]
+const RISE := [0.14, 0.26, 0.38]          # тұрғанда жамбасы, белі, кеудесі қанша көтеріледі (радиан)
+const FINGER := [[Vector3(1.0, 0, -0.10), 4.7], [Vector3(0.80, 0, -0.60), 4.5], [Vector3(0.44, 0, -0.90), 3.9], [Vector3(0.06, 0, -1.0), 3.3]]
 const ARM := 1.65
 const FORE := 2.45
 const SHOULDER := Vector3(0.58, 0.42, 1.25)
@@ -468,7 +469,8 @@ func _process(dt: float) -> void:
 	last = pose
 	_membranes(pose)
 	var chest: Transform3D = pose.chest
-	seat.global_transform = vis * Transform3D(chest.basis, chest * Vector3(0, 0.92, 1.18))
+	# Ер: айдаһар кеудесін көтергенде мінген адам шалқайып кетпейді, жартысын ғана еңкейеді
+	seat.global_transform = vis * Transform3D(chest.basis.slerp(Basis(), 0.6 * on_ground), chest * Vector3(0, 0.92, 1.18))
 	_mouth(dt, pose)
 
 ## Қанат буындары бірінен соң бірі кешігіп қозғалады: ұшы ең соңынан.
@@ -488,17 +490,21 @@ func _wing_springs(dt: float) -> void:
 func _spine(dt: float, pose: Dictionary) -> void:
 	# Кеуде мен жамбас: қанат соққысына сәл иіледі
 	var flex: float = arm_v[0] * 0.012 + on_ground * 0.05
-	pose.chest = Transform3D(Basis(Vector3.RIGHT, -flex), Vector3(0, 0, 0.7))
-	pose.belly = Transform3D(Basis(), Vector3(0, 0, -0.5))
-	pose.hip = Transform3D(Basis(Vector3.RIGHT, flex * 1.5), Vector3(0, 0, -1.7))
+	# Жерде кеудесі көтеріледі: салмағы қанатының буынына түсіп, мойны тік шығады. Ұшқанда денесі түзу
+	var up_k := smoothstep(0.0, 1.0, on_ground) * (1.0 - clampf(crouch, 0.0, 1.0) * 0.45)
+	var hip := Vector3(0, 0, -1.35)                 # осы нүктені айналып көтеріледі
+	var bh := Basis(Vector3.RIGHT, flex * 1.5 - RISE[0] * up_k)
+	pose.hip = Transform3D(bh, hip + bh * (Vector3(0, 0, -1.7) - hip))
+	pose.belly = Transform3D(Basis(Vector3.RIGHT, -RISE[1] * up_k), pose.hip * Vector3(0, 0, 1.2))
+	pose.chest = Transform3D(Basis(Vector3.RIGHT, -flex - RISE[2] * up_k), pose.belly * Vector3(0, 0, 1.2))
 	# --- Мойын: басы кеңістікте тұрақтанады, денесі толқыса да
 	var ld := (vis.basis.inverse() * look).normalized()
 	var yaw := clampf(atan2(ld.x, ld.z), -1.25, 1.25)
 	var pit := clampf(asin(clampf(ld.y, -1, 1)), -0.8, 0.9)
 	ld = Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit))
-	var p0 := Vector3(0, 0, 1.9)
+	var p0: Vector3 = pose.chest * Vector3(0, 0, 1.2)
 	var idle := Vector3(sin(wind_t * 0.7) * 0.10, sin(wind_t * 1.1) * 0.06, 0) * on_ground
-	var goal := p0 + Vector3(0, 0.25, 1.75).lerp(Vector3(0, 1.55, 1.15), on_ground) + ld * lerpf(1.55, 1.15, on_ground) + idle
+	var goal := p0 + Vector3(0, 0.25, 1.55).lerp(Vector3(0, 1.75, 0.55), on_ground) + ld * lerpf(1.40, 1.15, on_ground) + idle
 	goal.y -= crouch * 0.5 + minf(hard, 8.0) * 0.06
 	var gw := vis * goal
 	var bv := linear_velocity + angular_velocity.cross(gw - vis.origin) if not freeze else Vector3.ZERO
@@ -508,9 +514,9 @@ func _spine(dt: float, pose: Dictionary) -> void:
 	if head_p.distance_to(gw) > 1.6:
 		head_p = gw + (head_p - gw).limit_length(1.6)
 	var hp := vis.affine_inverse() * head_p
-	var d0 := Vector3(0, 0.30 + on_ground * 0.75, 1).normalized()
+	var d0 := Vector3(0, 0.30 + on_ground * 1.10, 1).normalized()
 	var pts := [p0]
-	var c1 := p0 + d0 * 1.35
+	var c1 := p0 + d0 * 1.25
 	var c2 := hp - ld * 1.05 + Vector3(0, 0.25 * on_ground, 0)
 	for i in range(1, NECK + 1):
 		var t := float(i) / NECK
@@ -521,13 +527,13 @@ func _spine(dt: float, pose: Dictionary) -> void:
 		var d: Vector3 = pts[i + 1] - pts[i]
 		pose["n%d" % i] = fr(pts[i], d, up)
 		up = pose["n%d" % i].basis.y
-	var hd: Vector3 = (ld * 1.6 + (pts[-1] - pts[-2]).normalized() * 0.5 + Vector3(0, -0.10 - 0.12 * on_ground, 0)).normalized()
+	var hd: Vector3 = (ld * 1.6 + (pts[-1] - pts[-2]).normalized() * 0.5 + Vector3(0, -0.10 + 0.12 * on_ground, 0)).normalized()
 	pose.head = fr(pts[-1], hd, Vector3.UP.lerp(up, 0.4))
 	gape = lerpf(gape, 0.62 if fire else 0.05 + 0.03 * sin(wind_t * 1.4), 1.0 - exp(-9.0 * dt))
 	pose.jaw = pose.head * Transform3D(Basis(Vector3.RIGHT, gape), Vector3(0, -0.12, 0.3))
 	# --- Құйрық: ілініп тұрған тізбек
-	var root: Vector3 = vis * Vector3(0, 0, -1.7)
-	var back := -vis.basis.z
+	var root: Vector3 = vis * (pose.hip as Transform3D).origin
+	var back := -(vis.basis * (pose.hip as Transform3D).basis).z
 	var n := 2
 	var h := dt / n
 	for st in n:
@@ -610,7 +616,7 @@ func _legs(dt: float, pose: Dictionary) -> void:
 	for i in 2:
 		var s: int = feet[i].side
 		var k := "L" if s > 0 else "R"
-		var hip := Vector3(HIP.x * s, HIP.y, HIP.z)
+		var hip: Vector3 = pose.hip * Vector3(HIP.x * s, HIP.y, HIP.z + 1.7)
 		# Ауада: артқа созылып, инерциямен қалып отырады; қонарда алдына шығады
 		var slow := maxf(flare, smoothstep(11.0, 5.0, linear_velocity.length()))
 		var rest_p := Vector3(0.52 * s, -1.05, -3.0).lerp(Vector3(0.75 * s, -2.1, -0.75), slow)
@@ -661,7 +667,7 @@ func _wings(pose: Dictionary) -> void:
 			var out := Vector3(s * d0.x * cos(a2), d0.x * sin(a2) - d0.z * (twist + flare * 0.30) - 0.05 * i * (1.0 - fold), d0.z + flare * 0.18).normalized()
 			# Жиналғанда саусақтар артқа жатады
 			var shut := Vector3(s * (0.16 + 0.03 * i), 0.10 + 0.14 * i - 0.10, -1.0).normalized()
-			var stow := (Vector3(s * (0.30 - 0.05 * i), 0.62 - 0.10 * i, -0.85)).normalized()
+			var stow := (Vector3(s * (0.34 - 0.06 * i), 0.74 - 0.17 * i, -0.85)).normalized()
 			shut = shut.lerp(stow, gk).normalized()
 			var c := out.lerp(shut, smoothstep(0.0, 1.0, fold)).normalized()
 			# Ұшы жүк түскенде жоғары иіледі
@@ -766,10 +772,10 @@ func _membranes(pose: Dictionary) -> void:
 	membrane.surface_set_material(0, web_mat)
 
 func mouth() -> Transform3D:
-	return vis * (last.head as Transform3D) * Transform3D(Basis(), Vector3(0, -0.06, 1.5)) if last.has("head") else vis
+	return vis * (last.head as Transform3D) * Transform3D(Basis(), Vector3(0, -0.06, 1.35)) if last.has("head") else vis
 
 func _mouth(dt: float, pose: Dictionary) -> void:
-	var m: Transform3D = pose.head * Transform3D(Basis(), Vector3(0, -0.08, 1.55))
+	var m: Transform3D = pose.head * Transform3D(Basis(), Vector3(0, -0.08, 1.40))
 	for p: CPUParticles3D in [flame, blaze, smoke]:
 		p.transform = m
 		p.emitting = fire and gape > 0.35

@@ -212,7 +212,7 @@ func step_foe(dt: float) -> void:
 	var gy := g.height(position.x, position.z)
 	var was := position.y
 	high = lerpf(high, goal, 1.0 - exp(-dt * (2.6 if state in ["fly", "dive"] else 7.0 if state == "dead" else 1.9)))
-	position.y = lerpf(was, gy + high + 2.42 * size, 1.0 - exp(-dt * 14.0))
+	position.y = lerpf(was, gy + high + foot * size, 1.0 - exp(-dt * 14.0))
 	bank = mv.length() / maxf(dt, .001)
 	step += mv.length() * 2.1 / size
 	var fly := high > .7 and not (state in ["roost", "wake"] and absf(high - up) < .8)
@@ -227,7 +227,7 @@ func step_foe(dt: float) -> void:
 			rotation.x = lerpf(rotation.x, 0.0, 1.0 - exp(-dt * 5.0))
 			var mad := 1.0 if state in ["wind", "wind2", "lunge", "wake", "held", "burn"] else 0.0
 			for i in 3:
-				rig.turn("neck%d" % i, (.16 if mad > 0 else (-.35 if state == "search" else 0.0)) , sin(t * 2.3 + i * .3) * (.22 if state == "search" else .05))
+				nod("neck%d" % i, (-.10 if mad > 0 else (-.35 if state == "search" else 0.0)), sin(t * 2.3 + i * .3) * (.22 if state == "search" else .05))
 			rig.turn("jaw", mad * .7)
 	rig.flush(1.0 - exp(-dt * 10.0))
 	rig.position.x = sin(t * 60.0) * flash * .05

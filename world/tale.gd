@@ -918,7 +918,7 @@ func add_baby(where: String, big := .085, look := "hero") -> void:
 	baby.ground = true
 	baby.goal = Vector3.ZERO
 	for b in ["head", "jaw"]:
-		baby.rig.sk.set_bone_pose_scale(baby.rig.id[b], Vector3.ONE * (1.7 if b == "head" else 1.0))
+		baby.rig.sk.set_bone_pose_scale(baby.rig.id[b], Vector3.ONE * (WBeast.CUTE if b == "head" else 1.0))
 	baby_at = where
 
 func _baby(dt: float) -> void:
@@ -945,10 +945,11 @@ func _baby(dt: float) -> void:
 			var l: Vector3 = baby_look.global_position - baby.position if baby_look is Node3D else baby_look - baby.position
 			baby.rotation.y = lerp_angle(baby.rotation.y, atan2(-l.x, -l.z), 1.0 - exp(-dt * 4.0))
 		baby.position.y = g.height(baby.position.x, baby.position.z) + baby.foot * baby.size
+	baby.perch = baby_hold.is_valid() or baby_at == "shoulder"
 	baby._pose_ground()
 	if stuck:
 		for i in 5:
-			baby.rig.turn("neck%d" % i, -.42 + sin(time * 14.0) * .02, sin(time * 9.0 + i) * .06)
+			baby.nod("neck%d" % i, -.30 + sin(time * 14.0) * .02, sin(time * 9.0 + i) * .06)
 		for i in 7:
 			baby.rig.turn("tail%d" % i, .12, sin(time * 10.0 - i * .5) * .16)
 	else:
@@ -965,6 +966,7 @@ func add_ulan(z: float) -> void:
 	var to := spot("ungir", 1.5, -14.0) - ulan.position
 	ulan.rotation.y = atan2(-to.x, -to.z)
 	ulan.doze = z
+	ulan.lie = 1.0                              # қарт әрі әлсіз: тұрмайды, тек мойнын көтереді
 	ulan.set_meta("want", z)
 	things.append(light(self, Color(.62, .78, 1.0), 7.0, 26.0, spot("ungir", -3.0, -27.0, 7.5)))    # төбедегі саңылаудан түскен ай жарығы
 	things.append(light(self, Color(1, .72, .42), 4.5, 15.0, spot("ungir", -3.0, -26.0, 1.8)))
@@ -975,6 +977,7 @@ func _ulan(dt: float) -> void:
 	ulan.t += dt * .7
 	ulan.doze = move_toward(ulan.doze, ulan.get_meta("want"), dt * .45)
 	ulan.bank = 0.0
+	ulan.neck_up = (1.0 - smoothstep(0.0, 1.0, ulan.doze)) * .42
 	ulan._pose_ground()
 	var up: float = ulan.get_meta("lift", 0.0)
 	lift = move_toward(lift, up, dt * .5)

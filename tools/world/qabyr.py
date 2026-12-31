@@ -8,13 +8,13 @@ from common import *
 import hashlib
 from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
-from wyrm import V, BONES, smin, rcone, ell, surf, grad, thin, body, weights
+from wyrm import V, BONES, smin, rcone, ell, surf, grad, thin, body, weights, trunk, NK
 NAMES = list(BONES); BI = {n: i for i, n in enumerate(NAMES)}; PI = math.pi
 _lat = np.random.default_rng(77).random((4, 32, 32, 32)).astype("f4")
 def noise(P, f, k=0): return map_coordinates(_lat[k], np.moveaxis(np.asarray(P) * f, -1, 0) % 32, order=1, mode="grid-wrap") * 2 - 1
 gauss = lambda x, w: np.exp(-(x / w) ** 2)
 #  ---------------------------------------------------------------- дененің осі
-CL = np.array([(0, 1.55, -4.72), (0, 1.46, -4.05), (0, 1.22, -3.42), (0, .88, -2.8), (0, .52, -2.2), (0, .20, -1.4), (0, .05, -.6), (0, 0, .5), (0, -.02, 1.9)] + [tuple(BONES[f"tail{i}"][2]) for i in range(7)], "f8")
+CL = np.array([tuple(q) for q in NK[::-1]] + [(0, .04, -.6), (0, 0, .5), (0, -.02, 1.9)] + [tuple(BONES[f"tail{i}"][2]) for i in range(7)], "f8")
 SEG = np.linalg.norm(np.diff(CL, axis=0), axis=1); SS_ = np.concatenate([[0], np.cumsum(SEG)]); TAN = np.diff(CL, axis=0) / SEG[:, None]
 def axis(s):
     """s жеріндегі ось нүктесі мен бағыты (артқа қарай)."""
@@ -25,14 +25,6 @@ def frame(P):
     for i in range(len(SEG)):
         q = P - CL[i]; t = np.clip(q @ TAN[i], 0, SEG[i]); w = q - t[..., None] * TAN[i]; d = (w ** 2).sum(-1); m = d < best; best = np.where(m, d, best); S = np.where(m, SS_[i] + t, S); U = np.where(m, w[..., 1] * TAN[i][2] - w[..., 2] * TAN[i][1], U)
     return S, np.arctan2(np.abs(P[..., 0]), U), np.sqrt(best)
-def trunk(P):
-    """Аяқ пен қанатсыз дене: қабыршақ осының бетіне қойылады."""
-    x = np.abs(P[..., 0]); Q = np.stack([x, P[..., 1], P[..., 2]], -1); f = ell(Q, V(0, .12, -.66), (.74, .84, 1.30)); f = smin(f, ell(Q, V(0, -.02, .55), (.58, .62, 1.3)), .35); f = smin(f, ell(Q, V(0, -.02, 1.35), (.56, .62, .95)), .3); f = smin(f, ell(Q, V(0, -.34, -.80), (.34, .50, .95)), .3); f = smin(f, ell(Q, V(.50, .42, -.70), (.42, .40, .66), .2), .25); f = smin(f, ell(Q, V(.44, -.16, -.86), (.34, .52, .60)), .22)
-    nk = [V(0, .22, -1.35), V(0, .52, -2.2), V(0, .88, -2.8), V(0, 1.22, -3.42), V(0, 1.46, -4.05), V(0, 1.55, -4.72)]; nr = [.60, .44, .375, .33, .30, .27]
-    for i in range(5): f = smin(f, rcone(Q, nk[i], nk[i + 1], nr[i], nr[i + 1], (.82, 1.05)), .16)
-    tl = [V(0, -.02, 1.9)] + [BONES[f"tail{i}"][2] for i in range(7)]; tr = [.50, .385, .30, .225, .165, .115, .070, .018]
-    for i in range(7): f = smin(f, rcone(Q, tl[i], tl[i + 1], tr[i], tr[i + 1], (.88, 1.05)), .10)
-    return f
 #  ---------------------------------------------------------------- түрлердің еті мен терісі
 def cables(s, th, L):
     """Мойынның сіңірі: иектің астынан иыққа қарай созылған жуан жолдар. L: (бұрышы, ені, биіктігі, қиғаштығы)"""
@@ -99,7 +91,7 @@ def plates(p, n, d, w, l, h, R, b, wt, be):
     return P, nn, np.stack([np.ones(N_ * 10), 2 + np.tile(t, N_)], 1), np.repeat(be, 10), I, np.repeat(b, 10, 0), np.repeat(wt, 10, 0)
 def cast(fn, s, th, sx):
     """Осьтен th бағытына сәуле жібереміз: терінің бетіндегі нүктені табамыз."""
-    c, t = axis(s); o = np.stack([np.sin(th) * sx, t[:, 2] * np.cos(th), -t[:, 1] * np.cos(th)], 1); R = np.linspace(.004, 1.25, 72); F = fn(c[:, None] + o[:, None] * R[None, :, None]); k = np.argmax(F > 0, 1); k = np.maximum(k, 1); i = np.arange(len(s)); a, b = F[i, k - 1], F[i, k]; r = R[k - 1] + (R[k] - R[k - 1]) * np.clip(-a / np.where(np.abs(b - a) < 1e-9, 1, b - a), 0, 1); return c + o * r[:, None], r, t
+    c, t = axis(s); o = np.stack([np.sin(th) * sx, t[:, 2] * np.cos(th), -t[:, 1] * np.cos(th)], 1); R = np.linspace(.004, 1.60, 90); F = fn(c[:, None] + o[:, None] * R[None, :, None]); k = np.argmax(F > 0, 1); k = np.maximum(k, 1); i = np.arange(len(s)); a, b = F[i, k - 1], F[i, k]; r = R[k - 1] + (R[k] - R[k - 1]) * np.clip(-a / np.where(np.abs(b - a) < 1e-9, 1, b - a), 0, 1); return c + o * r[:, None], r, t
 def rows(kind, cfg, seed=5):
     """Жотадан бүйірге дейін қатар-қатар қабыршақ."""
     rg = np.random.default_rng(seed); tr = flesh(kind, trunk); full = flesh(kind); S, TH, W, X_ = [], [], [], []; s, j = cfg["from"], 0
@@ -149,12 +141,12 @@ def tile(n=(15, 18), seed=4, N=1024):
 #  ---------------------------------------------------------------- бәрін жинау
 def grow(kind, lod, cfg, head, jaw, face):
     """Терінің бәрі бір бетте: дене, бас, қабыршақ. Қайтарады: (p, n, uv, түс, индекс, сүйек, салмақ) бастапқы өлшемде."""
-    G0 = np.random.default_rng(1); A_, B_ = G0.uniform((-1.4, -2.4, -4.9), (1.4, 1.6, 9.), (30000, 3)), G0.uniform((-.5, .95, -6.6), (.5, 2.1, -4.3), (30000, 3)); fp = b"".join(np.round(q, 4).astype("f4").tobytes() for q in (flesh(kind)(A_), head(B_), jaw(B_), face(B_)))
+    G0 = np.random.default_rng(1); A_, B_ = G0.uniform((-1.5, -2.8, -4.9), (5., 2.0, 9.), (40000, 3)), G0.uniform((-.5, .95, -6.6), (.5, 2.1, -4.3), (30000, 3)); fp = b"".join(np.round(q, 4).astype("f4").tobytes() for q in (flesh(kind)(A_), head(B_), jaw(B_), face(B_)))
     key = pathlib.Path(f"/tmp/qabyr/{kind}_{hashlib.md5(fp + str((lod, kind, 2)).encode()).hexdigest()[:10]}.npz"); key.parent.mkdir(exist_ok=True); O = []
     if key.exists(): z = np.load(key); G = [(z[f"v{i}"], z[f"t{i}"], str(z["k"][i])) for i in range(len(z["k"]))]
     else:
         fl = flesh(kind); st = .032 if lod == 0 else .075; G = []; q = cfg.get('thin', 1) if lod == 0 else 9
-        for lo, hi, st_, n, k in (((-1.42, -2.75, -5.0), (1.42, 2.2, 10.2), st, 64000, "body"), ((1.24, .1, -2.3), (11., 1.6, 4.7), st * 1.35, 15000, "body"), ((-11., .1, -2.3), (-1.24, 1.6, 4.7), st * 1.35, 15000, "body")): v, t = surf(fl, lo, hi, st_); v, t = thin(v, t, n // q); G.append((v, t, k)); say("  дене", len(t))
+        for lo, hi, st_, n, k in (((-1.55, -3.05, -5.1), (1.55, 2.2, 10.2), st, 64000, "body"), ((1.34, -.15, -2.5), (12.4, 1.75, 5.5), st * 1.35, 15000, "body"), ((-12.4, -.15, -2.5), (-1.34, 1.75, 5.5), st * 1.35, 15000, "body")): v, t = surf(fl, lo, hi, st_); v, t = thin(v, t, n // q); G.append((v, t, k)); say("  дене", len(t))
         for f, k, n in ((lambda P: head(P) - face(P), "head", 30000), (lambda P: jaw(P) - face(P), "jaw", 12000)): v, t = surf(f, (-.62, .85, -7.05), (.62, 2.3, -4.15), .0125 if lod == 0 else .036); v, t = thin(v, t, n // (10 if lod else q)); G.append((v, t, k)); say("  бас", len(t))
         np.savez(key, k=np.array([g[2] for g in G]), **{f"v{i}": g[0] for i, g in enumerate(G)}, **{f"t{i}": g[1] for i, g in enumerate(G)})
     for v, t, k in G:

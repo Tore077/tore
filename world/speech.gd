@@ -345,6 +345,7 @@ func beast(b: WBeast, dt: float) -> void:
 	b.rig.turn("jaw", (.04 + mouth.x * .75) if mine and _t < _end else 0.0)
 	var s: float = b.get_meta("say_k", 0.0)
 	var y: float = b.get_meta("say_y", 0.0)
+	var x: float = b.get_meta("say_x", 0.0)
 	var to: Node3D = (whom if whom != null else _near(b)) if mine else who
 	var w := 0.0
 	if to != null and to != b and b.doze < .3 and b.position.distance_to(to.global_position) < 14.0:
@@ -354,13 +355,15 @@ func beast(b: WBeast, dt: float) -> void:
 			w = 1.0
 			var far := .10 if to == t.hero and t.baby_at == "shoulder" and b == t.baby else 1.4          # иықта отырғанда тұмсығы Ереннің бетін жаппасын
 			y = lerpf(y, clampf(a, -far, far), 1.0 - exp(-dt * 5.0))
+			x = lerpf(x, clampf(atan2(d.y, Vector2(d.x, d.z).length()), -.60, .45), 1.0 - exp(-dt * 5.0))          # биік тұрса, басын төмен иіп қарайды
 	s = move_toward(s, w, dt * 2.0)
 	b.set_meta("say_k", s)
 	b.set_meta("say_y", y)
+	b.set_meta("say_x", x)
 	if s > .001 and b.wyrm:
 		for i in 5:
 			var n := "neck%d" % i
-			b.rig.pose[n] = WRig.quat(b.rig.pose.get(n, Vector3.ZERO)).slerp(Quaternion.from_euler(Vector3([.10, .05, 0, -.05, -.10][i], y * .13, 0)), s)
-		b.rig.pose.head = WRig.quat(b.rig.pose.get("head", Vector3.ZERO)).slerp(Quaternion.from_euler(Vector3(-.12, y * .30, 0)), s)
+			b.rig.pose[n] = WRig.quat(b.rig.pose.get(n, Vector3.ZERO)).slerp(b.bent(n, 0, y * .13), s)
+		b.rig.pose.head = WRig.quat(b.rig.pose.get("head", Vector3.ZERO)).slerp(b.bent("head", .04 + x, y * .30), s)
 	if mine and env > .01:
 		b.rig.pose.head = WRig.quat(b.rig.pose.get("head", Vector3.ZERO)) * Quaternion.from_euler(Vector3(env * .35, 0, sin(t.time * 2.3) * .10 * env))

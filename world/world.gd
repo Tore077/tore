@@ -562,7 +562,7 @@ func _pose(kind: int, ph: float, side := 0.0) -> void:
 		_zoo.rotation.y = cam.rotation.y + deg_to_rad(ph)
 		_zoo.t = 2.0
 		if _zoo.ground:
-			_zoo.position.y += 2.42 * _zoo.size if _zoo.wyrm else 0.0
+			_zoo.position.y += _zoo.foot * _zoo.size if _zoo.wyrm else 0.0
 			_zoo._pose_ground()
 		else:
 			_zoo.ph = 1.2

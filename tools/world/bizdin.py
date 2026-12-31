@@ -6,8 +6,8 @@
 import hashlib
 from drakes import *
 #  ---------------------------------------------------------------- сүйектері (Wyrm._bones)
-NECK, TAIL, SN, ST = 8, 13, .44, .50; ARM_, FORE_, TH, SH_, ME = 1.65, 2.45, 1.25, 1.2, .62; TOP = 1.9 + NECK * SN
-FING = [((1., 0, -.10), 4.1), ((.80, 0, -.60), 3.9), ((.44, 0, -.90), 3.4), ((.06, 0, -1.), 2.9)]
+NECK, TAIL, SN, ST = 8, 13, .40, .50; ARM_, FORE_, TH, SH_, ME = 1.65, 2.45, 1.25, 1.2, .62; TOP = 1.9 + NECK * SN
+FING = [((1., 0, -.10), 4.7), ((.80, 0, -.60), 4.5), ((.44, 0, -.90), 3.9), ((.06, 0, -1.), 3.3)]
 unit = lambda v: V(*v) / np.linalg.norm(v); turn = lambda v: V(-v[0], v[1], -v[2])          # Wyrm өлшемінен осында
 def bones():
     B = {}; add = lambda n, a, b: B.__setitem__(n, (None, turn(a), turn(b))); z = lambda q: (0, 0, q)
@@ -24,18 +24,18 @@ B_ = bones(); NM = list(B_); IX = {n: i for i, n in enumerate(NM)}; CHAIN = [f"t
 CZ = np.array([-B_[n][1][2] for n in CHAIN])          # буындардың орны Wyrm өсінде, құйрықтан басқа қарай өседі
 #  ---------------------------------------------------------------- денесі
 #           орны (Wyrm z), ені, үсті, асты
-PROF = np.array([(-8.25, .012, .02, .012), (-7.4, .055, .07, .055), (-5.6, .14, .17, .145), (-3.6, .285, .33, .30), (-2.5, .44, .48, .48), (-1.6, .60, .62, .64), (-.6, .60, .66, .68), (.3, .74, .76, .92), (.95, .80, .80, 1.04), (1.55, .70, .74, .90), (2.2, .48, .55, .60), (3.0, .335, .40, .41), (4.2, .27, .32, .315), (5.0, .25, .29, .285), (5.6, .25, .27, .27)])
+PROF = np.array([(-8.25, .012, .02, .012), (-7.4, .055, .07, .055), (-5.6, .14, .17, .145), (-3.6, .285, .33, .30), (-2.5, .47, .51, .51), (-1.6, .62, .64, .66), (-.6, .58, .64, .62), (.3, .76, .78, 1.02), (.95, .88, .82, 1.26), (1.55, .82, .78, 1.14), (2.2, .60, .66, .80), (3.0, .465, .54, .58), (4.0, .365, .42, .43), (4.7, .305, .35, .345), (5.3, .285, .30, .30)])
 from scipy.interpolate import PchipInterpolator
 _pr = PchipInterpolator(PROF[:, 0], PROF[:, 1:])
 def trunk(P):
-    z = -P[..., 2]; k = _pr(np.clip(z, -8.25, 5.6)); a = k[..., 0]; b = np.where(P[..., 1] > 0, k[..., 1], k[..., 2]); x, y = P[..., 0], P[..., 1]; q = np.hypot(x / a, y / b); d = q * (q - 1) / np.maximum(np.hypot(x / a ** 2, y / b ** 2), 1e-6); d = np.where(q < .02, -np.minimum(a, b), d); o = np.maximum(np.abs(z + 1.325) - 6.925, 0); f = np.where(o > 0, np.hypot(np.maximum(d, 0), o), d); Q = side(P)
-    f = smin(f, ell(Q, V(.46, .40, -1.10), (.40, .36, .72), .15), .22); f = smin(f, ell(Q, V(.36, -.42, -.95), (.40, .52, .78)), .22); return smin(f, ell(Q, V(.40, -.02, 1.30), (.36, .50, .74)), .25)
+    z = -P[..., 2]; k = _pr(np.clip(z, -8.25, 5.3)); a = k[..., 0]; b = np.where(P[..., 1] > 0, k[..., 1], k[..., 2]); x, y = P[..., 0], P[..., 1]; q = np.hypot(x / a, y / b); d = q * (q - 1) / np.maximum(np.hypot(x / a ** 2, y / b ** 2), 1e-6); d = np.where(q < .02, -np.minimum(a, b), d); o = np.maximum(np.abs(z + 1.475) - 6.775, 0); f = np.where(o > 0, np.hypot(np.maximum(d, 0), o), d); Q = side(P)
+    f = smin(f, ell(Q, V(.50, .42, -1.12), (.46, .42, .80), .15), .24); f = smin(f, ell(Q, V(.44, -.50, -1.10), (.46, .64, .80)), .22); return smin(f, ell(Q, V(.42, -.04, 1.28), (.42, .58, .82)), .25)
 def limbs(P):
     """Қанатының сүйегі мен аяғы: бұлшық еті түбінде жуан, буыны сүйекті."""
-    Q = side(P); g = lambda n, e: B_[n + "R"][e]; f = rcone(Q, g("arm", 1), g("arm", 2), .27, .165); a, e, w = g("arm", 1), g("arm", 2), g("fore", 2); f = smin(f, ell(Q, a * .55 + e * .45 + V(0, .05, .02), (.52, .23, .24)), .14); f = smin(f, rcone(Q, e, w, .165, .115), .08); f = smin(f, ell(Q, e * .72 + w * .28 + V(0, .03, 0), (.62, .165, .19)), .12); f = smin(f, ell(Q, e, (.20, .19, .20)), .07); f = smin(f, ell(Q, w, (.19, .15, .19)), .06)
-    for i in range(4): p, m, t = g(f"f{i}a", 1), g(f"f{i}a", 2), g(f"f{i}b", 2); f = smin(f, rcone(Q, p, m, .088, .058), .035); f = smin(f, rcone(Q, m, t, .058, .016), .02); f = smin(f, ell(Q, m, (.078,) * 3), .03)
+    Q = side(P); g = lambda n, e: B_[n + "R"][e]; f = rcone(Q, g("arm", 1), g("arm", 2), .40, .225); a, e, w = g("arm", 1), g("arm", 2), g("fore", 2); f = smin(f, ell(Q, a * .55 + e * .45 + V(0, .05, .02), (.62, .30, .33)), .16); f = smin(f, rcone(Q, e, w, .215, .150), .08); f = smin(f, ell(Q, e * .72 + w * .28 + V(0, .03, 0), (.74, .210, .25)), .12); f = smin(f, ell(Q, e, (.25, .235, .25)), .07); f = smin(f, ell(Q, w, (.215, .175, .22)), .06)
+    for i in range(4): p, m, t = g(f"f{i}a", 1), g(f"f{i}a", 2), g(f"f{i}b", 2); f = smin(f, rcone(Q, p, m, .106, .068), .035); f = smin(f, rcone(Q, m, t, .068, .017), .02); f = smin(f, ell(Q, m, (.088,) * 3), .03)
     f = smin(f, rcone(Q, w, w + V(.10, .02, -.34), .10, .055), .05)
-    h, k, n, m = g("thigh", 1), g("thigh", 2), g("shin", 2), g("meta", 2); l = rcone(Q, h, k, .40, .215); l = smin(l, ell(Q, h * .62 + k * .38 + V(.03, 0, -.05), (.33, .62, .46)), .16); l = smin(l, rcone(Q, k, n, .205, .115), .10); l = smin(l, ell(Q, k * .68 + n * .32 + V(0, 0, .08), (.17, .42, .21)), .12); l = smin(l, ell(Q, k + V(0, 0, -.06), (.17, .17, .16)), .07); l = smin(l, rcone(Q, n, m + V(0, .10, 0), .125, .115), .07); l = smin(l, ell(Q, n + V(0, 0, .05), (.13, .15, .15)), .06); l = smin(l, ell(Q, m + V(0, .10, -.06), (.155, .10, .20)), .08)
+    h, k, n, m = g("thigh", 1), g("thigh", 2), g("shin", 2), g("meta", 2); l = rcone(Q, h, k, .50, .275); l = smin(l, ell(Q, h * .62 + k * .38 + V(.03, 0, -.05), (.40, .70, .58)), .18); l = smin(l, rcone(Q, k, n, .260, .150), .10); l = smin(l, ell(Q, k * .68 + n * .32 + V(0, 0, .08), (.215, .46, .27)), .12); l = smin(l, ell(Q, k + V(0, 0, -.06), (.22, .22, .21)), .07); l = smin(l, rcone(Q, n, m + V(0, .10, 0), .155, .140), .07); l = smin(l, ell(Q, n + V(0, 0, .05), (.165, .18, .19)), .06); l = smin(l, ell(Q, m + V(0, .10, -.06), (.185, .115, .23)), .08)
     for t, r in TOES: d = V(-math.sin(t), 0, -math.cos(t)); c = m + V(0, .10, 0); l = smin(l, rcone(Q, c, c + d * r * .55 + V(0, .02, 0), .10, .080), .05); l = smin(l, rcone(Q, c + d * r * .55 + V(0, .02, 0), c + d * r + V(0, -.03, 0), .078, .062), .04)
     return np.minimum(f, l)
 TOES = ((-.5, .52), (0., .62), (.5, .52), (PI, .34))
@@ -55,8 +55,8 @@ def hero_flesh(P, s, th, r):
 #  qabyr.py енді осы денемен жұмыс істейді
 Q_.CL = np.array([(0, 0, z) for z in np.linspace(-TOP, 8.25, 29)]); Q_.SEG = np.linalg.norm(np.diff(Q_.CL, axis=0), axis=1); Q_.SS_ = np.concatenate([[0], np.cumsum(Q_.SEG)]); Q_.TAN = np.diff(Q_.CL, axis=0) / Q_.SEG[:, None]
 Q_.trunk = trunk; Q_.weights = weights_; Q_.BI = IX; Q_.FLESH["hero"] = hero_flesh; Q_.flesh.__defaults__ = (body_,)
-#  ---------------------------------------------------------------- басы (drakes.py өлшемінде мүсінделеді, 1.2 есе үлкейеді)
-HS = 1.2; C0, C1 = V(0, 1.55, -4.72), V(0, 0, -TOP); EYE, ER = (.222, 1.668, -5.12), .092
+#  ---------------------------------------------------------------- басы (drakes.py өлшемінде мүсінделеді, HS есе үлкейеді)
+HS = 1.05; C0, C1 = V(0, 1.55, -4.72), V(0, 0, -TOP); EYE, ER = (.222, 1.668, -5.12), .092
 def head_h(P): return S(P).e((0, 1.57, -4.90), (.29, .26, .50), .1).c((0, 1.54, -5.12), (0, 1.41, -6.10), .230, .105, .12, (1, .85)).c((0, 1.665, -5.30), (0, 1.545, -5.95), .072, .044, .09).c((.195, 1.760, -5.48), (.318, 1.835, -4.70), .036, .066, .05).e((.275, 1.47, -4.88), (.10, .15, .30), .08).c((.28, 1.54, -5.26), (.13, 1.45, -5.75), .044, .026, .05).e((.085, 1.51, -6.04), (.062, .056, .10), .05).c((.185, 1.38, -5.10), (.075, 1.35, -6.12), .044, .040, .04).e((0, 1.365, -6.15), (.070, .066, .065), .06).cut((.108, 1.528, -6.11), (.026, .020, .048), .5).mouth()
 def jaw_h(P): return S(P).c((.17, 1.29, -4.80), (.068, 1.225, -6.00), .115, .056).c((0, 1.23, -4.9), (0, 1.190, -6.04), .13, .068).e((.250, 1.38, -4.80), (.09, .15, .16), .06).e((0, 1.145, -5.98), (.060, .048, .08), .05).lip()
 class Fit:
@@ -78,8 +78,8 @@ def extras(h, lod):
         w = B_["palm" + k][1]; h.add("horn", spike(w + V(s_ * .10, .02, -.32), V(s_ * .15, .05, -1), X, .46, .066, V(0, -.20, 0), "palm" + k, 6, 8, .75)); e = B_["fore" + k][1]; h.add("horn", spike(e + V(0, .06, .12), V(s_ * .1, .45, 1), X, .40, .075, V(0, .06, 0), "fore" + k, 5, 7, .6))
     n = 74 if lod == 0 else 32
     for i in range(n):          # жотаның тікені: Ерен отыратын жерде жоқ
-        t = i / (n - 1); s = .10 + 13.1 * t; big = .19 + .20 * math.exp(-((s - 1.5) / 1.2) ** 2) + .20 * math.exp(-((s - 6.6) / 2.0) ** 2)
-        if 3.05 < s < 4.75: continue
+        t = i / (n - 1); s = .10 + 12.8 * t; big = .19 + .20 * math.exp(-((s - 1.5) / 1.2) ** 2) + .20 * math.exp(-((s - 6.6) / 2.0) ** 2)
+        if 2.75 < s < 4.45: continue
         for q in (0, 1, -1):
             if q and (lod or s > 10.5): continue
             z = big * (1 - .50 * t) * (1.18 if i % 2 else .80) * (.5 if q else 1.) * r.uniform(.9, 1.1); p, b, d = skin_at(s + (.08 if q else 0), .26 * abs(q), q); h.add("horn", spike(p - d * .05, d + V(q * .25, 0, .95), X, z + .06, .042 + z * .20, V(0, -.03, .16) * z * 2, b, 4 if lod == 0 else 2, 7 if lod == 0 else 5, .30))
@@ -90,14 +90,14 @@ def extras(h, lod):
     teeth(h, np.linspace(-6.08, -5.18, 14), lambda z: .086 + .100 * (z + 6.08), .080, .017, big=(1, 3))
 def skin_at(s, th, sx):
     p = Q_.cast(Q_.flesh("hero", trunk), np.array([s]), np.array([th]), np.array([sx or 1.]))[0]; b, w = weights_(p, True); o = p[0] - V(0, 0, p[0][2]); return p[0], NM[b[0, 0]], o / np.linalg.norm(o)
-CFG = dict(cfg(34, 24, .30, scales_of(EYE, (.031, .056), -5.98), step=.78, ln=1.78, back=.40, belly=((.20, 8.6, ((0, 2.5, 4.4, 6.5, 8.6), (.80, .85, .85, .75, .60)), .145),)), to=13.1)
+CFG = dict(cfg(34, 24, .30, scales_of(EYE, (.031, .056), -5.98), step=.78, ln=1.78, back=.40, belly=((.20, 8.6, ((0, 2.5, 4.4, 6.5, 8.6), (.80, .85, .85, .75, .60)), .145),)), to=12.8)
 def skin(lod):
     fl = Q_.flesh("hero"); fh, ff = lidded(head_h, EYE, ER, (.046, .050), .22), face_of(EYE, -5.42, -5.96, 1.36, .75, .10, .7, .6); G0 = np.random.default_rng(1); A_, H_ = G0.uniform((-1.5, -3.4, -5.6), (1.5, 1.2, 8.2), (30000, 3)), G0.uniform((-.5, .95, -6.4), (.5, 2.1, -4.3), (30000, 3)); W_ = G0.uniform((1.4, 0, -2.6), (8.6, .8, 4.), (30000, 3)); fp = b"".join(np.round(q, 4).astype("f4").tobytes() for q in (fl(A_), fl(W_), fh(H_), jaw_h(H_), ff(H_)))
     key = pathlib.Path(f"/tmp/qabyr/hero_{hashlib.md5(fp + bytes([lod, 1])).hexdigest()[:10]}.npz"); key.parent.mkdir(exist_ok=True); G = []; O = []
     if key.exists(): z = np.load(key); G = [(z[f"v{i}"], z[f"t{i}"], str(z["k"][i])) for i in range(len(z["k"]))]
     else:
         q, st = (1, .030) if lod == 0 else (9, .075)
-        for lo, hi, s_, n in (((-1.42, -3.55, -5.75), (1.42, 1.30, 8.4), st, 62000), ((1.24, -.2, -2.9), (8.9, .95, 4.3), st * 1.2, 15000), ((-8.9, -.2, -2.9), (-1.24, .95, 4.3), st * 1.2, 15000)): v, t = surf(fl, lo, hi, s_); v, t = thin(v, t, n // q); G.append((v, t, "body")); say("  дене", len(t))
+        for lo, hi, s_, n in (((-1.48, -3.60, -5.45), (1.48, 1.36, 8.4), st, 62000), ((1.30, -.3, -2.9), (9.5, 1.05, 4.9), st * 1.2, 15000), ((-9.5, -.3, -2.9), (-1.30, 1.05, 4.9), st * 1.2, 15000)): v, t = surf(fl, lo, hi, s_); v, t = thin(v, t, n // q); G.append((v, t, "body")); say("  дене", len(t))
         for f, k, n in ((lambda P: fh(P) - ff(P), "head", 30000), (lambda P: jaw_h(P) - ff(P), "jaw", 12000)): v, t = surf(f, (-.62, .85, -6.45), (.62, 2.3, -4.15), .0125 if lod == 0 else .036); v, t = thin(v, t, n // (10 if lod else 1)); G.append((v, t, k)); say("  бас", len(t))
         np.savez(key, k=np.array([g[2] for g in G]), **{f"v{i}": g[0] for i, g in enumerate(G)}, **{f"t{i}": g[1] for i, g in enumerate(G)})
     DR = np.array([(B_[x][2] - B_[x][1]) / np.linalg.norm(B_[x][2] - B_[x][1]) for x in NM]); leg = [i for i, x in enumerate(NM) if x[:-1] in ("thigh", "shin", "meta", "foot")]; scl = [i for i, x in enumerate(NM) if x[:-1] in ("thigh", "shin", "meta", "arm", "fore")]; wn = [i for i, x in enumerate(NM) if x[:-1] in ("arm", "fore")]

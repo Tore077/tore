@@ -45,13 +45,19 @@ func _studio(out: String, only: String, e: Environment) -> void:
 		var b := WBeast.new(); add_child(b)
 		if n.begins_with("bala"):                 # балапан сюжеттегідей: басы 1.7 есе үлкен
 			b.setup(g, "bala", "ulan" if n == "balaulan" else "hero", 1.0)
-			b.rig.sk.set_bone_pose_scale(b.rig.id.head, Vector3.ONE * 1.7)
+			b.rig.sk.set_bone_pose_scale(b.rig.id.head, Vector3.ONE * WBeast.CUTE)
 		else: b.setup(g, "drake", n, 1.0)
-		for v in 7:
+		if "--rough" in OS.get_cmdline_user_args():          # жеңіл денесін ғана: пішінін тез көруге
+			b.rig.mesh.visible = false
+			for q in b.rig.sk.get_children(): if q is MeshInstance3D: q.visibility_range_begin = 0
+		for v in 10:
 			if not str(v) in see: continue
-			b.t = 2.0; b.ground = v < 4 or v == 6; b.rotation = Vector3.ZERO; b.position = Vector3(0, 5 + b.foot if b.ground else 30.0, 0); b.bank = 0; f.visible = b.ground
+			c.projection = Camera3D.PROJECTION_ORTHOGONAL if v > 7 else Camera3D.PROJECTION_PERSPECTIVE; c.size = 14.0
+			b.t = 2.0; b.ground = v != 4 and v != 5; b.rotation = Vector3.ZERO; b.position = Vector3(0, 5 + b.foot if b.ground else 30.0, 0); b.bank = 0; f.visible = b.ground
 			if not b.ground: b.flap = 1.0; b.ph = 1.0; b._pose_air()
-			else: b._pose_ground()
+			else:
+				for w in OS.get_cmdline_user_args(): if w.begins_with("--walk="): b.bank = 1.4; b.step = float(w.substr(7))          # жүріс қалпы: 0..6.28
+				b._pose_ground()
 			b.rig.flush(1.0); var h: Vector3 = b.rig.at("head").origin; var k: Vector3 = b.rig.at("neck1").origin
 			match v:
 				0: c.position = b.position + Vector3(15, 4.5, -19); c.look_at(b.position + Vector3(0, .5, -.6))
@@ -61,6 +67,8 @@ func _studio(out: String, only: String, e: Environment) -> void:
 				4: c.position = b.position + Vector3(16, -9, 10); c.look_at(b.position + Vector3(3.5, 1.0, .5))
 				6: c.position = h + Vector3(2.5, .5, -1.7); c.look_at(h + Vector3(0, .12, -.45))          # көзі
 				5: c.position = b.position + Vector3(22, -5, -30); c.look_at(b.position + Vector3(0, .8, 0))
+				8: c.position = b.position + Vector3(40, .9, 0); c.look_at(b.position + Vector3(0, .9, 0))          # дәл бүйірінен, пішінін өлшеуге
+				9: c.position = b.position + Vector3(0, .9, -40); c.look_at(b.position + Vector3(0, .9, 0))
 			for i in 3: await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [out, n, v])
@@ -69,8 +77,9 @@ func _studio(out: String, only: String, e: Environment) -> void:
 ## Ереннің айдаһары (физикамен ұшатын Wyrm): --only=mine
 func _mine(out: String, see: String, c: Camera3D, f: Node3D, g: WGround) -> void:
 	var m := WMount.new(); add_child(m); m.setup(g)
-	for v in 8:
+	for v in 10:
 		if not str(v) in see: continue
+		c.projection = Camera3D.PROJECTION_ORTHOGONAL if v > 7 else Camera3D.PROJECTION_PERSPECTIVE; c.size = 14.0
 		var fly := v in [4, 5]; f.visible = not fly; m.hold(false); m.put(Vector3(0, 30.0 if fly else 5.0, 0), 0.0, 0.0, not fly); m.hold(true)
 		var w := m.w; w.look = Vector3(.15, -.05, -1).normalized(); w.phase = 1.2; w.effort = .8 if fly else 0.0; w.load_g = 1.1 if fly else 0.0
 		if v == 7: w.fire = true
@@ -84,6 +93,8 @@ func _mine(out: String, see: String, c: Camera3D, f: Node3D, g: WGround) -> void
 			4: c.position = p + Vector3(16, -9, 10); c.look_at(p + Vector3(3.5, 1.0, .5))
 			5: c.position = p + Vector3(20, 9, 22); c.look_at(p + Vector3(0, .3, 0))
 			6: c.position = h + Vector3(2.7, .5, -1.9); c.look_at(h + Vector3(0, .10, -.5))
+			8: c.position = p + Vector3(40, .9, 0); c.look_at(p + Vector3(0, .9, 0))
+			9: c.position = p + Vector3(0, .9, -40); c.look_at(p + Vector3(0, .9, 0))
 		for i in 3: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/mine_%d.png" % [out, v])

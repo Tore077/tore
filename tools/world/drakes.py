@@ -3,7 +3,7 @@
 Іске қосу: python3 tools/world/drakes.py [аты ...]  (алдымен wyrm.py)"""
 from common import *
 import zlib
-from wyrm import V, BONES, smin, rcone, ell, surf, grad, thin, spike
+from wyrm import V, BONES, smin, rcone, ell, surf, grad, thin, spike, ridge, WRI, ELB
 from meshio import Pack, tangent_free
 from beings import Rig, join, feathers
 import qabyr as Q_; PI = math.pi
@@ -28,7 +28,7 @@ class Warp:
             m = ((b == i) * w).sum(1)
             if m.any(): o += m[:, None] * s.t(n, v)
         return o / w.sum(1)[:, None]
-SPINE = [("head", V(0, 1.84, -4.75)), ("neck4", V(0, 1.86, -4.35)), ("neck3", V(0, 1.72, -3.75)), ("neck2", V(0, 1.42, -3.1)), ("neck1", V(0, 1.10, -2.5)), ("neck0", V(0, .82, -1.9)), ("chest", V(0, .96, -1.1)), ("spine", V(0, .92, -.2)), ("root", V(0, .66, .8)), ("root", V(0, .50, 1.7)), ("tail0", V(0, .36, 2.5)), ("tail1", V(0, .20, 3.6)), ("tail2", V(0, .10, 4.7)), ("tail3", V(0, .04, 5.8)), ("tail4", V(0, .02, 6.9)), ("tail5", V(0, .01, 8.0)), ("tail6", V(0, .02, 9.1))]
+SPINE = ridge([("head", V(0, 1.84, -4.75)), ("neck4", V(0, 1.86, -4.35)), ("neck3", V(0, 1.72, -3.75)), ("neck2", V(0, 1.42, -3.1)), ("neck1", V(0, 1.10, -2.5)), ("neck0", V(0, .82, -1.9)), ("chest", V(0, .96, -1.1)), ("spine", V(0, .92, -.2)), ("root", V(0, .66, .8)), ("root", V(0, .50, 1.7)), ("tail0", V(0, .36, 2.5)), ("tail1", V(0, .20, 3.6)), ("tail2", V(0, .10, 4.7)), ("tail3", V(0, .04, 5.8)), ("tail4", V(0, .02, 6.9)), ("tail5", V(0, .01, 8.0)), ("tail6", V(0, .02, 9.1))])
 X = V(1, 0, 0)
 class H:
     """Мүсінші: бір түрдің қосымша бөліктерін жинайды. Бастағы нүктелер ескі өлшеммен беріледі, өзі созады."""
@@ -108,7 +108,7 @@ def ice(h, lod):
         t = .9 + 15.1 * i / (53 if lod == 0 else 19); p, b = h.at(t); z = (.42 + .75 * math.exp(-((t - 6.4) / 1.6) ** 2) + .30 * math.exp(-((t - 2.5) / 2) ** 2)) * r.uniform(.6, 1.15) * (1 - .035 * t); h.crystal(p - V(0, .12, 0), V(r.uniform(-.28, .28), 1, r.uniform(.45, .95)), z + .10, .045 + z * .10, b)
     for s_ in (1, -1):
         for i in range(12): p = h.w.t("chest", V(s_ * r.uniform(.35, .70), .75 - .05 * r.random(), r.uniform(-1.35, -.3))); h.crystal(p - V(s_ * .1, .12, 0), V(s_ * r.uniform(.4, .9), 1, r.uniform(.4, .9)), r.uniform(.35, .85), r.uniform(.05, .10), "chest")
-        h.crystal(h.w.t("fore" + "LR"[s_ < 0], V(s_ * 4.05, 1.14, -1.35)), V(s_ * .3, .5, -1), .55, .07, "fore" + "LR"[s_ < 0])
+        h.crystal(h.w.t("fore" + "LR"[s_ < 0], V(s_ * WRI[0], WRI[1] + .08, WRI[2])), V(s_ * .3, .5, -1), .55, .07, "fore" + "LR"[s_ < 0])
     p = h.w.t("tail6", V(0, .0, 9.6))
     for i in range(9): a = (i / 8 - .5) * 2.5; h.crystal(p - V(0, 0, .5 + .2 * abs(a)), V(math.sin(a), .12 * (i % 2), math.cos(a)), 1.45 - .45 * abs(a), .085, "tail6")
     teeth(h, np.linspace(-6.72, -5.2, 17), lambda z: .055 + .10 * (z + 6.72) / 1.5, .085, .016, big=(1, 4))
@@ -145,8 +145,8 @@ def fire(h, lod):
         for j in range(3): h.add("horn", spike(h.w.t("jaw", V(s_ * (.16 + .03 * j), 1.10, -5.80 + .28 * j)), V(s_ * .4, -1, .35), X, .34 - .05 * j, .055, V(0, 0, .05), "jaw", 3, 6, .9))
         for j in range(4): h.add("horn", spike(h.w.t("head", V(s_ * (.24 + .035 * j), 1.80 + .025 * j, -5.45 + .19 * j)), V(s_ * .5, .8, .7), X, .20 + .03 * j, .045, V(0, 0, .04), "head", 3, 6, .9))
         K = "LR"[s_ < 0]
-        for j in range(5): h.add("horn", spike(h.w.t("arm" + K, V(s_ * (.75 + .28 * j), .86 + .03 * j, -.62 + .11 * j)), V(s_ * .3, 1, .5), X, .42 - .05 * j, .075, V(0, 0, .06), "arm" + K, 3, 6, .7))
-        h.add("horn", spike(h.w.t("fore" + K, V(s_ * 4.08, 1.15, -1.40)), V(s_ * .2, .55, -1), X, .75, .085, V(0, -.25, 0), "fore" + K, 5, 6, .8))
+        for j in range(5): h.add("horn", spike(h.w.t("arm" + K, V(s_ * (.95 + .28 * j), .98 + .01 * j, -.68 + .12 * j)), V(s_ * .3, 1, .5), X, .42 - .05 * j, .075, V(0, 0, .06), "arm" + K, 3, 6, .7))
+        h.add("horn", spike(h.w.t("fore" + K, V(s_ * WRI[0], WRI[1] + .10, WRI[2] - .05)), V(s_ * .2, .55, -1), X, .75, .085, V(0, -.25, 0), "fore" + K, 5, 6, .8))
     n = 40 if lod == 0 else 20
     for i in range(n):                        # арқасындағы биік жүздер
         t = .8 + 15.1 * i / (n - 1); p, b = h.at(t); z = (.34 + .52 * math.exp(-((t - 5.6) / 2.4) ** 2) + .16 * math.exp(-((t - 11) / 3) ** 2)) * (1.12 if i % 2 else .78) * (1 - .03 * t); h.add("horn", spike(p - V(0, .12, 0), V(0, 1, .62), X, z + .12, .11 + z * .22, V(0, -.05, .22) * z * 1.6, b, 4, 6, .20))
@@ -241,7 +241,7 @@ def bala(h, lod):
         for j in range(3): z = -5.12 + .15 * j; h.horn("horn", m((.232 + .018 * j, 1.835 + .006 * j, z), (.245 + .02 * j, 1.862 + .008 * j, z + .03), (.249 + .022 * j, 1.874 + .010 * j, z + .06)), .019, rad=6, seg=2, tip=.3)
     for i in range(30 if lod == 0 else 14):
         t = i / (29 if lod == 0 else 13); s = .15 + 13.6 * t; z = .15 * (1 - .45 * t) * r.uniform(.9, 1.1); p, b_, d = h.skin(s, 0., 1); h.add("horn", spike(p - d * .05, d + V(0, 0, .75), X, z + .06, .075, V(0, -.02, .10) * z * 2, b_, 4 if lod == 0 else 2, 7 if lod == 0 else 5, .42))
-    a, b, c, e, u, d = V(0, .02, 9.35), V(-.20, .02, 9.72), V(.20, .02, 9.72), V(0, .03, 10.30), V(0, .075, 9.74), V(0, -.035, 9.74); P = []; N_ = []          # құйрық ұшының жебесі
+    a, b, c, e, u, d = V(0, 0, 8.80), V(-.24, .01, 9.30), V(.24, .01, 9.30), V(0, .02, 9.98), V(0, .095, 9.30), V(0, -.075, 9.30); P = []; N_ = []          # құйрық ұшының жебесі
     for x, y in ((a, b), (b, e), (e, c), (c, a)):
         for w in (u, d): n_ = np.cross(y - x, w - x); n_ /= np.linalg.norm(n_); n_ = n_ if n_[1] * (w[1] - .02) > 0 else -n_; P += [x, y, w]; N_ += [n_] * 3
     I = np.arange(len(P)).reshape(-1, 3); P = np.array([h.w.t("tail6", q) for q in P]); f = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); I = np.where(((f * np.array(N_)[::3]).sum(1) > 0)[:, None], I, I[:, ::-1]); h.add("horn", (P, np.array(N_), I, "tail6", np.repeat(.6, len(P))))
@@ -279,13 +279,13 @@ FILM = {
     "steppe": (lidded(steppe_head, *EY["steppe"], (.036, .042), .28), steppe_jaw, face_of(EY["steppe"][0], -5.35, -5.70, 1.36, .7, .10, 1., .7), cfg(42, 28, .20, scales_of(EY["steppe"][0], (.028, .050), -5.66, .075), ln=1.8, back=.25, limb=.85, flift=.18))}
 #                 созылуы (x, y, z), басы, жағы, қосымшасы, көзі (орны, радиусы)
 KIND = {
-    "ice": (dict(neck=(.84, 1.30, 1.55), head=(1.12, 1.12, 1.12), chest=(.84, .92, 1.10), spine=(.80, .88, 1.15), root=(.80, .86, 1.15), tail=(.88, .9, 1.45), wing=(1.12, 1, .92), leg=(.82, .92, .82)), ice_head, ice_jaw, ice, ((.232, 1.655, -5.12), .060)),
-    "stone": (dict(neck=(1.75, 1.45, .80), head=(1.55, 1.45, 1.45), chest=(1.62, 1.35, 1.15), spine=(1.70, 1.40, 1.15), root=(1.62, 1.35, 1.10), tail=(1.65, 1.6, .78), tail5=(2.2, 2.2, .8), tail6=(3., 3., .8), wing=(.72, .8, .8), leg=(1.85, .95, 1.75)), stone_head, stone_jaw, stone, ((.345, 1.640, -5.235), .058)),
-    "fire": (dict(neck=(1.45, 1.30, 1.12), head=(1.28, 1.28, 1.28), chest=(1.42, 1.42, 1.15), spine=(1.18, 1.15, 1.08), root=(1.08, 1.08, 1.05), tail=(1.15, 1.15, 1.18), wing=(1.36, 1.2, 1.42), leg=(1.35, 1.12, 1.25)), fire_head, fire_jaw, fire, ((.300, 1.686, -5.14), .062)),
-    "wood": (dict(neck=(.80, 1.42, 1.02), head=(1.12, 1.12, 1.12), chest=(.80, .90, .98), spine=(.74, .80, .95), root=(.80, .86, .95), tail=(.74, .8, 1.10), wing=(.84, .9, .80), leg=(.88, 1.18, .92)), wood_head, wood_jaw, wood, ((.215, 1.665, -5.10), .088)),
-    "steppe": (dict(neck=(1.02, 1.25, .98), head=(1.18, 1.18, 1.18), chest=(1.05, 1.05, 1.08), spine=(.90, .92, 1.10), root=(.90, .92, 1.08), tail=(.82, .85, 1.22), wing=(1.42, 1.05, .84), leg=(1., 1.06, 1.)), steppe_head, steppe_jaw, steppe, ((.245, 1.686, -5.12), .060)),
-    "bala": (dict(neck=(1.22, 1.12, .82), head=(1.10, 1.10, 1.10), chest=(1.05, 1.02, .92), spine=(1.08, 1.06, .85), root=(1.06, 1.04, .90), tail=(1.12, 1.12, .84), wing=(.86, 1, .82), leg=(1.12, 1, 1.12)), None, None, bala, None),
-    "ulan": (dict(neck=(1.05, 1.12, 1.08), head=(1.08, 1.08, 1.08), tail=(1, 1, 1.1)), None, None, ulan, (UL_EYE, .085))}
+    "ice": (dict(neck=(.80, 1.18, 1.38), head=(.98, .98, .98), chest=(.82, .90, 1.12), spine=(.80, .88, 1.15), root=(.80, .86, 1.12), tail=(.86, .88, 1.42), wing=(1.10, 1, .95), leg=(.84, 1.0, .86)), ice_head, ice_jaw, ice, ((.232, 1.655, -5.12), .060)),
+    "stone": (dict(neck=(1.38, 1.22, .88), head=(1.22, 1.18, 1.18), chest=(1.36, 1.20, 1.12), spine=(1.48, 1.30, 1.12), root=(1.42, 1.25, 1.08), tail=(1.45, 1.42, .82), tail5=(2.0, 2.0, .8), tail6=(2.6, 2.6, .8), wing=(.72, .8, .8), leg=(1.42, .95, 1.36)), stone_head, stone_jaw, stone, ((.345, 1.640, -5.235), .058)),
+    "fire": (dict(neck=(1.18, 1.16, 1.12), head=(1.06, 1.06, 1.06), chest=(1.24, 1.20, 1.10), spine=(1.16, 1.12, 1.06), root=(1.08, 1.08, 1.05), tail=(1.12, 1.12, 1.16), wing=(1.22, 1.12, 1.26), leg=(1.20, 1.08, 1.14)), fire_head, fire_jaw, fire, ((.300, 1.686, -5.14), .062)),
+    "wood": (dict(neck=(.78, 1.24, 1.06), head=(.92, .92, .92), chest=(.80, .86, .96), spine=(.76, .82, .95), root=(.80, .86, .95), tail=(.74, .8, 1.10), wing=(.86, .9, .84), leg=(.84, 1.10, .90)), wood_head, wood_jaw, wood, ((.215, 1.665, -5.10), .088)),
+    "steppe": (dict(neck=(.92, 1.16, 1.04), head=(.98, .98, .98), chest=(1.0, 1.02, 1.06), spine=(.90, .92, 1.10), root=(.90, .92, 1.06), tail=(.80, .84, 1.22), wing=(1.30, 1.02, .88), leg=(.98, 1.06, .98)), steppe_head, steppe_jaw, steppe, ((.245, 1.686, -5.12), .060)),
+    "bala": (dict(neck=(1.10, 1.06, .74), head=(1.05, 1.05, 1.05), chest=(1.02, .98, .86), spine=(1.08, 1.04, .80), root=(1.06, 1.02, .86), tail=(1.12, 1.12, .82), wing=(.80, .95, .80), leg=(1.06, .92, 1.06)), None, None, bala, None),
+    "ulan": (dict(neck=(.96, 1.06, 1.12), head=(.96, .96, .96), tail=(1, 1, 1.1)), None, None, ulan, (UL_EYE, .085))}
 def build(kind, lod):
     k, hf, jf, ex, eye = KIND[kind]; w = Warp(k); D = load(f"wyrm_{lod}"); bones = dict(w.b); out = []; HI, JI = BI["head"], BI["jaw"]; extra = []          # extra: [(қайдан, қайда, жылжуы, кішіреюі)]
     if kind == "stone": extra = [("leg", "f_", V(0, .08, -2.62), 1.0)]
@@ -327,7 +327,8 @@ def build(kind, lod):
         p, n, u, c, i, b, wt = D["eye"]
         if eye: s = np.sign(p[:, :1]); o = V(.255, 1.660, -5.10); p = n * eye[1] + np.concatenate([s * eye[0][0], s * 0 + eye[0][1], s * 0 + eye[0][2]], 1)
         out.append(("eye", w.t("head", p), n, u, c, i, b, wt))
-    low = min(float((x[1][:, 1]).min()) for x in out if x[0] in ("skin", "horn")); return out, rig, -low
+    p, b, wt = out[0][1], out[0][6], out[0][7]; belly = -float(p[np.isin(b[np.arange(len(b)), wt.argmax(1)], (rig.i["root"], rig.i["chest"], rig.i["spine"]) if "spine" in rig.i else (rig.i["root"], rig.i["chest"])), 1].min())          # жатқанда жерге тиетін жері
+    low = min(float((x[1][:, 1]).min()) for x in out if x[0] in ("skin", "horn")); return out, rig, (-low, belly)
 def shrine(pk):
     """Ғибадат орнының тастары: тік тас, айдаһар басты баған, қақпа."""
     w = Warp({}); rig = Rig(BONES); base = load("wyrm_0"); p, n, u, c, i, b, wt = base["skin"]; f = np.isin(b[np.arange(len(b)), wt.argmax(1)], (BI["head"], BI["jaw"])) & (wt.max(1) > .99); t = i[f[i].all(1)]; q, inv = np.unique(t, return_inverse=True); hp, hn, hi = p[q], n[q], inv.reshape(-1, 3)
@@ -345,13 +346,14 @@ def shrine(pk):
     h = H(w, 60); pillar(h, -1.0, 8.4, 1.15, .95, .85, 0, -5.2); pillar(h, -1.0, 8.4, 1.15, .95, .85, 0, 5.2)
     for x in np.linspace(-5.6, 5.6, 6): h.rock(V(x, 9.0 + .55 * math.cos(x / 5.6 * 1.5), 0), (1.35, .75, 1.05), "root")
     put("tor", h, ((hp - V(0, 1.25, -4.75)) * 1.9 + V(0, 10.1, .6), hn, hi))
+ROUGH = bool(os.environ.get("JYLDAM"))          # JYLDAM=1: дененің жеңіл түрін ғана мүсіндейді, пішінін тез көруге
 def main(only=()):
     pk = Pack(True); only = [k for k in only if k in KIND]
     if only: pk.keep("drake", {f"{k}_{l}" for k in only for l in (0, 1)} | {"menhir0", "menhir1", "menhir2", "idol", "tor"})
     shrine(pk)
     for k in only or KIND:
         for lod in (0, 1):
-            o, rig, foot = build(k, lod); say(k, lod, [(q[0], len(q[5])) for q in o], "аяғы", round(foot, 2)); pk.add(f"{k}_{lod}", o, **(dict(bones=rig.meta(), foot=round(foot, 3)) if lod == 0 else {}))
+            o, rig, foot = build(k, 1 if ROUGH else lod); say(k, lod, [(q[0], len(q[5])) for q in o], "аяғы", np.round(foot, 2)); pk.add(f"{k}_{lod}", o, **(dict(bones=rig.meta(), foot=round(foot[0], 3), belly=round(foot[1], 3)) if lod == 0 else {}))
     if not (DATA / "qabyr.webp").exists(): Q_.tile()
     if not (DATA / "jal.webp").exists(): from shash import picture; picture(DATA / "jal.webp", (.62, .62, .60), 9)          # жал мен сақалдың суреті, түсін WLook береді
     pk.save("drake")

@@ -101,7 +101,7 @@ func _wake_up(e: Dictionary) -> void:
 	b.ground = true
 	b.sleep = true
 	b.home = e.pos
-	b.position = e.pos + Vector3(0, (b.foot - .22) * e.size, 0)          # кеудесі жерге батыңқы: ауада ілініп тұрғандай болмасын
+	b.position = e.pos + Vector3(0, (b.foot - .28) * e.size, 0)          # кеудесі жерге батыңқы: ауада ілініп тұрғандай болмасын
 	var n := g.normal(e.pos.x, e.pos.z, 14.0)
 	b.rotation = Vector3(asin(clampf(-n.dot(e.f), -.3, .3)) * .8, e.yaw, 0)
 	b.doze = 1.0
