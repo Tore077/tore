@@ -9,7 +9,7 @@ const NECK := 8
 const TAIL := 13
 const SEG_N := 0.40
 const SEG_T := 0.50
-const RISE := [0.14, 0.26, 0.38]          # тұрғанда жамбасы, белі, кеудесі қанша көтеріледі (радиан)
+const RISE := [0.18, 0.36, 0.54]          # тұрғанда жамбасы, белі, кеудесі қанша көтеріледі (радиан)
 const FINGER := [[Vector3(1.0, 0, -0.10), 4.7], [Vector3(0.80, 0, -0.60), 4.5], [Vector3(0.44, 0, -0.90), 3.9], [Vector3(0.06, 0, -1.0), 3.3]]
 const ARM := 1.65
 const FORE := 2.45
@@ -504,7 +504,7 @@ func _spine(dt: float, pose: Dictionary) -> void:
 	ld = Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit))
 	var p0: Vector3 = pose.chest * Vector3(0, 0, 1.2)
 	var idle := Vector3(sin(wind_t * 0.7) * 0.10, sin(wind_t * 1.1) * 0.06, 0) * on_ground
-	var goal := p0 + Vector3(0, 0.25, 1.55).lerp(Vector3(0, 1.75, 0.55), on_ground) + ld * lerpf(1.40, 1.15, on_ground) + idle
+	var goal := p0 + Vector3(0, 0.25, 1.55).lerp(Vector3(0, 2.05, 0.40), on_ground) + ld * lerpf(1.40, 1.15, on_ground) + idle
 	goal.y -= crouch * 0.5 + minf(hard, 8.0) * 0.06
 	var gw := vis * goal
 	var bv := linear_velocity + angular_velocity.cross(gw - vis.origin) if not freeze else Vector3.ZERO
@@ -527,7 +527,7 @@ func _spine(dt: float, pose: Dictionary) -> void:
 		var d: Vector3 = pts[i + 1] - pts[i]
 		pose["n%d" % i] = fr(pts[i], d, up)
 		up = pose["n%d" % i].basis.y
-	var hd: Vector3 = (ld * 1.6 + (pts[-1] - pts[-2]).normalized() * 0.5 + Vector3(0, -0.10 + 0.12 * on_ground, 0)).normalized()
+	var hd: Vector3 = (ld * 1.6 + (pts[-1] - pts[-2]).normalized() * 0.5 + Vector3(0, -0.10 - 0.16 * on_ground, 0)).normalized()
 	pose.head = fr(pts[-1], hd, Vector3.UP.lerp(up, 0.4))
 	gape = lerpf(gape, 0.62 if fire else 0.05 + 0.03 * sin(wind_t * 1.4), 1.0 - exp(-9.0 * dt))
 	pose.jaw = pose.head * Transform3D(Basis(Vector3.RIGHT, gape), Vector3(0, -0.12, 0.3))
