@@ -57,6 +57,8 @@ func _studio(out: String, only: String, e: Environment) -> void:
 			if not b.ground: b.flap = 1.0; b.ph = 1.0; b._pose_air()
 			else:
 				for w in OS.get_cmdline_user_args(): if w.begins_with("--walk="): b.bank = 1.4; b.step = float(w.substr(7))          # жүріс қалпы: 0..6.28
+				if "--lie" in OS.get_cmdline_user_args(): b.lie = 1.0; b.neck_up = .42          # жатыр, басы көтерілген
+				if "--doze" in OS.get_cmdline_user_args(): b.doze = 1.0
 				b._pose_ground()
 			b.rig.flush(1.0); var h: Vector3 = b.rig.at("head").origin; var k: Vector3 = b.rig.at("neck1").origin
 			match v:

@@ -58,6 +58,13 @@ static func folded(r: WRig) -> Dictionary:
 			var n: String = ["fa", "fb", "fc", "fd"][i]
 			w[n + k] = [Vector3(e * (.10 - i * .03), -.20 - i * .10, .97 - i * .03), out]
 			w[n + "2" + k] = [Vector3(e * (.02 - i * .04), -.26 - i * .13, .96 - i * .06), out]
+		if r.id.has("f_thigh" + k):              # төрт аяқты: қанаты қол емес, арқасында биік жиылады
+			w["arm" + k] = [Vector3(e * .46, .62, .64), out]
+			w["fore" + k] = [Vector3(e * .12, .30, -.95), out]
+			for i in 4:
+				var n: String = ["fa", "fb", "fc", "fd"][i]
+				w[n + k] = [Vector3(e * (.12 - i * .04), -.02 - i * .13, .98 - i * .02), out]
+				w[n + "2" + k] = [Vector3(e * (.02 - i * .05), -.10 - i * .15, .98 - i * .05), out]
 	return r.aim(w)
 
 func _flames() -> void:

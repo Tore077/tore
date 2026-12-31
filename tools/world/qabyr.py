@@ -146,19 +146,19 @@ def grow(kind, lod, cfg, head, jaw, face):
     if key.exists(): z = np.load(key); G = [(z[f"v{i}"], z[f"t{i}"], str(z["k"][i])) for i in range(len(z["k"]))]
     else:
         fl = flesh(kind); st = .032 if lod == 0 else .075; G = []; q = cfg.get('thin', 1) if lod == 0 else 9
-        for lo, hi, st_, n, k in (((-1.55, -3.05, -5.1), (1.55, 2.2, 10.2), st, 64000, "body"), ((1.34, -.15, -2.5), (12.4, 1.75, 5.5), st * 1.35, 15000, "body"), ((-12.4, -.15, -2.5), (-1.34, 1.75, 5.5), st * 1.35, 15000, "body")): v, t = surf(fl, lo, hi, st_); v, t = thin(v, t, n // q); G.append((v, t, k)); say("  дене", len(t))
+        for lo, hi, st_, n, k in (((-1.55, -3.05, -5.1), (1.55, 2.2, 10.2), st, 64000, "body"), ((1.34, -.05, -2.5), (12.4, 2.10, 5.9), st * 1.35, 15000, "body"), ((-12.4, -.05, -2.5), (-1.34, 2.10, 5.9), st * 1.35, 15000, "body")): v, t = surf(fl, lo, hi, st_); v, t = thin(v, t, n // q); G.append((v, t, k)); say("  дене", len(t))
         for f, k, n in ((lambda P: head(P) - face(P), "head", 30000), (lambda P: jaw(P) - face(P), "jaw", 12000)): v, t = surf(f, (-.62, .85, -7.05), (.62, 2.3, -4.15), .0125 if lod == 0 else .036); v, t = thin(v, t, n // (10 if lod else q)); G.append((v, t, k)); say("  бас", len(t))
         np.savez(key, k=np.array([g[2] for g in G]), **{f"v{i}": g[0] for i, g in enumerate(G)}, **{f"t{i}": g[1] for i, g in enumerate(G)})
     for v, t, k in G:
         v = v.astype("f8"); fn = flesh(kind) if k == "body" else (lambda P, F=(head if k == "head" else jaw): F(P) - face(P)); n = grad(fn, v, .012); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); t = np.where(((f * n[t[:, 0]]).sum(1) > 0)[:, None], t, t[:, ::-1])
-        if k == "body": b, w = weights(v); be = ss(.15, -.75, n[:, 1]) * ss(1.2, .4, np.abs(v[:, 0])); cv = cavity(kind, v); lb = np.isin(b[:, 0], [i for i, x in enumerate(NAMES) if x[:-1] in ("thigh", "shin", "foot", "toe")]) * 1.
+        if k == "body": b, w = weights(v); be = ss(.15, -.75, n[:, 1]) * ss(1.2, .4, np.abs(v[:, 0])); cv = cavity(kind, v); lb = np.isin(b[:, 0], [i for i, x in enumerate(NAMES) if x[:-1].removeprefix("f_") in ("thigh", "shin", "foot", "toe")]) * 1.
         else: b = np.tile([BI[k], 0, 0, 0], (len(v), 1)); w = np.tile([1., 0, 0, 0], (len(v), 1)); be = ss(.15, -.75, n[:, 1]); cv = np.clip(.62 + face(v) / .030, .30, 1); lb = np.zeros(len(v))
         O.append((v, n, np.stack([cv, lb], 1), be, t, b, w))
         if lod == 0 and cfg:
             Z = V(0, 0, 1.)
             if k == "body":
-                bn = b[:, 0]; dr = np.array([(BONES[x][2] - BONES[x][1]) / np.linalg.norm(BONES[x][2] - BONES[x][1]) for x in NAMES])[bn]; L = np.isin(bn, [i for i, x in enumerate(NAMES) if x[:-1] in ("thigh", "shin", "foot", "arm", "fore")]); r_ = trunk(v) > .015; s0 = np.array([{"thigh": .105, "shin": .080, "foot": .062, "arm": .100, "fore": .082}.get(x[:-1], .1) for x in NAMES])[bn]; up = np.where(np.isin(bn, [BI[x] for x in ("armL", "armR", "foreL", "foreR")]), n[:, 1] > -.15, True)
-                if (L & r_).any(): O.append(scatter(v, n, L & r_ & up, s0 * cfg.get("limb", 1.), dr, b, w, lift=cfg["lift"] * .85))
+                bn = b[:, 0]; dr = np.array([(BONES[x][2] - BONES[x][1]) / np.linalg.norm(BONES[x][2] - BONES[x][1]) for x in NAMES])[bn]; L = np.isin(bn, [i for i, x in enumerate(NAMES) if x[:-1].removeprefix("f_") in ("thigh", "shin", "foot", "arm", "fore")]); r_ = trunk(v) > .015; s0 = np.array([{"thigh": .105, "shin": .080, "foot": .062, "arm": .100, "fore": .082}.get(x[:-1].removeprefix("f_"), .1) for x in NAMES])[bn]; up = np.where(np.isin(bn, [BI[x] for x in ("armL", "armR", "foreL", "foreR")]), n[:, 1] > -.15, True)
+                if (L & r_).any(): O.append(scatter(v, n, L & r_ & up, s0 * cfg.get("limb", 1.), dr, b, w, lift=cfg["lift"] * .55, ln=1.30))
             else:
                 want, gap = cfg["face"](v, n, k); O.append(scatter(v, n, want, gap, np.tile(Z, (len(v), 1)) + n * 0, b, w, lift=cfg.get("flift", .22), be=be))
     if lod == 0 and cfg: O.append(rows(kind, cfg)); O += [scutes(kind, *q) for q in cfg.get("belly", ())]

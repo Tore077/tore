@@ -1505,9 +1505,9 @@ func _hatch() -> void:
 	await say([["{ат}", Story1.NAMES[i][1], Story1.NAMES[i][2]]])
 	await _frolic()
 	put(spot("ungir", -1.0, -16.0), ulan.position)          # ойын қай жерде бітсе де, Ерен Ұланға қарап тұрады
-	ulan.set_meta("want", .1)
+	ulan.set_meta("want", .35)              # басын бұдан биік көтерсе, кадрда тек иегі қалады
 	ulan.set_meta("lift", 1.0)
-	shot(spot("ungir", -4.6, -20.5, 2.4), ulan.rig.at("head").origin, 53)      # ұя кадрға кірмейді: екі жұмыртқа енді Еренде
+	shot(spot("ungir", -4.6, -20.5, 2.4), ulan.rig.at("head").origin, 57)      # ұя кадрға кірмейді: екі жұмыртқа енді Еренде
 	ulan.set_meta("eye_on", cine)          # басын көтергенде кадр соңынан ереді
 	sfx("purr", .6, 0.0)
 	await wait(1.4)
@@ -1518,7 +1518,7 @@ func _hatch() -> void:
 		await frame
 		t += get_process_delta_time()
 		var k := sin(minf(t / 1.8, 1.0) * PI) * .05
-		shot(spot("ungir", -4.6, -20.5, 2.4) + Vector3(sin(t * 41.0) * k, sin(t * 53.0) * k, 0), ulan.rig.at("head").origin * .72 + ulan.rig.at("chest").origin * .28, 53)
+		shot(spot("ungir", -4.6, -20.5, 2.4) + Vector3(sin(t * 41.0) * k, sin(t * 53.0) * k, 0), ulan.rig.at("head").origin * .72 + ulan.rig.at("chest").origin * .28, 57)
 	mark("quake")
 	await say(Story1.T.again)
 	await fade(1.0, 1.0)

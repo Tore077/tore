@@ -1,13 +1,13 @@
-"""Жабайы айдаһарлардың бес түрі мен қарт Ұлан: әрқайсысының өз денесі бар.
+"""Жабайы айдаһарлардың бес түрі, қарт Ұлан, балапан: төрт аяқты, бөлек қанатты, әрқайсысының өз денесі бар.
 Негізі wyrm.py жасаған дене: сүйектерін созып, жуандатып, басын жаңадан мүсіндеп, мүйізін, жалын, тасын, мұзын қосамыз.
 Іске қосу: python3 tools/world/drakes.py [аты ...]  (алдымен wyrm.py)"""
 from common import *
 import zlib
-from wyrm import V, BONES, smin, rcone, ell, surf, grad, thin, spike, ridge, WRI, ELB
+from wyrm import V, BONES, smin, rcone, ell, surf, grad, thin, spike, ridge, claws, webs, FRONT, SHO, WRI, ELB
 from meshio import Pack, tangent_free
 from beings import Rig, join, feathers
 import qabyr as Q_; PI = math.pi
-WING = ("arm", "fore", "thumb", "fa", "fa2", "fb", "fb2", "fc", "fc2", "fd", "fd2"); LEG = ("thigh", "shin", "foot", "toe"); NAMES = list(BONES); BI = {n: i for i, n in enumerate(NAMES)}
+WING = ("arm", "fore", "thumb", "fa", "fa2", "fb", "fb2", "fc", "fc2", "fd", "fd2"); LEG = ("thigh", "shin", "foot", "toe"); LIMB = WING + LEG + FRONT; NAMES = list(BONES); BI = {n: i for i, n in enumerate(NAMES)}
 stem = lambda n: n[:-1] if n[-1] in "LR" else n
 _raw = zlib.decompress((DATA / "wyrm.dat").read_bytes()); _idx = json.loads((DATA / "wyrm.json").read_text())
 def load(name):
@@ -15,12 +15,13 @@ def load(name):
     for s in _idx[name]["s"]:
         g = lambda k, t, w, n=s["v"]: np.frombuffer(_raw, t, n * w, s[k]).reshape(n, w).copy(); o[s["m"]] = [g("p", "<f4", 3).astype("f8"), g("n", "<f4", 3).astype("f8"), g("u", "<f4", 2), g("c", "<f4", 4), np.frombuffer(_raw, "<i4", s["ni"], s["i"]).reshape(-1, 3).copy(), g("b", "<i4", 4), g("w", "<f4", 4)]
     return o
+LONG = {"spine": 1.7, "root": 1.3}          # алдыңғы мен артқы аяғының арасы: екі аяқты негізден ұзынырақ
 class Warp:
     """Әр сүйекке (x, y, z) созылуын береміз, балалары соңынан ереді."""
     def __init__(s, k):
         s.d, s.na, s.b = {}, {}, {}
         for n, (p, a, b) in BONES.items():
-            q = stem(n); q = "tail" if q.startswith("tail") and q not in k else "neck" if q.startswith("neck") and q not in k else "wing" if q in WING else "leg" if q in LEG else "head" if q == "jaw" else q; s.d[n] = np.array(k.get(q, (1, 1, 1)), "f8"); s.na[n] = a if p is None else s.t(p, a); s.b[n] = (p, s.na[n], s.t(n, b))
+            q = stem(n); q = "tail" if q.startswith("tail") and q not in k else "neck" if q.startswith("neck") and q not in k else "wing" if q in WING else "leg" if q in LEG else ("fleg" if "fleg" in k else "leg") if q in FRONT else "head" if q == "jaw" else q; s.d[n] = np.array(k.get(q, (1, 1, 1)), "f8") * (1, 1, LONG.get(q, 1)); s.na[n] = a if p is None else s.t(p, a); s.b[n] = (p, s.na[n], s.t(n, b))
     def t(s, n, v): return s.na[n] + s.d[n] * (v - BONES[n][1])
     def pts(s, v, b, w):
         o = np.zeros_like(v)
@@ -125,7 +126,7 @@ def stone(h, lod):
             if b in ("chest", "spine", "root"): h.rock(p + V(s_ * r.uniform(.95, 1.08), -.62, r.uniform(-.2, .2)), (.20, .30, .34), b)
     for s_ in (1, -1):
         K = "LR"[s_ < 0]
-        for n, a, z in (("thigh", (.98, -.35, 1.15), (.20, .42, .38)), ("shin", (.92, -1.15, .82), (.15, .24, .2))): h.rock(h.w.t(n + K, V(s_ * a[0], a[1], a[2])), z, n + K)
+        for n, a, z in (("thigh", (.98, -.35, 1.15), (.20, .42, .38)), ("shin", (.92, -1.15, .82), (.15, .24, .2)), ("f_thigh", (.96, -.42, -1.05), (.19, .40, .34)), ("f_shin", (1.14, -1.34, -.72), (.12, .24, .18))): h.rock(h.w.t(n + K, V(s_ * a[0], a[1], a[2])), z, n + K)
         for j in range(4): h.rock(h.w.t("head", V(s_ * (.33 + .03 * j), 1.86 - .13 * j, -4.98 + .10 * j)), (.13, .10, .17), "head")
         h.rock(h.w.t("jaw", V(s_ * .33, 1.12, -4.95)), (.12, .12, .22), "jaw")
     h.rock(h.w.t("head", V(0, 1.92, -4.85)), (.24, .15, .32), "head"); h.rock(h.w.t("head", V(0, 1.76, -5.62)), (.10, .16, .13), "head")
@@ -145,7 +146,7 @@ def fire(h, lod):
         for j in range(3): h.add("horn", spike(h.w.t("jaw", V(s_ * (.16 + .03 * j), 1.10, -5.80 + .28 * j)), V(s_ * .4, -1, .35), X, .34 - .05 * j, .055, V(0, 0, .05), "jaw", 3, 6, .9))
         for j in range(4): h.add("horn", spike(h.w.t("head", V(s_ * (.24 + .035 * j), 1.80 + .025 * j, -5.45 + .19 * j)), V(s_ * .5, .8, .7), X, .20 + .03 * j, .045, V(0, 0, .04), "head", 3, 6, .9))
         K = "LR"[s_ < 0]
-        for j in range(5): h.add("horn", spike(h.w.t("arm" + K, V(s_ * (.95 + .28 * j), .98 + .01 * j, -.68 + .12 * j)), V(s_ * .3, 1, .5), X, .42 - .05 * j, .075, V(0, 0, .06), "arm" + K, 3, 6, .7))
+        for j in range(5): h.add("horn", spike(h.w.t("arm" + K, V(s_ * 1, 1, 1) * (SHO * (.72 - .16 * j) + ELB * (.28 + .16 * j)) + V(0, .20, 0)), V(s_ * .3, 1, .5), X, .42 - .05 * j, .075, V(0, 0, .06), "arm" + K, 3, 6, .7))
         h.add("horn", spike(h.w.t("fore" + K, V(s_ * WRI[0], WRI[1] + .10, WRI[2] - .05)), V(s_ * .2, .55, -1), X, .75, .085, V(0, -.25, 0), "fore" + K, 5, 6, .8))
     n = 40 if lod == 0 else 20
     for i in range(n):                        # арқасындағы биік жүздер
@@ -286,23 +287,25 @@ KIND = {
     "steppe": (dict(neck=(.92, 1.16, 1.04), head=(.98, .98, .98), chest=(1.0, 1.02, 1.06), spine=(.90, .92, 1.10), root=(.90, .92, 1.06), tail=(.80, .84, 1.22), wing=(1.30, 1.02, .88), leg=(.98, 1.06, .98)), steppe_head, steppe_jaw, steppe, ((.245, 1.686, -5.12), .060)),
     "bala": (dict(neck=(1.10, 1.06, .74), head=(1.05, 1.05, 1.05), chest=(1.02, .98, .86), spine=(1.08, 1.04, .80), root=(1.06, 1.02, .86), tail=(1.12, 1.12, .82), wing=(.80, .95, .80), leg=(1.06, .92, 1.06)), None, None, bala, None),
     "ulan": (dict(neck=(.96, 1.06, 1.12), head=(.96, .96, .96), tail=(1, 1, 1.1)), None, None, ulan, (UL_EYE, .085))}
+def base(lod):
+    """Мүсінделмейтін бөліктері: тырнақ, қанат жарғағы, көз."""
+    S_ = claws(); T_ = join(Rig(BONES), "horn", S_)[1:]; p, u, i, b, w, c = webs(); return dict(horn=list(T_), web=[p, p * 0, u, c, i[:, ::-1], b, w], eye=load(f"wyrm_{lod}")["eye"])
 def build(kind, lod):
-    k, hf, jf, ex, eye = KIND[kind]; w = Warp(k); D = load(f"wyrm_{lod}"); bones = dict(w.b); out = []; HI, JI = BI["head"], BI["jaw"]; extra = []          # extra: [(қайдан, қайда, жылжуы, кішіреюі)]
-    if kind == "stone": extra = [("leg", "f_", V(0, .08, -2.62), 1.0)]
+    k, hf, jf, ex, eye = KIND[kind]; w = Warp(k); D = base(lod); bones = dict(w.b); out = []; HI, JI = BI["head"], BI["jaw"]; extra = []          # extra: [(қайдан, қайда, жылжуы, кішіреюі)], тек қанат
     if kind == "steppe": extra = [("wing", "h_", V(0, -.16, 1.95), .74)]
     for grp, pre, sh, sc in extra:
         for K in "LR":
-            L = LEG if grp == "leg" else WING; o = w.b[L[0] + K][1]; f = lambda v: o + (v - o) * sc + sh
-            for n in L: p, a, b = w.b[n + K]; bones[pre + n + K] = ((pre + p) if stem(p) in L else ("chest" if grp == "leg" else "root"), f(a), f(b))
+            L = WING; o = w.b[L[0] + K][1]; f = lambda v: o + (v - o) * sc + sh
+            for n in L: p, a, b = w.b[n + K]; bones[pre + n + K] = ((pre + p) if stem(p) in L else "root", f(a), f(b))
     rig = Rig(bones); h = H(w, sum(map(ord, kind)), kind)
     head_only = lambda b, wt: np.isin(b[np.arange(len(b)), wt.argmax(1)], (HI, JI)) & (wt.max(1) > .99)
-    def dup(p, n, u, c, i, b, wt):          # қосымша аяқ не қанат: сол дененің көшірмесі
+    def dup(p, n, u, c, i, b, wt, web=False):          # қосымша қанат: сол дененің көшірмесі
         P, N_, U, C, I, B, W_ = [p], [n], [u], [c], [i], [b], [wt]; off = len(p)
         for grp, pre, sh, sc in extra:
             for K in "LR":
-                L = [x + K for x in (LEG if grp == "leg" else WING)]; S_ = {BI[x]: rig.i[pre + x] for x in L}; mine = np.isin(b, list(S_)); m = (mine * wt).sum(1); near = (m > (.45 if grp == "leg" else .02)) | ((np.abs(p[:, 0]) > .3) & (p[:, 0] * (1 if K == "L" else -1) > 0) & (len(p) < 2500) & (grp == "wing")); t = i[near[i].all(1)]
+                L = [x + K for x in WING]; S_ = {BI[x]: rig.i[pre + x] for x in L}; mine = np.isin(b, list(S_)); m = (mine * wt).sum(1); near = (m > .02) | ((np.abs(p[:, 0]) > .3) & (p[:, 0] * (1 if K == "L" else -1) > 0) & web); t = i[near[i].all(1)]
                 if not len(t): continue
-                q, inv = np.unique(t, return_inverse=True); o = w.b[L[0]][1]; P.append(o + (p[q] - o) * sc + sh); N_.append(n[q]); U.append(u[q]); C.append(c[q]); I.append(inv.reshape(-1, 3) + off); home = rig.i["chest" if grp == "leg" else "root"]; B.append(np.vectorize(lambda x: S_.get(x, home))(b[q])); W_.append(wt[q]); off += len(q)
+                q, inv = np.unique(t, return_inverse=True); o = w.b[L[0]][1]; P.append(o + (p[q] - o) * sc + sh); N_.append(n[q]); U.append(u[q]); C.append(c[q]); I.append(inv.reshape(-1, 3) + off); home = rig.i["root"]; B.append(np.vectorize(lambda x: S_.get(x, home))(b[q])); W_.append(wt[q]); off += len(q)
         return [np.concatenate(x) for x in (P, N_, U, C, I, B, W_)]
     #  тері: ескі басын алып тастап, жаңасын қоямыз. FILM ішіндегі түрдің денесін түгел qabyr.py мүсіндейді
     film = kind in FILM
@@ -316,19 +319,20 @@ def build(kind, lod):
         for v, hn, t, bn in head_(hf, jf, lod): dd = w.d[bn]; hn = hn / dd; hn /= np.linalg.norm(hn, axis=1, keepdims=True); o = len(body[0]); m = len(v); be = ss(.15, -.75, hn[:, 1]); body = [np.concatenate(x) for x in zip(body, (w.t(bn, v), hn, np.zeros((m, 2)), np.concatenate([hn * .5 + .5, be[:, None]], 1), t + o, np.tile([rig.i[bn], 0, 0, 0], (m, 1)), np.tile([1., 0, 0, 0], (m, 1))))]
     out.append(("skin",) + tuple(body))
     #  тырнақтары қалады, мүйізі мен тісі жаңадан
-    p, n, u, c, i, b, wt = D["horn"]; m = np.isin(b[:, 0], [BI[x] for x in NAMES if stem(x) in WING + LEG]) if hf or film else np.ones(len(p), bool)
+    p, n, u, c, i, b, wt = D["horn"]; m = np.isin(b[:, 0], [BI[x] for x in NAMES if stem(x) in LIMB]) if hf or film else np.ones(len(p), bool)
     i = i[m[i].all(1)]; claws = [np.zeros((0, 3))] * 2
     if len(i): claws = dup(w.pts(p, b, wt), n, u, c, i, b, wt)
     ex(h, lod); J = {m_: join(rig, m_, L) for m_, L in h.S.items()}
     if len(i): J["horn"] = ("horn",) + tuple(claws) if "horn" not in J else ("horn",) + tuple(np.concatenate([x, y + (len(claws[0]) if z == 4 else 0)]) for z, (x, y) in enumerate(zip(claws, J["horn"][1:])))
     out += list(J.values()); out += [feathers(rig, m_, L) for m_, L in h.F.items()]; out += [(m_, w.pts(q[0], q[5], q[6]), q[1], q[2], q[3], q[4][:, ::-1], q[5].astype("i4"), q[6].astype("f4")) for m_, q in h.hair.items()]
-    if "web" in D: p, n, u, c, i, b, wt = D["web"]; p = w.pts(p, b, wt); n = tangent_free(p, i[:, ::-1]); n = np.where(n[:, 1:2] < 0, -n, n); out.append(("web",) + tuple(dup(p, n, u, c, i, b, wt)))
+    if "web" in D: p, n, u, c, i, b, wt = D["web"]; p = w.pts(p, b, wt); n = tangent_free(p, i[:, ::-1]); n = np.where(n[:, 1:2] < 0, -n, n); out.append(("web",) + tuple(dup(p, n, u, c, i, b, wt, True)))
     if "eye" in D:
         p, n, u, c, i, b, wt = D["eye"]
         if eye: s = np.sign(p[:, :1]); o = V(.255, 1.660, -5.10); p = n * eye[1] + np.concatenate([s * eye[0][0], s * 0 + eye[0][1], s * 0 + eye[0][2]], 1)
         out.append(("eye", w.t("head", p), n, u, c, i, b, wt))
     p, b, wt = out[0][1], out[0][6], out[0][7]; belly = -float(p[np.isin(b[np.arange(len(b)), wt.argmax(1)], (rig.i["root"], rig.i["chest"], rig.i["spine"]) if "spine" in rig.i else (rig.i["root"], rig.i["chest"])), 1].min())          # жатқанда жерге тиетін жері
-    low = min(float((x[1][:, 1]).min()) for x in out if x[0] in ("skin", "horn")); return out, rig, (-low, belly)
+    def low(L): return -min(float(x[1][m, 1].min()) for x in out if x[0] in ("skin", "horn") for m in [np.isin(x[6][np.arange(len(x[6])), x[7].argmax(1)], [rig.i[n + K] for n in L for K in "LR"])] if m.any())
+    return out, rig, (low(LEG), belly, low(FRONT))          # артқы табаны, бауыры, алдыңғы табаны ортасынан қанша төмен
 def shrine(pk):
     """Ғибадат орнының тастары: тік тас, айдаһар басты баған, қақпа."""
     w = Warp({}); rig = Rig(BONES); base = load("wyrm_0"); p, n, u, c, i, b, wt = base["skin"]; f = np.isin(b[np.arange(len(b)), wt.argmax(1)], (BI["head"], BI["jaw"])) & (wt.max(1) > .99); t = i[f[i].all(1)]; q, inv = np.unique(t, return_inverse=True); hp, hn, hi = p[q], n[q], inv.reshape(-1, 3)
@@ -353,7 +357,7 @@ def main(only=()):
     shrine(pk)
     for k in only or KIND:
         for lod in (0, 1):
-            o, rig, foot = build(k, 1 if ROUGH else lod); say(k, lod, [(q[0], len(q[5])) for q in o], "аяғы", np.round(foot, 2)); pk.add(f"{k}_{lod}", o, **(dict(bones=rig.meta(), foot=round(foot[0], 3), belly=round(foot[1], 3)) if lod == 0 else {}))
+            o, rig, foot = build(k, 1 if ROUGH else lod); say(k, lod, [(q[0], len(q[5])) for q in o], "аяғы", np.round(foot, 2)); pk.add(f"{k}_{lod}", o, **(dict(bones=rig.meta(), foot=round(foot[0], 3), belly=round(foot[1], 3), paw=round(foot[2], 3)) if lod == 0 else {}))
     if not (DATA / "qabyr.webp").exists(): Q_.tile()
     if not (DATA / "jal.webp").exists(): from shash import picture; picture(DATA / "jal.webp", (.62, .62, .60), 9)          # жал мен сақалдың суреті, түсін WLook береді
     pk.save("drake")

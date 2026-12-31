@@ -4,17 +4,22 @@ class_name Wyrm extends RigidBody3D
 
 const MASS := 1900.0
 const AREA := 46.0            # қанат ауданы, м²
-const STAND := 2.05           # тұрғандағы кеуде биіктігі
+const STAND := 2.65           # тұрғандағы кеуде биіктігі
 const NECK := 8
 const TAIL := 13
 const SEG_N := 0.40
 const SEG_T := 0.50
-const RISE := [0.18, 0.36, 0.54]          # тұрғанда жамбасы, белі, кеудесі қанша көтеріледі (радиан)
+const RISE := [0.05, 0.11, 0.17]          # тұрғанда жамбасы, белі, кеудесі қанша көтеріледі (радиан)
 const FINGER := [[Vector3(1.0, 0, -0.10), 4.7], [Vector3(0.80, 0, -0.60), 4.5], [Vector3(0.44, 0, -0.90), 3.9], [Vector3(0.06, 0, -1.0), 3.3]]
 const ARM := 1.65
 const FORE := 2.45
-const SHOULDER := Vector3(0.58, 0.42, 1.25)
-const HIP := Vector3(0.5, -0.2, -1.35)
+const SHOULDER := Vector3(0.46, 0.66, 0.95)          # қанатының түбі: арқасында
+const FRONT := Vector3(0.56, -0.22, 1.42)             # алдыңғы аяғының иығы
+const UARM := 1.20
+const ULNA := 1.10
+const CARP := 0.50
+const BACK := 2.2                      # кеудесінен жамбасына дейін
+const HIP := Vector3(0.5, -0.2, 0.35 - BACK)
 const THIGH := 1.25
 const SHIN := 1.2
 
@@ -166,8 +171,8 @@ func _add(n: String, t: Transform3D) -> void:
 func _bones() -> void:
 	# Омыртқа: түзу сызық, z бойымен алға қарайды
 	for i in TAIL:
-		_add("t%d" % i, Transform3D(Basis(), Vector3(0, 0, -1.7 - (i + 1) * SEG_T)))
-	_add("hip", Transform3D(Basis(), Vector3(0, 0, -1.7)))
+		_add("t%d" % i, Transform3D(Basis(), Vector3(0, 0, -BACK - (i + 1) * SEG_T)))
+	_add("hip", Transform3D(Basis(), Vector3(0, 0, -BACK)))
 	_add("belly", Transform3D(Basis(), Vector3(0, 0, -0.5)))
 	_add("chest", Transform3D(Basis(), Vector3(0, 0, 0.7)))
 	for i in NECK:
@@ -193,6 +198,11 @@ func _bones() -> void:
 		_add("shin" + k, fr(hp + Vector3.DOWN * THIGH, Vector3.DOWN, Vector3.FORWARD))
 		_add("meta" + k, fr(hp + Vector3.DOWN * (THIGH + SHIN), Vector3.DOWN, Vector3.FORWARD))
 		_add("foot" + k, Transform3D(Basis(), hp + Vector3.DOWN * (THIGH + SHIN + 0.62)))
+		var fp := Vector3(FRONT.x * s, FRONT.y, FRONT.z)
+		_add("uarm" + k, fr(fp, Vector3.DOWN, Vector3.FORWARD))
+		_add("ulna" + k, fr(fp + Vector3.DOWN * UARM, Vector3.DOWN, Vector3.FORWARD))
+		_add("carp" + k, fr(fp + Vector3.DOWN * (UARM + ULNA), Vector3.DOWN, Vector3.FORWARD))
+		_add("paw" + k, Transform3D(Basis(), fp + Vector3.DOWN * (UARM + ULNA + CARP)))
 
 # ================================================================ Терісі
 ## Дайын денесі: tools/world/bizdin.py (бүйірлері мен сүйек аттарының реті _bones() ішіндегідей).
@@ -234,7 +244,7 @@ func reset_pose() -> void:
 	tail_p.clear()
 	tail_o.clear()
 	for i in TAIL + 1:
-		var p: Vector3 = vis * Vector3(0, 0, -1.7 - i * SEG_T)
+		var p: Vector3 = vis * Vector3(0, 0, -BACK - i * SEG_T)
 		tail_p.append(p)
 		tail_o.append(p)
 	feet.clear()
@@ -245,7 +255,7 @@ func reset_pose() -> void:
 		f.to = f.at
 		feet.append(f)
 	for i in 2:
-		legs_p[i] = Vector3((1 if i == 0 else -1) * 0.55, -1.9, -0.8)
+		legs_p[i] = Vector3((1 if i == 0 else -1) * 0.55, -1.9, -1.3)
 
 func floor_at(p: Vector3) -> float:
 	return g.world.height(p)
@@ -490,12 +500,12 @@ func _wing_springs(dt: float) -> void:
 func _spine(dt: float, pose: Dictionary) -> void:
 	# Кеуде мен жамбас: қанат соққысына сәл иіледі
 	var flex: float = arm_v[0] * 0.012 + on_ground * 0.05
-	# Жерде кеудесі көтеріледі: салмағы қанатының буынына түсіп, мойны тік шығады. Ұшқанда денесі түзу
+	# Жерде кеудесі сәл көтеріңкі, мойны тік шығады. Ұшқанда денесі түзу
 	var up_k := smoothstep(0.0, 1.0, on_ground) * (1.0 - clampf(crouch, 0.0, 1.0) * 0.45)
-	var hip := Vector3(0, 0, -1.35)                 # осы нүктені айналып көтеріледі
+	var hip := Vector3(0, 0, HIP.z)                 # осы нүктені айналып көтеріледі
 	var bh := Basis(Vector3.RIGHT, flex * 1.5 - RISE[0] * up_k)
-	pose.hip = Transform3D(bh, hip + bh * (Vector3(0, 0, -1.7) - hip))
-	pose.belly = Transform3D(Basis(Vector3.RIGHT, -RISE[1] * up_k), pose.hip * Vector3(0, 0, 1.2))
+	pose.hip = Transform3D(bh, hip + bh * (Vector3(0, 0, -BACK) - hip))
+	pose.belly = Transform3D(Basis(Vector3.RIGHT, -RISE[1] * up_k), pose.hip * Vector3(0, 0, BACK - 0.5))
 	pose.chest = Transform3D(Basis(Vector3.RIGHT, -flex - RISE[2] * up_k), pose.belly * Vector3(0, 0, 1.2))
 	# --- Мойын: басы кеңістікте тұрақтанады, денесі толқыса да
 	var ld := (vis.basis.inverse() * look).normalized()
@@ -572,7 +582,7 @@ func _spine(dt: float, pose: Dictionary) -> void:
 
 # --- Аяқ
 func _home(f: Dictionary, t: Transform3D, v: Vector3) -> Vector3:
-	var l := Vector3(0.95 * f.side, 0, 2.15) if f.front else Vector3(0.72 * f.side, 0, -1.25)
+	var l := Vector3(0.66 * f.side, 0, 1.56) if f.front else Vector3(0.72 * f.side, 0, -1.75)
 	var p := t.origin + Basis(Vector3.UP, atan2(t.basis.z.x, t.basis.z.z)) * l + Kit.flat(v) * 0.22
 	return Vector3(p.x, floor_at(p), p.z)
 
@@ -616,10 +626,10 @@ func _legs(dt: float, pose: Dictionary) -> void:
 	for i in 2:
 		var s: int = feet[i].side
 		var k := "L" if s > 0 else "R"
-		var hip: Vector3 = pose.hip * Vector3(HIP.x * s, HIP.y, HIP.z + 1.7)
+		var hip: Vector3 = pose.hip * Vector3(HIP.x * s, HIP.y, HIP.z + BACK)
 		# Ауада: артқа созылып, инерциямен қалып отырады; қонарда алдына шығады
 		var slow := maxf(flare, smoothstep(11.0, 5.0, linear_velocity.length()))
-		var rest_p := Vector3(0.52 * s, -1.05, -3.0).lerp(Vector3(0.75 * s, -2.1, -0.75), slow)
+		var rest_p := Vector3(0.52 * s, -1.05, -3.5).lerp(Vector3(0.75 * s, -2.1, -1.25), slow)
 		var lag: Vector3 = -(vis.basis.inverse() * angular_velocity.cross(vis.basis * Vector3(0, 0, -2.5))) * 0.05
 		legs_v[i] += ((rest_p + lag - legs_p[i]) * 42.0 - legs_v[i] * 7.5) * dt
 		legs_p[i] += legs_v[i] * dt
@@ -632,9 +642,20 @@ func _legs(dt: float, pose: Dictionary) -> void:
 		pose["meta" + k] = fr(q[1], toe - q[1], Vector3.FORWARD)
 		var ff := (inv.basis * Kit.flat(vis.basis.z).normalized()).lerp(Vector3(0, -0.8, -0.35), 1.0 - on_ground).normalized()
 		pose["foot" + k] = fr(toe + down * -0.02, ff, down)
+		# Алдыңғы аяғы: жерде басады, ауада кеудесіне жиналады, қонарда алдына созылады
+		var paw: Dictionary = feet[2 + i]
+		var sh: Vector3 = pose.chest * Vector3(FRONT.x * s, FRONT.y, FRONT.z - 0.7)
+		var tuck_p := Vector3(0.03 * s, -0.55, 0.50).lerp(Vector3(0.12 * s, -1.55, 0.75), slow) + lag * 0.6 + Vector3(0, sin(phase - 0.8) * 0.05 * effort, 0)
+		var sole: Vector3 = (sh + tuck_p + Vector3(0, -0.40, 0.22)).lerp(inv * (paw.at + Vector3(0, paw.up, 0)), smoothstep(0, 1, on_ground))
+		var wrist := (sh + tuck_p).lerp(sole + down * 0.48 + Vector3(0, 0, -0.10), smoothstep(0, 1, on_ground))
+		var w := ik(sh, wrist, UARM, ULNA, Vector3(0.20 * s, -0.10, -1))
+		pose["uarm" + k] = fr(sh, w[0] - sh, Vector3.FORWARD)
+		pose["ulna" + k] = fr(w[0], w[1] - w[0], Vector3.FORWARD)
+		pose["carp" + k] = fr(w[1], sole - w[1], Vector3.FORWARD)
+		var pf := (inv.basis * Kit.flat(vis.basis.z).normalized()).lerp(Vector3(0, -0.75, 0.45), 1.0 - on_ground).normalized()
+		pose["paw" + k] = fr(w[1] + (sole - w[1]).normalized() * CARP + down * -0.02, pf, down.lerp(Vector3(0, 0.45, 0.75), 1.0 - on_ground))
 
 func _wings(pose: Dictionary) -> void:
-	var inv := vis.affine_inverse()
 	var gk := smoothstep(0, 1, on_ground)
 	for s in [-1, 1]:
 		var k := "R" if s < 0 else "L"
@@ -645,29 +666,21 @@ func _wings(pose: Dictionary) -> void:
 		var a1: float = arm_a[1]
 		var a2: float = arm_a[2]
 		var twist: float = roll_in * s
-		var ad := Vector3(s * cos(a0), sin(a0), -0.25 + flare * 0.25).normalized().lerp(Vector3(s * 0.42, 0.42, -0.80), fold).normalized()
+		var ad := Vector3(s * cos(a0), sin(a0), -0.25 + flare * 0.25).normalized().lerp(Vector3(s * 0.42, 0.42, -0.80).lerp(Vector3(s * 0.50, 0.50, -0.70), gk), fold).normalized()
 		var el := sh + ad * ARM
-		var fd := Vector3(s * cos(a1), sin(a1), 0.35 + flare * 0.3).normalized().lerp(Vector3(s * 0.55, -0.25, 0.70), fold).normalized()
+		var fd := Vector3(s * cos(a1), sin(a1), 0.35 + flare * 0.3).normalized().lerp(Vector3(s * 0.55, -0.25, 0.70).lerp(Vector3(s * 0.13, 0.16, 0.98), gk), fold).normalized()          # жерде қанаты арқасына жиылады
 		var wr := el + fd * FORE
-		# Жерде қанат буынына тіреліп жүреді
-		if gk > 0.001:
-			var f: Dictionary = feet[2 if s > 0 else 3]
-			var at: Vector3 = inv * (f.at + Vector3(0, f.up + 0.12, 0))
-			var q := ik(sh, wr.lerp(at, gk), ARM, FORE, Vector3(0.85 * s, 0.75, -0.55))
-			el = el.lerp(q[0], gk)
-			el = sh + (el - sh).normalized() * ARM
-			wr = el + ((q[1] as Vector3).lerp(wr, 1.0 - gk) - el).normalized() * FORE
 		pose["arm" + k] = fr(sh, el - sh, Vector3.UP)
 		pose["fore" + k] = fr(el, wr - el, Vector3.UP)
 		var pd := (wr - el).normalized()
-		pose["palm" + k] = fr(wr, pd.lerp(inv.basis * (Kit.flat(vis.basis.z).normalized() + Vector3(0, -0.3, 0)), gk).normalized(), Vector3.UP)
+		pose["palm" + k] = fr(wr, pd.lerp(Vector3(s * 0.12, -0.55, 0.75), gk).normalized(), Vector3.UP)
 		for i in 4:
 			var d0: Vector3 = FINGER[i][0].normalized()
 			var l: float = FINGER[i][1]
 			var out := Vector3(s * d0.x * cos(a2), d0.x * sin(a2) - d0.z * (twist + flare * 0.30) - 0.05 * i * (1.0 - fold), d0.z + flare * 0.18).normalized()
 			# Жиналғанда саусақтар артқа жатады
 			var shut := Vector3(s * (0.16 + 0.03 * i), 0.10 + 0.14 * i - 0.10, -1.0).normalized()
-			var stow := (Vector3(s * (0.34 - 0.06 * i), 0.74 - 0.17 * i, -0.85)).normalized()
+			var stow := (Vector3(s * (0.10 - 0.035 * i), 0.02 - 0.12 * i, -0.98)).normalized()
 			shut = shut.lerp(stow, gk).normalized()
 			var c := out.lerp(shut, smoothstep(0.0, 1.0, fold)).normalized()
 			# Ұшы жүк түскенде жоғары иіледі
@@ -702,8 +715,8 @@ func _membranes(pose: Dictionary) -> void:
 		var tip: Vector3 = lines[3][-1]
 		var arm: Transform3D = pose["arm" + k]
 		var fore: Transform3D = pose["fore" + k]
-		var hip: Vector3 = pose.hip * Vector3(0.52 * s, 0.10, 0.10)
-		var pit: Vector3 = pose.chest * Vector3(0.62 * s, 0.22, 0.05)
+		var hip: Vector3 = pose.hip * Vector3(0.42 * s, 0.40, 0.10)
+		var pit: Vector3 = pose.chest * Vector3(0.50 * s, 0.55, 0.05)
 		var mid := []
 		var flank := []
 		var elbow := fore.origin

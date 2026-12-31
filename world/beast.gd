@@ -36,12 +36,14 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 	if k == "bala":                      # балапан: look түсі ғана (hero: біздікі, ulan: Ұланның бала кезі)
 		rig.build("drake", "bala_0", WLook.bala(look), "bala_1", 25.0)
 		foot = WMesh.info("drake").bala_0.foot
+		paw = WMesh.info("drake").bala_0.paw
 		belly = WMesh.info("drake").bala_0.belly
 		fold = WDragon.folded(rig)
 		_plan(look, true)
 	elif k == "drake":                     # бес түрдің әрқайсысының өз денесі
 		rig.build("drake", look + "_0", WLook.drake(look), look + "_1", clampf(60.0 * s, 60.0, 220.0))          # толық денесі 200 мыңнан аса үшбұрыш: тек жақыннан
 		foot = WMesh.info("drake")[look + "_0"].foot
+		paw = WMesh.info("drake")[look + "_0"].paw
 		belly = WMesh.info("drake")[look + "_0"].belly
 		fold = WDragon.folded(rig)
 		_plan(look)
@@ -63,30 +65,37 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 	ang_ = t * v / rad
 
 #  ---------------------------------------------------------------- айдаһардың тұрысы
-#  Кеудесі көтеріңкі, салмағы қанатының буынына түседі, мойны жоғары шығып, басы тура қарайды.
-#            денесі, кеудесі, мойнының бес буыны, басы: көкжиектен градус; қолы (бүйіріне, алдына, метр)
+#  Айдаһар: төрт аяғымен тұрады, қанаты арқасында жиылады. Жау виверн (kind "wyrm"): қолы жоқ, қанатының буынына тіреледі.
+#            денесі, кеудесі, мойнының бес буыны, басы: көкжиектен градус; виверннің қолы (бүйіріне, алдына, метр)
 const STAND := {
 	"": [15, 21, [46, 60, 62, 46, 24], -4, Vector2(2.0, 2.5)],
-	"fire": [17, 23, [50, 66, 68, 50, 24], -6, Vector2(2.5, 2.9)],
-	"ice": [14, 21, [52, 70, 74, 58, 26], -8, Vector2(2.0, 2.8)],
-	"ulan": [17, 24, [52, 68, 70, 50, 20], -6, Vector2(2.0, 2.6)],
-	"wood": [18, 26, [58, 74, 78, 62, 30], -8, Vector2(1.6, 2.2)],
-	"steppe": [14, 22, [50, 66, 68, 52, 26], -8, Vector2(2.3, 2.6)],
-	"stone": [6, 11, [34, 44, 42, 28, 12], -6, Vector2.ZERO],
-	"bala": [16, 23, [48, 64, 66, 44, 18], 0, Vector2(1.7, 2.1)]}
+	"fire": [5, 11, [48, 66, 68, 50, 24], -6],
+	"ice": [4, 10, [50, 70, 74, 58, 26], -8],
+	"ulan": [5, 11, [50, 68, 70, 50, 20], -6],
+	"wood": [6, 13, [56, 74, 78, 62, 30], -8],
+	"steppe": [5, 11, [48, 66, 68, 52, 26], -8],
+	"stone": [2, 5, [32, 44, 42, 28, 12], -6],
+	"bala": [6, 12, [46, 64, 66, 44, 18], 0]}
 const CUTE := 1.5                   # балапанның басы қанша есе үлкен
 const NECKS := ["neck0", "neck1", "neck2", "neck3", "neck4", "head"]
+const STRIDE := .74                  # қадамының жартысы, метр: step осымен бөлінеді, сондықтан табаны жерде сырғымайды
+const FORE_B := ["f_thigh", "f_shin", "f_foot", "f_toe"]
+const HIND_B := ["thigh", "shin", "foot", "toe"]
 var up_ := {}                        # тұрғандағы қалпы: сүйек -> жатық қалпынан қанша көтерілген (радиан)
 var _par := {}                       # сол сүйектің алдындағы сүйек қанша көтерілген
 var base := {}                       # осы сәттегі қалпы: басын бұратын код соның үстіне қосады (nod)
 var hand := Vector2.ZERO
+var legs4 := false                   # алдыңғы аяғы бар
+var paw := 2.82                      # алдыңғы табаны ортасынан қанша төмен (бастапқы қалпында)
+var nap_ := {}                       # ұйықтағанда қанатының қалпы
 var lean_ := 0.0
 var belly := 1.24                    # ортасынан бауырына дейін: жатқанда жерге осы тиеді
 var _tor := Transform3D()            # тұрған кездегі кеудесі (rig ішінде)
 
 func _plan(look: String, baby := false) -> void:
 	var p: Array = STAND["bala" if baby else look]
-	hand = p[4]
+	hand = p[4] if p.size() > 4 else Vector2.ZERO
+	legs4 = rig.id.has("f_thighL")
 	var lean := deg_to_rad(p[0])
 	lean_ = lean
 	var ch := deg_to_rad(p[1])
@@ -95,8 +104,55 @@ func _plan(look: String, baby := false) -> void:
 		var n: String = NECKS[i]
 		var d: Vector3 = rig.tip[n] - rig.rest[n]
 		up_[n] = deg_to_rad(p[2][i] if i < 5 else p[3]) - atan2(d.y, -d.z)
-	_tor = Transform3D(Basis(Vector3.RIGHT, lean), rig.rest.root)
-	_tor = _tor * Transform3D(Basis(), rig.rest.chest - rig.rest.root) * Transform3D(Basis(Vector3.RIGHT, ch - lean), Vector3.ZERO)
+	_tor = _chest(lean, ch)
+	if legs4:                                # ұйықтағанда қанаты арқасына жатады
+		var w := {}
+		for k in ["L", "R"]:
+			var e := 1.0 if k == "L" else -1.0
+			var out := Vector3(e, .5, 0)
+			for h in (["", "h_"] if rig.id.has("h_arm" + k) else [""]):
+				w[h + "arm" + k] = [Vector3(e * .50, .30, .80), out]
+				w[h + "fore" + k] = [Vector3(e * .06, .02, -1), out]
+				w[h + "thumb" + k] = [Vector3(e * .2, -.5, -.8), out]
+				for i in 4:
+					var n: String = h + ["fa", "fb", "fc", "fd"][i]
+					w[n + k] = [Vector3(e * (.06 - i * .03), .02 - i * .07, .99), out]
+					w[n + "2" + k] = [Vector3(e * (.0 - i * .04), -.04 - i * .09, .99), out]
+		nap_ = rig.aim(w)
+
+func _chest(lean: float, ch: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, lean), rig.rest.root) * Transform3D(Basis(Vector3.RIGHT, ch - lean), rig.rest.chest - rig.rest.root)
+
+## Төрт буынды аяқ. b: сүйектерінің аты; d0, d1: алғашқы екі буыны қай жаққа қарайды; bend: табаны мен саусағы қанша бүгіледі;
+## par: осы аяқ шыққан сүйектің қазіргі бұрылысы
+func _limb(b: Array, k: String, d0: Vector3, d1: Vector3, bend: Vector2, par: Quaternion) -> void:
+	var n := []
+	for q in b: n.append(q + k)
+	var u := Quaternion((rig.rest[n[1]] - rig.rest[n[0]]).normalized(), d0.normalized())
+	var v := Quaternion((rig.rest[n[2]] - rig.rest[n[1]]).normalized(), d1.normalized())
+	rig.pose[n[0]] = par.inverse() * u
+	rig.pose[n[1]] = u.inverse() * v
+	rig.pose[n[2]] = v.inverse() * Quaternion(Vector3.RIGHT, bend.x)          # табаны жерге жалпақ тиеді
+	rig.pose[n[3]] = Quaternion(Vector3.RIGHT, bend.y)
+
+## Аяғын жерге қояды. go: қадамының қай жерінде (-1 артта, 1 алда), lift: жерден қанша көтерілген 0..1, m: жүріп барады, z: 1 болса жатыр
+func _paw(front: bool, k: String, go: float, lift: float, m: float, z: float) -> void:
+	var e := 1.0 if k == "L" else -1.0
+	var b: Array = FORE_B if front else HIND_B
+	var up: String = "chest" if front else "root"
+	var tor: Transform3D = _chest(base.root.get_angle(), _par.neck0) if front else Transform3D(Basis(base.root), rig.rest.root)
+	var sh: Vector3 = tor * (rig.rest[b[0] + k] - rig.rest[up])
+	var wr: Vector3 = rig.rest[b[2] + k]
+	var la: float = (rig.rest[b[1] + k] - rig.rest[b[0] + k]).length()
+	var lb: float = (wr - rig.rest[b[1] + k]).length()
+	var low := lerpf(-foot, -belly * .82, z)
+	var heel := maxf(0.0, -go) ** 2 * (1.0 - lift) * m          # қадамның соңында өкшесі көтеріледі, саусағы жерде қалады
+	var at := Vector3(wr.x, low + (paw if front else foot) + wr.y + lift * (.62 if front else .75) * m + heel * .14, wr.z - go * STRIDE * m)
+	var rest_at := Vector3(wr.x * 1.12, low + .24, sh.z - (la + lb) * .62) if front else Vector3(wr.x * 1.22, low + .26, sh.z + .25)
+	var pole := Vector3(e * .18, -.1, 1).lerp(Vector3(e * .75, .30, 1), z) if front else Vector3(e * .20, .1, -1).lerp(Vector3(e * .55, .55, -1), z)
+	var q := Wyrm.ik(sh, at.lerp(rest_at, z), la, lb, pole)
+	var flat := 1.0 if front else .85
+	_limb(b, k, q[0] - sh, q[1] - q[0], Vector2(lerpf((-lift * (.45 if front else .30) - heel * .35) * m, flat, z), lerpf((heel * .35 - lift * .2) * m, -flat, z)), tor.basis.get_rotation_quaternion())
 
 ## Қанатының буынын жерге қояды: at білезіктің орны (rig ішінде). Саусақтары артқа, сәл жоғары жатады.
 func _lean_on(k: String, at: Vector3, w: float) -> void:
@@ -193,11 +249,8 @@ func _pose_air() -> void:
 				rig.turn("h_fore" + k, 0, e * -a * .2 * maxf(0.0, cos(h)), e * (a * .34 * sin(h - .7) - .04))
 				for i in 4:
 					rig.turn("h_" + ["fa", "fb", "fc", "fd"][i] + k, 0, 0, e * a * .26 * sin(h - 1.2 - i * .1))
-			if rig.id.has("f_thigh" + k):            # тас айдаһарының алдыңғы аяғы
-				rig.turn("f_thigh" + k, .75)
-				rig.turn("f_shin" + k, -.55)
-				rig.turn("f_foot" + k, .8)
-				rig.turn("f_toe" + k, .7)
+			if legs4:                                # алдыңғы аяғын кеудесіне жинап ұшады
+				_limb(FORE_B, k, Vector3(e * .30, -.30, .90), Vector3(e * -.04, -.34, -.94), Vector2(-.55, -.45), Quaternion.IDENTITY)
 			rig.turn("thigh" + k, .95)
 			rig.turn("shin" + k, -.30)
 			rig.turn("foot" + k, 1.05)
@@ -268,7 +321,7 @@ func _walk(dt: float) -> void:
 			rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-dt * 1.6))
 	var f := Vector3(-sin(rotation.y), 0, -cos(rotation.y))
 	position += f * sp * dt
-	step += sp * dt * 2.1 / size
+	step += sp * dt * (1.0 / STRIDE if wyrm else 2.1) / size
 	bank = lerpf(bank, sp, 1.0 - exp(-dt * 4.0))
 	position.y = g.height(position.x, position.z) + (foot * size if wyrm else 0.0)
 	var n := g.normal(position.x, position.z, 3.0)
@@ -282,7 +335,7 @@ func _pose_ground() -> void:
 	z = maxf(z, lie)
 	var br := sin(t * 1.2 + home.x)
 	for b in fold:
-		rig.pose[b] = fold[b]
+		rig.pose[b] = fold[b] if nap_.is_empty() else (fold[b] as Quaternion).slerp(nap_[b], low)
 	rig.position.y = br * .012 * size - (foot - belly * .82) * size * z
 	var st := smoothstep(0.0, 1.0, 1.0 - z)          # 1: тік тұр, 0: жатыр
 	if wyrm:
@@ -302,18 +355,9 @@ func _pose_ground() -> void:
 				var c := q + PI * .5          # қолы сол жақтағы аяғынан ширек айналым кейін басады
 				var x: float = rig.rest["arm" + k].x + e * (hand.x - .62)
 				_lean_on(k, Vector3(x, .20 - foot + maxf(0.0, cos(c)) * .45 * m, rig.rest["arm" + k].z + 1.4 - hand.y - sin(c) * .75 * m), st)
-			rig.turn("thigh" + k, sin(q) * .4 * m + 1.05 * z)
-			rig.turn("shin" + k, -maxf(0.0, cos(q)) * .7 * m - .55 * z)
-			rig.turn("foot" + k, maxf(0.0, cos(q)) * .5 * m + .5 * z)
-			rig.turn("toe" + k, .6 * z)
-			if rig.id.has("f_thigh" + k):
-				var f := q + PI * .55
-				rig.turn("f_thigh" + k, sin(f) * .34 * m + .9 * z)
-				rig.turn("f_shin" + k, -maxf(0.0, cos(f)) * .6 * m - .5 * z)
-				rig.turn("f_foot" + k, maxf(0.0, cos(f)) * .5 * m + .5 * z)
-				rig.turn("f_toe" + k, .6 * z)
-				rig.pose["f_thigh" + k] = (base.root * base.chest).inverse() * Quaternion.from_euler(rig.pose["f_thigh" + k])
-			rig.pose["thigh" + k] = base.root.inverse() * Quaternion.from_euler(rig.pose["thigh" + k])          # денесі көтерілсе де, аяғы тік тұрады
+			_paw(false, k, sin(q), maxf(0.0, cos(q)), m, z)
+			if legs4:                                 # алдыңғысы сол жақтағы артқысынан ширек айналым кейін басады
+				_paw(true, k, sin(q - PI * .5), maxf(0.0, cos(q - PI * .5)), m, z)
 		elif rig.id.has("fleg" + k):
 			rig.turn("thigh" + k, sin(q) * .42 * m)
 			rig.turn("shin" + k, -maxf(0.0, cos(q)) * .55 * m)
