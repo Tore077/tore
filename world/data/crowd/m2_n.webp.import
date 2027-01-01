@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://df3ognf7t5psy"
-path.bptc="res://.godot/imported/m2_n.webp-8c16e043c3daf4b0c7f1ac0d8e24a67d.bptc.ctex"
+path.s3tc="res://.godot/imported/m2_n.webp-8c16e043c3daf4b0c7f1ac0d8e24a67d.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://world/data/crowd/m2_n.webp"
-dest_files=["res://.godot/imported/m2_n.webp-8c16e043c3daf4b0c7f1ac0d8e24a67d.bptc.ctex"]
+dest_files=["res://.godot/imported/m2_n.webp-8c16e043c3daf4b0c7f1ac0d8e24a67d.s3tc.ctex"]
 
 [params]
 
@@ -20,7 +20,7 @@ compress/mode=2
 compress/high_quality=true
 compress/lossy_quality=0.7
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

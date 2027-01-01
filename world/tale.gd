@@ -253,8 +253,11 @@ func tick(dt: float) -> void:
 		c.fov = _cin.f
 	else:
 		_cin = {}
-	soft.global_position = w.cam.global_position + Vector3(0, .5, 0)
-	soft.light_energy = lerpf(2.6, .35, w.day.night()) * clampf(pow(cine.pos.distance_to(cine.look) / 2.8, 1.7), .14, 1.0) if cine else 0.0          # жақын кадрда бетті ағартып жібермесін
+	if cine:          # фотоаппараттың жарқылындай қарсы алдынан емес, күн жақ қырынан: беттің пішіні көрінсін
+		var far_: float = cine.pos.distance_to(cine.look)
+		var x: Vector3 = w.cam.global_basis.x
+		soft.global_position = w.cam.global_position + x * far_ * (.75 if x.dot(w.day.sun.global_basis.z) >= 0.0 else -.75) + Vector3(0, far_ * .32, 0)
+	soft.light_energy = lerpf(2.1, .35, w.day.night()) * clampf(pow(cine.pos.distance_to(cine.look) / 2.8, 1.7), .14, 1.0) if cine else 0.0          # жақын кадрда бетті ағартып жібермесін
 	_eye(dt)
 	ui.want_bars = 1.0 if cine and not cine.has("play") else 0.0
 	ui.tick(dt)
@@ -554,7 +557,7 @@ func _gear() -> void:
 	lamp = light(self, Color(1, .66, .34), 2.6, 15.0)
 	lamp.shadow_enabled = false
 	lamp.visible = false
-	soft = light(self, Color(1, .95, .88), 0.0, 7.0)
+	soft = light(self, Color(1, .87, .74), 0.0, 7.0)
 	soft.shadow_enabled = false
 	soft.light_specular = 0.1
 	bow = Node3D.new()

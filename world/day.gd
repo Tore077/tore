@@ -137,5 +137,5 @@ func apply(dt: float) -> void:
 	sky.set_shader_parameter("murk_col", Vector3(mc.r, mc.g, mc.b))
 	sky.set_shader_parameter("dream", dream)
 	env.tonemap_exposure = lerpf(2.5, 1.0 + .16 * grim, day) * eye
-	env.ambient_light_energy = lerpf(2.7, 1.0 + .30 * grim, day) * (1.0 + .35 * mk)
+	env.ambient_light_energy = lerpf(2.7, 1.10 + .34 * grim, day) * (1.0 + .35 * mk)
 	env.ambient_light_color = Color(.013, .019, .034).lerp(Color(.60, .57, .52).lerp(Color(.50, .57, .66), grim), day)

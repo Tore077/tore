@@ -9,6 +9,7 @@ os.environ["BLENDER_USER_EXTENSIONS"] = EXT; os.environ.setdefault("BLENDER_USER
 from common import *
 from meshio import Pack
 import sew, sauyt, shash
+from scipy.spatial import cKDTree
 from PIL import Image
 import bpy, addon_utils
 from mathutils import Vector, Matrix
@@ -202,6 +203,9 @@ def take(r, O, goal=None, bare=(.155, .115), face={}):
     for s, k in (("r", "L"), ("l", "R")): P |= {f"arm{k}": (f"upperarm_{s}", f"lowerarm_{s}"), f"fore{k}": (f"lowerarm_{s}", f"hand_{s}"), f"hand{k}": (f"hand_{s}", f"middle_02_{s}"), f"thigh{k}": (f"thigh_{s}", f"calf_{s}"), f"shin{k}": (f"calf_{s}", f"foot_{s}"), f"foot{k}": (f"foot_{s}", f"ball_{s}")}
     y = np.array([0, feet, 0]); bones = [dict(n=x["n"], p=x["p"], a=(J_(P[x["n"]][0] if x["n"] in P else "head") - y).round(4).tolist(), b=(J_(P[x["n"]][1]) - y if x["n"] in P else J_("head", 1) - y).round(4).tolist()) for x in BONES]
     return S, bones, feet
+# Гүлімайдың шашы. ALTYN (иесі, 2027-01-02): жайылған, түбі қара қоңыр, ұшы алтын. Бұрынғысы (көк, желкеде байланған) керек болса: KOK=1 python3 tools/world/people.py qyrau
+if os.environ.get("KOK") != "1":
+    WHO["qyrau"]["ends"] = [(0, (.040, .023, .014)), (.20, (.075, .042, .022)), (.45, (.25, .145, .066)), (.72, (.50, .33, .16)), (1, (.64, .46, .25))]; WHO["qyrau"]["brow_c"] = (.060, .036, .022); WHO["qyrau"]["wear"]["hair"] = (WHO["qyrau"]["wear"]["hair"][0], (.42, .42, .42), .5, 0)
 def build(pk, who, J):
     J = {**J, "talk": True}; import hashlib, pickle; qor = os.environ.get("ADAM_QOR"); f = pathlib.Path(qor or "/tmp") / (hashlib.md5(repr([J["m"], J["t"], J["skin"], J["eye"], J["brow"], *([J["lash"]] if "lash" in J else []), {k: q[0] for k, q in J["wear"].items()}]).encode()).hexdigest() + ".pkl")          # ADAM_QOR: денесі өзгермесе, дайынын алады (шапан, сауыт, түс сынағанда)
     if qor and f.exists(): S, bones, feet = pickle.loads(f.read_bytes())
@@ -215,11 +219,12 @@ def build(pk, who, J):
     for k, q in J["wear"].items():
         fur = k in ("hair", "beard"); mats[k] = dict(t=tex(diffuse(q[0]), f"{who}_{k}", q[1], 1024, fur, .45 if fur else .6, 0 if fur else q[3]), k="hair" if fur else "cloth", r=q[2], **({"g": 1} if fur and J.get("shine") else {} if fur else {"n": 1}))
     if J.get("plate"):          # сауыт пен шаш: sauyt.py
-        BB = {x["n"]: x for x in bones}; sauyt.cinch(S, BB, NI); pl = sauyt.armour(S, BB, NI); sauyt.under(S, BB, NI); hr, (c, tg, X_, Z_, R_, tt, _) = shash.hair(S, BB, NI, [q for q in pl if q[0] in ("steel", "collar")]); col = J["wear"]["hair"][1]; sm = sauyt.Smith(NI); th = np.linspace(0, 2 * np.pi, 13)[:-1, None]
-        for m, z, f_, w_ in ([("glove", x, 1.16, .0034) for x in np.linspace(.008, .036, 6)] + [("brass", x, 1.24, .0021) for x in (.002, .042)]):          # құйрықты байлаған былғары мен екі жез сақина
+        BB = {x["n"]: x for x in bones}; sauyt.cinch(S, BB, NI); pl = sauyt.armour(S, BB, NI); sauyt.under(S, BB, NI); hr, (c, tg, X_, Z_, R_, tt, _) = shash.hair(S, BB, NI, [q for q in pl if q[0] in ("steel", "collar")], loose="ends" in J); col = J["wear"]["hair"][1]; sm = sauyt.Smith(NI); th = np.linspace(0, 2 * np.pi, 13)[:-1, None]
+        for m, z, f_, w_ in () if "ends" in J else ([("glove", x, 1.16, .0034) for x in np.linspace(.008, .036, 6)] + [("brass", x, 1.24, .0021) for x in (.002, .042)]):          # құйрықты байлаған былғары мен екі жез сақина
             j = np.interp(z, np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))], np.arange(len(c))); ip = lambda q: np.array([np.interp(j, np.arange(len(c)), q[:, i]) for i in range(3)]); d_ = ip(X_) * np.cos(th) + ip(Z_) * np.sin(th); sm.cord(m, ip(c) + d_ * .0125 * f_, d_, w_, lambda q: dict(head=np.ones(len(q))), True)
-        sauyt.join(pl, [sauyt.gloves(S, NI)] + sm.out()); S += pl + hr; sauyt.pictures(OUT); mats |= sauyt.MATS; mats.pop("hair", None)
-        shash.picture(OUT / f"{who}_lock.webp", col); mats["lock"] = dict(t=f"{who}_lock", k="hair", r=.45, g=1); mats["tail"] = dict(t=f"{who}_lock", k="hair", r=.45, g=1, sway=round(float(c[0][1]), 3)); sew.strands(OUT / f"{who}_cap.webp", col, (512, 256), seed=4, tuft=False); mats["cap"] = dict(t=f"{who}_cap", k="hair", r=.6)
+        sauyt.join(pl, [sauyt.gloves(S, NI)] + sm.out()); S += pl + hr; i = next(i for i, q in enumerate(S) if q[0] == "skin"); q = list(S[i]); hp = np.concatenate([h[1] for h in hr]); cc = np.array(q[4]); cc[:, 3] *= .55 + .45 * sew.SM(.002, .030, cKDTree(hp).query(q[1])[0]); q[4] = cc; S[i] = type(S[i])(q)          # шаштың бетке түсетін көлеңкесі: маңдай мен самай тегіс ақ болып қалмайды
+        sauyt.pictures(OUT); mats |= sauyt.MATS; mats.pop("hair", None)
+        shash.picture(OUT / f"{who}_lock.webp", col, ends=J.get("ends")); mats["lock"] = dict(t=f"{who}_lock", k="hair", r=.45, g=1); mats["tail"] = dict(t=f"{who}_lock", k="hair", r=.45, g=1, sway=round(float(c[0][1]), 3)); sew.strands(OUT / f"{who}_cap.webp", J["ends"][0][1] if "ends" in J else col, (512, 256), seed=4, tuft=False); mats["cap"] = dict(t=f"{who}_cap", k="hair", r=.6)
     if J.get("cape"):          # шапан, жүн жаға, ұзын бұрым: sew.py
         sk_ = [q for q in S if q[0] in ("skin", "tunic", "pants", "robe", "boots", "steel", "lacquer")]; bp, bn = np.concatenate([q[1] for q in sk_]), np.concatenate([q[2] for q in sk_]); c_ = J["cape"]; BB = {x["n"]: x for x in bones}; q, (P_, P0_) = sew.cape(bp, bn, BB, NI, **c_.get("cut", {})); S.append(q)
         if "fur" in c_: S.append(sew.fur(P_, NI, l=c_.get("long", .085))); sew.strands(OUT / f"{who}_fur.webp", c_["fur"], seed=len(who)); mats["fur"] = dict(t=f"{who}_fur", k="hair", r=.9)

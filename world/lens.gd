@@ -181,7 +181,7 @@ func _close(m: Node3D) -> Variant:
 	if to != null:
 		var l3: Vector3 = (face(to) - f).normalized()
 		var l := WTale.flat(l3).normalized()
-		dip = clampf(l3.y * .75, -.42, .15) if m is WEren else 0.0
+		dip = clampf(l3.y * .40, -.20, .12) if m is WEren else 0.0
 		d = _gaze(m, l)
 		if l.dot(d) > -.35 and l.length() > .5:
 			d = (d * .35 + l * .65).normalized()
@@ -193,7 +193,7 @@ func _close(m: Node3D) -> Variant:
 	if r.dot(side - f) < 0.0:
 		r = -r
 	var o := _others(m)
-	var far: float = (1.45 if m is WEren else 2.1) * maxf(k, .30)
+	var far: float = (1.26 if m is WEren else 2.1) * maxf(k, .30)
 	var all := []
 	for s in [1.0, -1.0]:
 		for a in [.42, .60, .25, .80, 1.0, 1.3]:
@@ -214,7 +214,7 @@ func _close(m: Node3D) -> Variant:
 	all.sort_custom(func(x, y): return x[0] < y[0])
 	for q in all:
 		if not _veiled(m, f, q[1]) and not _veiled(m, f - Vector3(0, .15 * k, 0), q[1]):
-			return {pos = q[1], look = f - Vector3(0, .13 * k, 0), fov = 36.0 if q[1].distance_to(f) > .75 * far else 48.0, rate = .30}
+			return {pos = q[1], look = f - Vector3(0, .105 * k, 0), fov = 36.0 if q[1].distance_to(f) > .75 * far else 48.0, rate = .30}
 	return null
 
 ## Соғылмайтын ұсақ зат (бөрене, бағана, жәшік) бетті жауып тұр ма. Тек кадр ауысқанда есептеледі

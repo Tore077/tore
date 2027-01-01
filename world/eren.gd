@@ -1,5 +1,6 @@
 class_name WEren extends Node3D
 ## Ерен: айдаһар үстінде отырады, жерде жүреді, секіреді, жүзеді.
+const CALM := {qyrau = Vector3(.16, 0, 0), tuime = Vector3(.12, 0, 0), kid = Vector3(.10, 0, 0)}          # үндемей тұрғандағы түрі: жымиған, мұңды, қабағы түюлі
 var g: WGround
 var rig := WRig.new()
 var vel := Vector3.ZERO
@@ -32,6 +33,7 @@ func wear(who: String) -> void:
 		rig.queue_free()
 		rig = WRig.new()
 	add_child(rig)
+	rig.calm = CALM.get(who, Vector3.ZERO)
 	var m := WLook.person(who)
 	var info: Dictionary = WMesh.info("people")[who]
 	var cloak: Dictionary = info.get("cloak", {})

@@ -13,7 +13,11 @@ var jaw := 0.0                       # сөйлегенде ауызының а�
 var purse := 0.0                     # ернін дөңгелетуі: о, ө, ұ, ү
 var mood := Vector3.ZERO             # x күлкі, y мұң, z қабағы түюлі (кері болса таңданған)
 var look := Vector2.ZERO             # көзінің қарашығы қанша жылжиды, метр
+var calm := Vector3.ZERO             # үндемей тұрғандағы түрі (mood сияқты)
+var ease := .07                      # қабағының тыныш қалпы: мүлде ашық көз қатып қарағандай көрінеді
 var _look := Vector2.ZERO
+var _dart := Vector2.ZERO            # көз бір нүктеде тұрмайды: секунд сайын сәл ауысады
+var _hop := .8
 var _lid := 0.0
 var _face := Vector4.ZERO
 var _purse := 0.0
@@ -127,22 +131,28 @@ func flush(k := 1.0) -> void:
 func blink(dt: float) -> void:
 	if not mats.has("skin"):
 		return
-	if mats.has("eye") and _look.distance_to(look) > .00004:          # көз баққа қарағанда лезде секіреді
-		_look = _look.lerp(look, 1.0 - exp(-dt * 34.0))
+	_hop -= dt
+	if _hop < 0.0:
+		_hop = randf_range(.4, 2.4)
+		_dart = Vector2(randf_range(-1, 1) * .0009, randf_range(-1, 1) * .0004)
+	var to := look + _dart
+	if mats.has("eye") and _look.distance_to(to) > .00004:          # көз баққа қарағанда лезде секіреді
+		_look = _look.lerp(to, 1.0 - exp(-dt * 34.0))
 		mats.eye.set_shader_parameter("look", _look)
 	_wink -= dt
 	if _wink < -.16:
 		_wink = .22 if randf() < .16 else randf_range(2.2, 6.0)
-	var k := maxf(nap, 1.0 - absf(_wink + .08) / .08 if _wink < 0.0 else 0.0)
+	var m := calm if mood == Vector3.ZERO and nap < .5 else mood
+	var k := maxf(nap, lerpf(ease * clampf(1.0 + m.z * 1.6, 0.0, 1.0), 1.0, 1.0 - absf(_wink + .08) / .08 if _wink < 0.0 else 0.0))          # таңданса, көзі толық ашылады
 	var fast := 1.0 - exp(-dt * 22.0)
 	var slow := 1.0 - exp(-dt * 5.0)
 	var was := _face
-	_face = Vector4(lerpf(_face.x, jaw, fast), lerpf(_face.y, mood.x, slow), lerpf(_face.z, mood.y, slow), lerpf(_face.w, mood.z, slow))
+	_face = Vector4(lerpf(_face.x, jaw, fast), lerpf(_face.y, m.x, slow), lerpf(_face.z, m.y, slow), lerpf(_face.w, m.z, slow))
 	_purse = lerpf(_purse, purse, fast)
-	if jaw + purse == 0.0 and mood == Vector3.ZERO and _face.length() + _purse < .004:          # беті тыныш: шейдерге есеп керек емес
+	if jaw + purse == 0.0 and m == Vector3.ZERO and _face.length() + _purse < .004:          # беті тыныш: шейдерге есеп керек емес
 		_face = Vector4.ZERO
 		_purse = 0.0
-	if k == 0.0 and _lid == 0.0 and _face == Vector4.ZERO and was == Vector4.ZERO:
+	if absf(k - _lid) < .0005 and _face == Vector4.ZERO and was == Vector4.ZERO:
 		return
 	_lid = k
 	show_face()

@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://co8jaup7hx6ad"
-path.bptc="res://.godot/imported/ake_tunic_n.webp-749de06944e59bf112f7a4072126a834.bptc.ctex"
+path.s3tc="res://.godot/imported/ake_tunic_n.webp-749de06944e59bf112f7a4072126a834.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://world/data/people/ake_tunic_n.webp"
-dest_files=["res://.godot/imported/ake_tunic_n.webp-749de06944e59bf112f7a4072126a834.bptc.ctex"]
+dest_files=["res://.godot/imported/ake_tunic_n.webp-749de06944e59bf112f7a4072126a834.s3tc.ctex"]
 
 [params]
 
@@ -20,7 +20,7 @@ compress/mode=2
 compress/high_quality=true
 compress/lossy_quality=0.7
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

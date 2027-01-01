@@ -70,7 +70,9 @@ void sky() {
 			float mm = dot(d, moon); float disc = smoothstep(.99965, .99972, mm); col = mix(col, vec3(.75, .78, .85) * (.55 + .45 * vnoise(d.xy * 260.)) * 1.6, disc * (1. - dn)); col += vec3(.10, .13, .2) * pow(max(mm, 0.), 900.) * (1. - dn);
 			vec4 c = HALF_RES_COLOR; col = col * c.a + c.rgb;
 		} else { col = mix(col, vec3(dot(col, vec3(.33))) * 1.15, min(cover, 1.) * .35); col = mix(col, vec3(.52, .60, .70) * (.02 + .78 * dn) * mix(.55, 1.15, smoothstep(-.1, .9, d.y)), grim * .85); }
-		col = mix(col, vec3(.58, .645, .72) * (.02 + .72 * dn), grim * (1. - smoothstep(.0, .22, d.y)) * .92); COLOR = mix(mix(col, gloom_col * (.04 + .55 * dn), gloom * (1. - smoothstep(.0, .9, d.y) * .35)), murk_col * (1. + smoothstep(.0, 1., d.y) * .25), murk); if (dream > 0.) COLOR = mix(COLOR, dreamy(d), dream);
+		col = mix(col, vec3(.58, .645, .72) * (.02 + .72 * dn), grim * (1. - smoothstep(.0, .22, d.y)) * .92);
+		if (AT_CUBEMAP_PASS) { float low = smoothstep(.04, -.30, EYEDIR.y); col *= mix(vec3(1.), mix(vec3(.46, .42, .31), vec3(.27, .27, .24), grim), low); }          // астынан аспан емес, жер көрінеді: зат пен беттің астыңғы жағы күңгірт, сауытқа жер түседі
+ COLOR = mix(mix(col, gloom_col * (.04 + .55 * dn), gloom * (1. - smoothstep(.0, .9, d.y) * .35)), murk_col * (1. + smoothstep(.0, 1., d.y) * .25), murk); if (dream > 0.) COLOR = mix(COLOR, dreamy(d), dream);
 	}
 	}
 }

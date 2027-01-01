@@ -125,7 +125,7 @@ def armour(S, B, NI):
         s.stud("brass", [b[2] + o * .001 + y_ * .004], [o], .0030, cs)
     # ---- мойын: қара жаға, үстінен болат алқа
     neck = Girth(bp[(limb < .1) & (b_("neck", "chest", "head") > .5)], (0, 0, J("neck")[2] - .012), Y, -Z, X, yn - .02, yn + .075, win=.012, soft=1.5); u = np.linspace(-np.pi, np.pi, 41); nk = lambda p: (lambda k: dict(chest=1 - k, neck=k))(SM(yn, yn + .06, p[:, 1]) * .7)
-    v = np.linspace(0, 1, 8)[:, None]; P = neck.at(yn - .015 + v * .072 - .010 * np.cos(u)[None] * v, u[None], .0045 + .002 * np.sin(v * np.pi)); s.sheet("collar", P, (0, yn, neck.a[2]), nk, thick=.003, rim=.0028, ring=True, uvs=4)
+    v = np.linspace(0, 1, 8)[:, None]; P = neck.at(yn - .015 + v * .050 - .017 * np.cos(u)[None] * v, u[None], .0035 + .002 * np.sin(v * np.pi)); s.sheet("collar", P, (0, yn, neck.a[2]), nk, thick=.003, rim=.0028, ring=True, uvs=4)          # алды төмен: еңкейсе, иегін жаппайды
     if GORGET:
         v = np.linspace(0, 1, 10)[:, None]; g = SM(.15, 1, v); r = (neck.r(yn + .03, u)[None] + .011) * (1 - g) + g / np.sqrt((np.cos(u) / .100) ** 2 + (np.sin(u) / .122) ** 2)[None]; yy = yn + .036 - .004 * np.cos(u)[None] - v * .070 - g * (.026 * np.maximum(np.cos(u), 0) - .012 * np.sin(u) ** 2)[None]; P = neck.a + np.stack([np.sin(u)[None] * r, yy, -np.cos(u)[None] * r], -1); Q = P.copy(); Q[1:] = clear(P, tree, bp, bn, .007, it=1)[1:]; Q[-3:] = clear(Q[-3:], tree, bp, bn, .020, it=1); P[:, :-1] += gaussian_filter1d((Q - P)[:, :-1], 1.6, axis=1, mode="wrap"); P[:, -1] = P[:, 0]; s.sheet("steel", P, (0, yn, neck.a[2]), nk, rim=.0032, ring=True)
     # ---- иық: күмбез бен үш тақта
