@@ -11,8 +11,9 @@ const SKIN := {     # өлке: тасының реңкі, үстіне жата
 	griffin = [Color(1.30, 1.22, 1.06), Color(.44, .46, .28, .55), Color(.44, .39, .29)], pyraq = [Color(1.05, 1.0, .98), Color(.48, .40, .36, .15), Color(.40, .33, .28)],
 	wyvern = [Color(1.45, .94, .66), Color(.62, .44, .29, .22), Color(.48, .32, .21)], ajdar = [Color(.74, .80, .92), Color(.33, .35, .30, .25), Color(.22, .22, .22)], qus = [Color(.92, .94, .86), Color(.27, .37, .16, .75), Color(.22, .23, .14)]}
 const SOFT := ["streamer", "mastpole", "flag14", "hay", "dream0", "dream1", "dream2", "dream3", "dream4", "stepb_", "qamys0", "qamys1", "qamys2", "tungiyq0", "tungiyq1", "jalyn", "quagash0", "quagash1", "quagash2"]
-const PLAIN := ["jol0", "jol1", "jol2", "alan", "qaiyqs0", "qaiyqs1", "qaiyqs2", "qaiyqs3"]          # қатты денесі жеңіл моделінен: аяқ тақтайдың арасына түспейді
+const PLAIN := ["ungir", "jol0", "jol1", "jol2", "alan", "qaiyqs0", "qaiyqs1", "qaiyqs2", "qaiyqs3"]          # қатты денесі жеңіл моделінен: аяқ тақтайдың арасына түспейді, үңгірдің ұсақ қыры есептелмейді
 var cave := Vector4(0, -9999, 0, 1)
+var den: Node3D                      # үңгірдің ішіндегі жарық
 var g: WGround
 var idx: Dictionary
 var raw: PackedByteArray
@@ -174,11 +175,77 @@ func _canopy(L: Array) -> void:
 		mi.visibility_range_end = 520.0 if lod == 0 else 16000.0
 		add_child(mi)
 
+## Үңгірге жарық екі жерден түседі: аузынан шашырап, төбесіндегі тесіктен баған болып. at: есігінің орны, yaw: аузының бағыты
+func cave_light(at: Vector3, yaw: float) -> void:
+	den = Node3D.new()
+	add_child(den)
+	den.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	# орны, жетер жері, күндізгі мен түнгі күші: ауыздан шашыраған жарық, төбедегі тесіктен шашырағаны, ұядағы жұмыртқаның жылуы
+	for q in [[Vector3(0, 4.5, 9), 32.0, 6.5, 1.2], [Vector3(4, 11, -20), 34.0, 3.6, 4.4], [Vector3(0, 2.3, -18), 15.0, 1.6, 2.2]]:
+		var l := OmniLight3D.new()
+		l.position = q[0]
+		l.omni_range = q[1]
+		l.omni_attenuation = .8
+		l.light_specular = .25
+		l.set_meta("e", Vector2(q[2], q[3]))
+		l.set_meta("warm", q[1] < 20.0)
+		l.add_to_group("lit")
+		den.add_child(l)
+	var top := Vector3(6.2, 17.0, -23.8)
+	var low := Vector3(3.2, 0.0, -19.4)
+	var s := SpotLight3D.new()
+	den.add_child(s)
+	s.position = top
+	s.look_at(den.global_transform * low, Vector3.RIGHT)
+	s.spot_range = 34.0
+	s.spot_angle = 15.0
+	s.spot_angle_attenuation = 1.8
+	s.spot_attenuation = .35
+	s.shadow_enabled = true
+	s.shadow_blur = 1.6
+	s.set_meta("e", Vector2(16.0, 4.0))
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/beam.gdshader")
+	var c := CylinderMesh.new()
+	c.top_radius = 2.5
+	c.bottom_radius = 4.1
+	c.height = top.distance_to(low)
+	c.cap_top = false
+	c.cap_bottom = false
+	c.radial_segments = 40
+	c.rings = 1
+	c.material = m
+	var b := MeshInstance3D.new()
+	b.mesh = c
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	den.add_child(b)
+	var y := (top - low).normalized()
+	var x := y.cross(Vector3.BACK).normalized()
+	b.transform = Transform3D(Basis(x, y, x.cross(y)), (top + low) * .5)
+	b.set_meta("beam", m)
+
+func _den_light(p: Vector3, night: float) -> void:
+	den.visible = p.distance_to(den.global_position) < 260.0
+	if not den.visible:
+		return
+	var c := Color(.70, .80, .96).lerp(Color(.48, .60, 1.0), night)
+	for l in den.get_children():
+		if l is Light3D:
+			var e: Vector2 = l.get_meta("e")
+			l.light_energy = lerpf(e.x, e.y, night)
+			l.light_color = Color(1, .72, .42) if l.get_meta("warm", false) else c if l is OmniLight3D else Color(.92, .95, 1.0).lerp(c, night)
+			l.shadow_enabled = l is SpotLight3D and p.distance_to(den.global_position) < 70.0
+		elif l.has_meta("beam"):
+			l.get_meta("beam").set_shader_parameter("power", lerpf(.22, .10, night))
+			l.get_meta("beam").set_shader_parameter("tint", c)
+
 func follow(p: Vector3, dt: float, night: float) -> void:
 	_lt -= dt
 	if _lt < 0.0:
 		_lt = 0.25
 		_lights(p, night)
+		if den:
+			_den_light(p, night)
 	if p.distance_to(_at) > 7.0:
 		_at = p
 		_solid(p)

@@ -82,6 +82,7 @@ func astride(dt: float, at: Transform3D, v: float, bob: float, bank: float, turn
 func finish(dt: float, rate: float) -> void:
 	if talk.is_valid():
 		talk.call(dt)
+	rig.ease_hands()
 	rig.flush(1.0 - exp(-dt * rate))
 	rig.blink(dt)
 

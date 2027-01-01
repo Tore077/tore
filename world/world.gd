@@ -5,6 +5,10 @@ const AIR := {tuman = [6.5, .50, Color(.60, .66, .64), .04, 5, .25], kuldi = [3.
 	shamshyraq = [1.9, .22, Color(.58, .64, .70), .50, 5, 0.0], dala = [1.2, .03, Color(.80, .74, .62), .75, 3, .07], terentau = [1.2, .08, Color(.60, .66, .74), .28, 5, .05], sybyr = [1.5, .08, Color(.60, .70, .56), .10, 5, .28], ajdar = [1.5, .14, Color(.50, .52, .58), .34, 1, .06],
 	taj = [1.0, 0.0, Color(.62, .70, .80), .18, 5, .12], tylsym = [1.0, 0.0, Color(.62, .72, .80), .18, 5, .22], pyraq = [1.0, 0.0, Color(.70, .70, .80), .26, 5, .22], qus = [1.7, .05, Color(.62, .70, .62), .10, 5, .30], wyvern = [1.3, .04, Color(.80, .66, .54), .26, 3, .06]}
 const SEA_AIR := [1.1, .05, Color(.60, .68, .76), .45, 5, 0.0]
+## Үңгірдің аузы: [фотоскан, x, z (есіктен), бұрышы, биіктігі, жерге батқан бөлігі, еңкеюі]
+const MOUTH := [["rock_face_01", -14.5, 20.5, 24, 9.0, .22], ["rock_face_02", 15.5, 19.5, -28, 10.0, .22], ["namaqualand_cliff_01", -26.0, 19.0, 8, 13.0, .20], ["namaqualand_cliff_02", 31.0, 15.0, -14, 12.0, .20],
+	["mountainside", -40.0, 9.0, -28, 19.0, .18], ["mountainside", 45.0, 3.0, 32, 17.0, .18],
+	["namaqualand_boulder_03", -9.5, 27.0, 40, 2.5, .24], ["namaqualand_boulder_04", 9.6, 23.0, 110, 2.0, .22], ["namaqualand_boulder_04", -15.0, 24.5, 20, 3.0, .25], ["namaqualand_boulder_03", -18.0, 29.0, 200, 3.5, .25], ["namaqualand_boulder_02", -12.0, 33.0, 75, 1.1, .2], ["boulder_01", 8.4, 32.0, 10, 1.0, .2], ["boulder_01", -7.6, 21.5, 130, .9, .2], ["namaqualand_boulder_02", 9.0, 37.0, 300, .8, .2], ["boulder_01", -21.5, 33.5, 250, 1.5, .25]]
 var ground := WGround.new()
 var water := WWater.new()
 var day := WDay.new()
@@ -122,12 +126,17 @@ func _build() -> void:
 		if p.id == "ungir":                  # үңгірдің ішінде шөп өспейді, жері топырақ
 			var a := deg_to_rad(float(p.dir))
 			var b := Vector4(p.wx - 14.0 * sin(a), p.wz - 14.0 * cos(a), 40.0, 1.0)
-			for m in cover.mats + [ground.mat]:
+			for m in cover.mats + cover.stones + [ground.mat]:
 				m.set_shader_parameter("bare", b)
 			places.cave = Vector4(p.wx - 17.0 * sin(a), ground.height(p.wx, p.wz) + 4.0, p.wz - 17.0 * cos(a), 23.0)
 	await _say(.70, "Қалалар салынып жатыр")
 	add_child(places)
 	places.setup(ground)
+	for p in places_list:
+		if p.id == "ungir":
+			places.cave_light(Vector3(p.wx, ground.height(p.wx, p.wz), p.wz), deg_to_rad(float(p.dir)))
+			_mouth(p, deg_to_rad(float(p.dir)))
+			flora.open.append([Vector2(p.wx, p.wz) - Vector2(sin(deg_to_rad(float(p.dir))), cos(deg_to_rad(float(p.dir)))) * 4.0, 36.0])
 	add_child(scan)
 	scan.setup(ground, places_list, data.roads.map(func(r): return r.get("p", r.get("line", [])) if r is Dictionary else r), [[WTale.GORGE, 260.0], [WTale.MEADOW, 130.0], [WTale.SHORE, 190.0]])
 	await _say(.88, "Жаратылыстар оянып жатыр")
@@ -182,8 +191,17 @@ func _fall() -> void:
 	fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/fall.gdshader")
+	m.set_shader_parameter("roof", places.cave)
 	fall.material_override = m
 	add_child(fall)
+
+## Үңгірдің аузындағы нағыз жартас пен құлаған тас. Ортасындағы жол бос қалады: есіктің осінен 5 метр
+func _mouth(p: Dictionary, a: float) -> void:
+	var b := Basis(Vector3.UP, a)
+	for q in MOUTH:
+		var v := Vector3(p.wx, 0, p.wz) + b * Vector3(q[1], 0, q[2])
+		v.y = ground.height(v.x, v.z) - float(q[4]) * float(q[5])
+		scan.fix.append([q[0], v, a + deg_to_rad(q[3]), q[4], q[6] if q.size() > 6 else 0.0])
 
 ## Таудың ішінде сырттағы әлем көрінбейді: оны мүлде салмаймыз. at: ішкі жердің ортасы
 var inside := false

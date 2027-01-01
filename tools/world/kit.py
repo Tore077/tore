@@ -9,7 +9,7 @@ def rot(yaw=0, pitch=0, roll=0):
     a, b, c = map(math.radians, (yaw, pitch, roll)); ca, sa, cb, sb, cc, sc = math.cos(a), math.sin(a), math.cos(b), math.sin(b), math.cos(c), math.sin(c)
     return np.array([[ca, 0, sa], [0, 1, 0], [-sa, 0, ca]]) @ np.array([[1, 0, 0], [0, cb, -sb], [0, sb, cb]]) @ np.array([[cc, -sc, 0], [sc, cc, 0], [0, 0, 1]])
 class Kit:
-    def __init__(s, seed=1): s.S = {False: [], True: []}; s.M = np.eye(4); s.fine = False; s.r = np.random.default_rng(seed); s.lamps, s.fires, s.smokes = [], [], []; s.tint = V(1, 1, 1)
+    def __init__(s, seed=1): s.S = {False: [], True: []}; s.M = np.eye(4); s.fine = False; s.r = np.random.default_rng(seed); s.lamps, s.fires, s.smokes = [], [], []; s.tint = V(1, 1, 1); s.dark = 0.          # dark: осы сәттен бастап қосылған зат аспаннан қанша тасада (үңгірдің іші)
     @contextmanager
     def at(s, x=0, y=0, z=0, yaw=0, pitch=0, roll=0, k=1.):
         o = s.M; m = np.eye(4); m[:3, :3] = rot(yaw, pitch, roll) @ np.diag(np.broadcast_to(k, 3).astype(float)); m[:3, 3] = x, y, z; s.M = o @ m
@@ -29,7 +29,7 @@ class Kit:
         finally: s.fine = o
     def w(s, p): return np.asarray(p, float) @ s.M[:3, :3].T + s.M[:3, 3]
     def _add(s, P, N, U, I, lay, tint, wave=0.):
-        n = len(P); t = np.broadcast_to(np.asarray(tint, float) * s.tint, (n, 3)); s.S[lay in CLEAR].append((P, N, U, np.concatenate([t, np.full((n, 1), LAY[lay] / 255.)], 1), np.broadcast_to(np.asarray(wave, float), (n,)), np.asarray(I, int).reshape(-1, 3), s.fine))
+        n = len(P); t = np.broadcast_to(np.asarray(tint, float) * s.tint, (n, 3)); s.S[lay in CLEAR].append((P, N, U, np.concatenate([t, np.full((n, 1), LAY[lay] / 255.)], 1), np.asarray(wave, float) if np.ndim(wave) == 2 else np.stack([np.broadcast_to(np.asarray(wave, float), (n,)), np.full(n, float(s.dark))], 1), np.asarray(I, int).reshape(-1, 3), s.fine))          # wave: (желге толқуы, аспаннан тасасы)
     def poly(s, pts, lay, tint=(1, 1, 1), uv=None, wave=0., out=None):
         """Жазық көпбұрыш, сыртынан қарағанда сағат тіліне қарсы. out берілсе, нормалі сол жаққа қарайды."""
         p = s.w(pts); q = np.roll(p, -1, 0); n = V(((p[:, 1] - q[:, 1]) * (p[:, 2] + q[:, 2])).sum(), ((p[:, 2] - q[:, 2]) * (p[:, 0] + q[:, 0])).sum(), ((p[:, 0] - q[:, 0]) * (p[:, 1] + q[:, 1])).sum()); l = np.linalg.norm(n)
@@ -141,9 +141,9 @@ class Kit:
         if flat:
             for t in I: q_ = P[list(t)]; s.poly(q_, lay, tint, out=q_.mean(0) / np.array(squash) ** 2)
         else: Nn = np.zeros_like(P); f = np.cross(P[np.array(I)[:, 1]] - P[np.array(I)[:, 0]], P[np.array(I)[:, 2]] - P[np.array(I)[:, 0]]); [np.add.at(Nn, np.array(I)[:, c], f) for c in range(3)]; Nn = Nn.reshape(G.shape); Nn[:, 0] = Nn[:, -1] = Nn[:, 0] + Nn[:, -1]; Nn[0], Nn[-1] = Nn[0].sum(0), Nn[-1].sum(0); Nn = Nn.reshape(-1, 3); Nn = np.where((Nn * P).sum(1)[:, None] < 0, -Nn, Nn); s._sm(P, Nn / np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-9), np.stack([b.ravel() * r, a.ravel() * r], 1), I, lay, tint)
-    def mesh(s, p, n, i, lay, tint=(1, 1, 1), k=.0):
-        """Дайын тор (SDF-тен шыққан мүсін): UV орнына үш жақтан түсіру керек материалдар үшін."""
-        s._sm(np.asarray(p, float), np.asarray(n, float), np.asarray(p, float)[:, [0, 1]] * [1, -1], i, lay, tint)
+    def mesh(s, p, n, i, lay, tint=(1, 1, 1), k=.0, sky=None):
+        """Дайын тор (SDF-тен шыққан мүсін): UV орнына үш жақтан түсіру керек материалдар үшін. sky: нүктеден аспанның қаншасы көрінеді (crag.py)."""
+        s._sm(np.asarray(p, float), np.asarray(n, float), np.asarray(p, float)[:, [0, 1]] * [1, -1], i, lay, tint, 0. if sky is None else np.stack([sky * 0, 1 - sky], 1), sky is not None)
     # ---- құрама бөлшектер
     def win(s, x, y, z, w=.9, h=1.2, face=0, lit=(1., .62, .28), bars=1, frame=(.42, .32, .22), sill=True):
         """Терезе: face градус, 0 = +Z жаққа қарайды."""

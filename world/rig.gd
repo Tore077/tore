@@ -97,14 +97,24 @@ func reach(side: String, to: Vector3, roll := 0.0, pole := Vector3(.45, -1, .30)
 	pose["hand" + side] = half
 
 ## Алақанын жұмады: k 0 ашық, 1 зат ұстап тұр (сүйектері: tools/world/qol.py)
+var grip := {}                       # {"L": 1.0}: осы қолында зат бар, жұмулы тұрады
+var _fist := {}                      # осы кадрда қалпы өзі жұмған қолдар
 func curl(side: String, k: float, thumb := 1.0) -> void:
 	if not id.has("kn" + side):
 		return
+	_fist[side] = true
 	var e := -1.0 if side == "L" else 1.0
 	turn("kn" + side, 0, 0, e * .95 * k)
 	for i in 4:
 		turn("f%d%s" % [i, side], 0, 0, e * (.80 + .07 * i) * k)
 	turn("th" + side, -.25 * k * thumb, 0, e * .55 * k * thumb)
+
+## Қалып айтпаса, қолы зат ұстап тұр не бос: бос қолдың саусағы сәл бүгулі тұрады, тақтайдай түзу емес
+func ease_hands() -> void:
+	for s in ["L", "R"]:
+		if not _fist.has(s):
+			curl(s, grip.get(s, .24), 1.0 if grip.has(s) else .5)
+	_fist.clear()
 
 ## k: қаншалық тез жаңа қалыпқа келеді (0..1)
 func flush(k := 1.0) -> void:

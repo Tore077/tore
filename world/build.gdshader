@@ -18,13 +18,13 @@ const float BUMP[32] = { 1., .8, .8, .8, .8, .9, 1., 1., 1.1, 1., .6, .5, 1., 1.
 const float RUF[32] = { .6, .9, .95, .7, .7, .82, .9, .86, .92, .95, .95, .7, .95, .95, .95, .9, .1, .9, .48, .93, .96, .95, .62, .16, .06, .5, .92, .34, .82, .92, .97, .88 };
 const int WALL[32] = { -1, -1, -1, -1, -1, 3, 2, 4, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 5, 0, -1, -1, -1, -1, -1, -1, -1, -1, 1, 6, 7 };          // walls.webp ішіндегі қабаты
 const float DEEP[8] = { .050, .060, .030, .0, .028, .0, .030, .0 };          // бедерінің тереңдігі, метр
-varying vec3 op; varying vec3 wn; varying flat vec3 cu; varying vec4 vc; varying flat float seed; varying vec2 lu; varying float sh_; varying vec3 ww;
+varying vec3 op; varying vec3 wn; varying flat vec3 cu; varying vec4 vc; varying flat float seed; varying vec2 lu; varying float sh_; varying vec3 ww; varying float shut;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; seed = hash12(o.xz * .37 + o.y * .11); cu = INSTANCE_CUSTOM.rgb; if (dot(cu, vec3(1.)) < .001) cu = vec3(1.); vc = COLOR; float t = wind.w;
 	if (INSTANCE_CUSTOM.w != 0.) { float a = INSTANCE_CUSTOM.w * t, c = cos(a), s = sin(a); VERTEX.xz = vec2(VERTEX.x * c + VERTEX.z * s, -VERTEX.x * s + VERTEX.z * c); NORMAL.xz = vec2(NORMAL.x * c + NORMAL.z * s, -NORMAL.x * s + NORMAL.z * c); }
 	vec3 s2 = vec3(dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz), dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz), dot(MODEL_MATRIX[2].xyz, MODEL_MATRIX[2].xyz)); NORMAL = normalize(NORMAL / s2);          // MultiMesh әр түрлі созылғанда нормаль бұзылмауы үшін
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.)).xyz); if (UV2.x > 0.) { float f = sin(t * 3.1 + w.x * .9 + w.z * .7 + w.y * .8) * .5 + sin(t * 5.7 + w.x * 1.7 - w.y * 1.1) * .3; w += wn * f * UV2.x * (.16 + wind.z * .45) + vec3(wind.x, 0., wind.y) * UV2.x * (.12 + wind.z * .3); VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.)).xyz; }
-	ww = w; op = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); lu = world_uv(w.xz); sh_ = cloud_shade(w.xz);
+	shut = UV2.y; ww = w; op = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)); lu = world_uv(w.xz); sh_ = cloud_shade(w.xz);
 }
 vec4 pickg(float s, vec2 uv, vec2 dx, vec2 dy) { return s < 7.5 ? textureGrad(skins, vec3(uv, s), dx, dy) : textureGrad(tiles, vec3(uv, s - 8.), dx, dy); }
 void fragment() {
@@ -90,6 +90,7 @@ void fragment() {
 	if (top.a > 0. && id != 1 && id != 2 && id != 16 && id != 17 && id != 26 && id != 27 && id != 24) { float g = smoothstep(.45, .80, wn.y + (mac - .5) * .7 + (t.z - .5) * .25) * top.a * (wl == 3 || wl == 7 ? .18 : wl == 0 || wl == 6 || wl == 4 ? .40 : 1.) * smoothstep(cave.w, cave.w + 3., distance(ww, cave.xyz));          // үңгірдің ішінде мүк пен қар жоқ
 		 c = mix(c, pow(top.rgb, vec3(2.2)) * mix(.8, 1.15, t.w), g); rough = mix(rough, .9, g); met *= 1. - g; spec *= 1. - g * .5; }
 	float dw = damp * step(cave.w, distance(ww, cave.xyz)) * smoothstep(-.3, .5, wn.y); c *= 1. - dw * .34; rough = mix(rough, rough * .42, dw);          // жаңбырда шатыр мен тас суланып, жылтырайды
+	if (shut > .003) { ao *= mix(.085, 1., pow(1. - shut, .85)); spec *= 1. - shut * .8; }          // үңгірдің іші: аспан көрінбеген жерге аспанның жарығы да жетпейді
 	ALBEDO = vivid(c, wl >= 0 ? 1.12 : id == 8 ? 1.08 : id == 16 || id == 27 ? 1. : 1.28); NORMAL = N; ROUGHNESS = clamp(rough, .05, 1.); SPECULAR = spec; METALLIC = met; EMISSION = em; BACKLIGHT = back; AO = ao; AO_LIGHT_AFFECT = .25;
 }
 void light() {

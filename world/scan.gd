@@ -14,6 +14,7 @@ var info: Dictionary
 var nodes := {}                     # "аты_деңгейі" -> MultiMeshInstance3D
 var cells := {}                     # шаршы -> [әр модельге бір тізім]
 var shut := []                      # [ортасы, радиусы]: тас қойылмайтын жер
+var fix := []                       # қолмен қойылғаны: [аты, орны, бұрышы, биіктігі, еңкеюі]
 var roads := {}                     # 12 м тордағы жол
 var mat: ShaderMaterial
 var body := StaticBody3D.new()
@@ -131,14 +132,14 @@ func _gather(p: Vector3, budget: int) -> void:
 		# алыс шаршыдан тек үлкен құздар керек: ұсағы жақындағанда саналады
 		var key: Vector2i = q[1]
 		var fine: bool = q[0] < 620.0
-		for part in ([0, 1] if fine else [0]):
+		for part in ([0, 1, 2] if fine else [0, 2]):
 			var id := Vector3i(key.x, key.y, part)
 			if not cells.has(id):
 				if budget <= 0:
 					full = false
 					continue
 				budget -= 1
-				cells[id] = _cliffs(key) if part == 0 else _small(key)
+				cells[id] = _cliffs(key) if part == 0 else _small(key) if part == 1 else _fixed(key)
 			for k in cells[id]:
 				var a: PackedFloat32Array = cells[id][k]
 				for i in range(0, a.size(), ROW):
@@ -220,6 +221,18 @@ func _cliffs(c: Vector2i) -> Dictionary:
 			_put(o, k, b, at, 0.0, 120.0)
 	return o
 
+func _fixed(c: Vector2i) -> Dictionary:
+	var o := {}
+	for q in fix:
+		var at: Vector3 = q[1]
+		if Vector2i(floori(at.x / CELL), floori(at.z / CELL)) != c:
+			continue
+		var s: Array = info[q[0] + "_0"].size
+		var sc: float = q[3] / float(s[1])
+		var b := Basis(Vector3.UP, q[2]) * Basis(Vector3.RIGHT, q[4])
+		_put(o, names.find(q[0]), b.scaled(Vector3.ONE * sc), at, 0.0, 130.0)
+	return o
+
 ## Қойтас, мүкті тас, түбір, құлаған ағаш
 func _small(c: Vector2i) -> Dictionary:
 	var o := {}
@@ -287,7 +300,7 @@ func solid(p: Vector3) -> void:
 		return
 	for j in range(cz - 1, cz + 2):
 		for i in range(cx - 1, cx + 2):
-			for part in 2:
+			for part in 3:
 				var all: Dictionary = cells.get(Vector3i(i, j, part), {})
 				for k in all:
 					var a: PackedFloat32Array = all[k]

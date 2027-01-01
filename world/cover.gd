@@ -253,7 +253,7 @@ func _flower() -> ArrayMesh:
 
 ## Ұсақ тас та нағыз тастың сканерленген түрі (жеңіл көшірмесі), радиусы 1 метрге келтірілген
 func _rock(i: int) -> ArrayMesh:
-	var m := WMesh.make("scan", ["rock_moss_set_02_1_2", "rock_moss_set_02_4_2", "rock_moss_set_01_3_1"][i], {})
+	var m := WMesh.make("scan", ["rock_moss_set_02_1_2", "rock_moss_set_02_4_1", "rock_moss_set_01_3_0"][i], {})
 	var a := m.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var b := m.get_aabb()

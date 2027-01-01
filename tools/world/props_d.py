@@ -2,6 +2,7 @@
 from props_c import *
 from props_a import _rock
 from bits import *
+from scipy.spatial import cKDTree
 PARTS = {}
 def part(f): PARTS[f.__name__] = f; return f
 def variants(base, fn, n):
@@ -12,6 +13,13 @@ def fbm3(P, f, o, seed):
     return a
 def carve(fn, lo, hi, st, n):
     v, t = surf(fn, lo, hi, st); v, t = thin(v, t, n); return v, grad(fn, v, st * .5), t
+def cliff(k, fn, lo, hi, st, n, tint, seed, s=1., **q):
+    """Кесектелген жартас: жақыннан қалың торы, алыстан жеңілі. s: кесектің ірілігі (1: 6.6 метр)."""
+    from crag import crag; f = lambda P: fn(P * s) / s; lo, hi = V(*lo) / s, V(*hi) / s
+    v, g, t, o = crag(f, lo, hi, st / s, n, seed=seed, **q)
+    with k.detail(): k.mesh(v * s, g, t, "rock", tint, sky=o)
+    v, g, t, o = crag(f, lo, hi, st * 2.1 / s, n // 6, seed=seed, **q)
+    with k.distant(): k.mesh(v * s, g, t, "rock", tint, sky=o)
 # ------------------------------------------------ қойшының үйі: 7 x 5 м, бір бөлме
 @part
 def qoishy():
@@ -219,17 +227,27 @@ def flag14():                               # он бір тудың бірі: �
 def ungir():
     k = Kit(210); r = k.r; Z = lambda P: P - V(0, 0, 0)
     def out_(P): return smin(smin(ell(P, V(0, 2, -16), (37, 27, 33)), ell(P, V(-22, 0, 4), (17, 15, 17)), 9), ell(P, V(23, -1, 2), (18, 19, 18)), 9)
-    def hole(P): return smin(smin(ell(P, V(0, 5, -17), (18, 13.5, 20)), rcone(P, V(0, 4.5, -4), V(1.5, 4.0, 34), 8.2, 10.5, (1.05, .95)), 6), rcone(P, V(5, 10, -22), V(10, 44, -30), 3.6, 5.4), 4)
+    def hole(P): return smin(smin(ell(P, V(0, 5, -17), (18, 13.5, 20)), rcone(P, V(0, 4.5, -4), V(1.5, 4.0, 34), 8.2, 10.5, (1.05, .95)), 6), rcone(P, V(5, 10, -22), V(10, 44, -30), 4.6, 6.8), 4)
     def fn(P): n = fbm3(P, .055, 4, 60) * 7.0; st = np.sin(P[..., 1] * .85 + fbm3(P, .03, 2, 80) * 5) * .7; f = out_(P) + n + st * .8; return np.maximum(f, -(hole(P) + n * .33 + st * .35))
-    v, n, t = carve(fn, (-46, -7, -56), (46, 34, 30), 1.05, 17000); k.mesh(v, n, t, "rock", (.78, .80, .84))
+    from crag import crag; B = (-46, -7, -56), (46, 34, 30)
+    v, n, t, o = crag(fn, *B, .46, 120000, seed=5); near = cKDTree(v); dark = lambda *p: 1 - float(o[near.query(p, k=12)[1]].mean())
+    with k.detail(): k.mesh(v, n, t, "rock", (.78, .80, .84), sky=o)
+    v1, n, t, o1 = crag(fn, *B, 1.05, 15000, seed=5)
+    with k.distant(): k.mesh(v1, n, t, "rock", (.78, .80, .84), sky=o1)
+    k.dark = .80
     with k.at(0, 0, -19): nest_(k, 6.2, 1.7, 90, 3); [eggs(k, s * 1.15, .75, .2 * s, yaw=30 * s) for s in (-1, 1)]
-    for i in range(16): a = r.uniform(0, 6.28); _rock(k, math.cos(a) * r.uniform(9, 14), -.2, -17 + math.sin(a) * r.uniform(8, 13), r.uniform(.4, 1.5), i, "rock", (.75, .77, .8), (1.1, .8, 1))
-    for i in range(26):          # төбеден салбыраған тас: бір ине емес, түптері қосылған шоғыр, бойы толқынды
-        x, z = r.uniform(-11, 11), r.uniform(-30, -8); y = 15 - (abs(x) / 11) ** 2 * 6 - ((z + 17) / 17) ** 2 * 4
-        for j in range(r.integers(2, 6)):
-            u, w = (x, z) if j == 0 else (x + r.uniform(-1.3, 1.3), z + r.uniform(-1.3, 1.3)); l = r.uniform(1.2, 3.8) * (1 if j == 0 else .62); R = (.30 + .12 * l) * r.uniform(.8, 1.15); q = np.linspace(0, 1, 9); lx, lz = r.uniform(-.12, .12, 2); f = r.uniform(0, 6)
-            k.tube([(u + lx * t * l, y + 2.6 - (l + 2.6) * t, w + lz * t * l) for t in q], [max(.012, R * (1 - t) ** 1.25 * (1 + .13 * math.sin(t * 17 + f) + .07 * math.sin(t * 41 + f))) for t in q], 9, "rock", np.array((.75, .77, .80)) * r.uniform(.86, 1.08))
-    k.lamps += [(5, 13, -22, .75, .85, 1., 4.), (0, 2.5, -17, 1., .72, .42, 2.0)]; return k
+    for i in range(16): a = r.uniform(0, 6.28); x, z = math.cos(a) * r.uniform(9, 14), -17 + math.sin(a) * r.uniform(8, 13); k.dark = dark(x, 1., z); _rock(k, x, -.2, z, r.uniform(.4, 1.5), i, "rock", (.75, .77, .8), (1.1, .8, 1))
+    def roof(x, z):          # төбенің биіктігі: салбыраған тас ауада қалмасын
+        y = np.arange(2., 30., .25); f = fn(np.stack([y * 0 + x, y, y * 0 + z], 1)); i = np.argmax(f < 0); return y[i] if f[i] < 0 and f[0] > 0 else None
+    for i in range(44):          # төбеден салбыраған тас: бір ине емес, түптері қосылған шоғыр, бойы толқынды
+        x, z = (r.uniform(-11, 11), r.uniform(-32, -6)) if i < 30 else (r.uniform(-8, 8), r.uniform(-4, 9))
+        for j in range(r.integers(2, 7)):
+            u, w = (x, z) if j == 0 else (x + r.uniform(-1.3, 1.3), z + r.uniform(-1.3, 1.3)); y = roof(u, w)
+            if y is None or y < 5: continue
+            l = r.uniform(.9, 3.4) * (1 if j == 0 else .6); R = (.24 + .13 * l) * r.uniform(.8, 1.15); q = np.linspace(0, 1, 10); lx, lz = r.uniform(-.10, .10, 2); f = r.uniform(0, 6); k.dark = dark(u, y, w)
+            k.tube([(u + lx * t_ * l, y + 1.5 - (l + 1.5) * t_, w + lz * t_ * l) for t_ in q], [max(.012, R * (1 + 1.3 * max(0, .42 - t_)) * (1 - t_) ** 1.15 * (1 + .15 * math.sin(t_ * 15 + f) + .08 * math.sin(t_ * 37 + f))) for t_ in q], 9, "rock", np.array((.75, .77, .80)) * r.uniform(.86, 1.08))
+    k.dark = 0.
+    return k          # жарығы: world/places.gd, cave_light()
 def eggs(k, x, y, z, yaw=0, tint=(.62, .46, .40)):
     with k.at(x, y, z, yaw=yaw, roll=14): k.lathe([(math.sin(a) * .62 * (1 - .12 * math.cos(a)), .85 - math.cos(a) * .86) for a in np.linspace(0, np.pi, 14)], 20, "scales", tint)
 def nest_(k, R_, h, n, seed, tint=(.72, .62, .52), lay="bark"):
@@ -246,7 +264,7 @@ variants("redn", redn, 2)
 def goldn():                                # Алтын құстың ұясы
     k = Kit(214); r = k.r
     def fn(P): R_ = np.hypot(P[..., 0], P[..., 2]); return (R_ - 15 - np.clip(26 - P[..., 1], 0, None) * .34 + fbm3(P, .06, 4, 33) * 6 + np.sin(P[..., 1] * .5) * .7) * .8 + np.clip(P[..., 1] - 27, 0, None) * 2
-    v, n, t = carve(fn, (-34, -8, -34), (34, 30, 34), 1.15, 9000); k.mesh(v, n, t, "rock", (.86, .88, .80))
+    cliff(k, fn, (-34, -8, -34), (34, 30, 34), .55, 52000, (.86, .88, .80), 11, 1.15)
     with k.at(0, 26.5, 0): nest_(k, 17, 4.6, 170, 12, (.82, .70, .52)); [eggs(k, x, 1.6, z, yaw=20, tint=(1.6, 1.15, .45)) for x, z in ()]
     for i in range(15): a, d = r.uniform(0, 6.28), r.uniform(3, 21); (k.at(math.cos(a) * d, 28.4 if d < 13 else 31.5, math.sin(a) * d, yaw=r.uniform(0, 360), pitch=r.uniform(-24, 24), roll=r.uniform(-30, 30)).__enter__(), quill(k, r.uniform(3.5, 7.5), .8, (1, 1, 1), "gold"), k.__setattr__("M", np.eye(4)))
     k.lamps.append((0, 34, 0, 1., .82, .45, 4.)); return k
@@ -259,8 +277,8 @@ def qauyr():                                # Қауырсын көпір: ек�
     k = Kit(215); r = k.r
     for s in (-1, 1):
         def fn(P): R_ = np.hypot(P[..., 0], P[..., 2]); return (R_ - 8.5 - np.clip(30 - P[..., 1], 0, None) * .30 + fbm3(P + s * 31, .09, 4, 44 + s) * 4.5 + np.sin(P[..., 1] * .7) * .5) * .8 + np.clip(P[..., 1] - 31, 0, None) * 2
-        v, n, t = carve(fn, (-25, -8, -25), (25, 34, 25), 1.0, 5000); 
-        with k.at(0, 0, s * 50): k.mesh(v, n, t, "rock", (.88, .90, .84)); [_rock(k, r.uniform(-6, 6), 31, s * r.uniform(0, 6), r.uniform(.6, 1.4), i, "rock", (.9, .92, .86)) for i in range(5)]
+        
+        with k.at(0, 0, s * 50): cliff(k, fn, (-25, -8, -25), (25, 34, 25), .5, 30000, (.88, .90, .84), 20 + s, .9, out=(.40, .15)); [_rock(k, r.uniform(-6, 6), 31, s * r.uniform(0, 6), r.uniform(.6, 1.4), i, "rock", (.9, .92, .86)) for i in range(5)]
     with k.at(0, 30.6, -48): quill(k, 100, 5.2, (.92, .90, .86), "paint", .055, 34, .05)
     [k.beam((s * .6, 31 + 5.4 * math.sin(math.pi * (z + 48) / 100) + .1, z), (s * 2.4, 31.5 + 5.4 * math.sin(math.pi * (z + 48) / 100), z + 1.4), .05, .08, "gold", ends=False) for s in (-1, 1) for z in np.arange(-44, 46, 3.)]; return k
 def column(i):
@@ -277,12 +295,12 @@ variants("col", column, 4)
 def echo():                                 # Жаңғырық қақпасы: табиғи тас доға
     k = Kit(222)
     def fn(P): q = P / 34.; f = np.minimum(smin(rcone(q, V(-1.15, -.3, 0), V(-.98, .75, 0), .42, .27), rcone(q, V(-.98, .75, 0), V(-.25, 1.55, 0), .27, .25), .25), smin(rcone(q, V(1.2, -.3, .1), V(.95, .85, 0), .50, .30), rcone(q, V(.95, .85, 0), V(-.25, 1.55, 0), .30, .25), .25)); return (f * 34 + fbm3(P, .035, 5, 91) * 6.5 + np.sin(P[..., 1] * .42 + fbm3(P, .02, 2, 95) * 6) * 1.1) * .85
-    v, n, t = carve(fn, (-66, -10, -28), (66, 72, 28), 1.5, 14000); k.mesh(v, n, t, "rock", (1.25, .86, .62)); return k
+    cliff(k, fn, (-66, -10, -28), (66, 72, 28), .8, 80000, (1.25, .86, .62), 31, 1.7); return k
 @part
 def adal():                                 # Адал жартас: құзға шығып тұрған тіл тас
     k = Kit(223); r = k.r
     def fn(P): q = P; f = smin(ell(q, V(0, 0, -8), (12, 15, 11)), rcone(q, V(0, 13, -8), V(0, 16.5, 17), 3.6, 1.2, (1.5, .62)), 4); return (f + fbm3(P, .10, 4, 21) * 2.0 + np.sin(P[..., 1] * 1.3) * .22) * .85
-    v, n, t = carve(fn, (-17, -4, -24), (17, 21, 23), .62, 9000); k.mesh(v, n, t, "rock", (1.06, 1.0, .90)); [k.box(-.9 + i * .42, -.86 + i * .42, 17.4, 17.41, 6, 6.8, "paint", (.2, .18, .16)) for i in range(5)]; return k
+    cliff(k, fn, (-17, -4, -24), (17, 21, 23), .28, 30000, (1.06, 1.0, .90), 41, .45); [k.box(-.9 + i * .42, -.86 + i * .42, 17.4, 17.41, 6, 6.8, "paint", (.2, .18, .16)) for i in range(5)]; return k
 # ------------------------------------------------ Арғы: айдаһарлардың бос қаласы
 AT = (.74, .76, .82)
 @part

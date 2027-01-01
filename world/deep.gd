@@ -114,12 +114,14 @@ func arm(m: WEren, s := .62) -> MeshInstance3D:
 	var n := hold(m, "handL", "balga", Vector3.ZERO)
 	n.transform = Transform3D(FIST.scaled(Vector3.ONE * s), Vector3(0, -.075, -.01) + FIST * Vector3(0, .20 * s, 0))
 	n.set_meta("s", s)
+	m.rig.grip.L = 1.0
 	m.set_meta("tool", n)
 	return n
 
 func disarm(m: WEren) -> void:
 	if m.has_meta("tool"):
 		m.get_meta("tool").queue_free()
+		m.rig.grip.erase("L")
 		m.remove_meta("tool")
 	if m.has_meta("balga"):
 		m.get_meta("balga").show()
@@ -494,6 +496,7 @@ func _guards() -> void:
 		m.extra = _ears.bind(m)
 		var l: OmniLight3D = t.light(m, Color(1, .62, .30), 1.7, 8.0, Vector3(.35, 1.0, -.5))
 		l.shadow_enabled = false
+		m.rig.grip.R = 1.0
 		t.halo(hold(m, "handR", "qolsham", Vector3(0, -.075, 0)), Vector3(0, -.21, 0), .55)
 		gobs.append(m)
 
