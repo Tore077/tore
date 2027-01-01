@@ -25,6 +25,8 @@ var eye_h := 1.62
 var reach := 4.0
 var jumps := true
 var runs := true                    # false: жүгіре алмайды (тұман, түс)
+var aim := 0.0                      # садақ нысанаға алынды: камера оң иыққа жақындайды (world/fight.gd)
+var melee := 0.0                    # қылыш ұрысы: камера жақынырақ, төменірек (world/fight.gd)
 var bow_t := 0.0                    # бас иіп тұрған уақыты
 var shrine := Callable()            # E басылғанда ата айдаһарға бас ию керек пе
 var can_bow := Callable()
@@ -60,7 +62,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not free:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var k := .0021 * sens
+		var k := .0021 * sens * (1.0 - .45 * aim)
 		look.x = wrapf(look.x - e.relative.x * k, -PI, PI)
 		look.y = clampf(look.y - e.relative.y * k * (-1.0 if flip else 1.0), -1.35, 1.15)
 		_idle = 0.0
@@ -220,6 +222,9 @@ func _camera(dt: float, run: bool) -> void:
 		hi = .12
 		side = .62
 		fov = 60.0 + eren.run_k * 5.0
+		dist = lerpf(dist, minf(3.15, dist), melee)
+		hi = lerpf(hi, -.10, melee)
+		side = lerpf(side, .92, melee)
 	elif on == "ride":
 		tgt = dragon.global_position + Vector3(0, 1.6, 0)
 		dist = 14.5
@@ -231,7 +236,8 @@ func _camera(dt: float, run: bool) -> void:
 		fov = 60.0 + clampf((dragon.speed - 36.0) / 70.0, 0, 1) * 22.0
 	_dist = lerpf(_dist, dist, 1.0 - exp(-dt * 2.6))
 	var b := Basis.from_euler(Vector3(look.y, look.x, 0))
-	var want := tgt + b * Vector3(side, hi, _dist)
+	var z := smoothstep(0.0, 1.0, aim) if on == "foot" else 0.0
+	var want := tgt + b * Vector3(lerpf(side, .56, z), lerpf(hi, .06, z), lerpf(_dist, 1.55, z))
 	if _cam == Vector3.ZERO:
 		_cam = want - tgt
 	_cam = _cam.lerp(want - tgt, 1.0 - exp(-dt * (16.0 if on == "foot" else 6.5)))
@@ -249,4 +255,4 @@ func _camera(dt: float, run: bool) -> void:
 	p += Vector3(sin(t * 31.0), sin(t * 37.0 + 1.0), sin(t * 29.0 + 2.0)) * s * .12
 	cam.global_position = p
 	cam.global_basis = b * Basis(Vector3.BACK, -dragon.bank * .14 if on == "fly" else 0.0)
-	cam.fov = lerpf(cam.fov, fov, 1.0 - exp(-dt * 2.0))
+	cam.fov = lerpf(cam.fov, lerpf(fov, 44.0, z), 1.0 - exp(-dt * (2.0 if z <= 0.0 else 12.0)))

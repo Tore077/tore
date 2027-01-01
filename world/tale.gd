@@ -3,7 +3,7 @@ class_name WTale extends Node3D
 signal frame
 const SAVE := "user://tale.cfg"
 # көріністің ауа райы (world.gd: front): бұлты, жаңбыры. Өткен күн жылы, қазіргі дүние суық, таң атқанда қайта жылынады
-const SKY := {past = Vector2(0, 0), home = Vector2(.18, 0), den = Vector2(.55, 0), hatch = Vector2(.5, 0), gorge = Vector2(.8, .10), pyraq = Vector2(.2, 0), storm = Vector2(.8, 0), shore = Vector2(1, .30), trail = Vector2(.9, .16), forge = Vector2(.4, 0), clock = Vector2(.4, 0), rise = Vector2(.45, 0), fog = Vector2(.6, 0), dream = Vector2(0, 0), wake = Vector2(.1, 0)}
+const SKY := {past = Vector2(0, 0), home = Vector2(.18, 0), den = Vector2(.55, 0), hatch = Vector2(.5, 0), gorge = Vector2(.8, .10), pyraq = Vector2(.2, 0), storm = Vector2(.8, 0), shore = Vector2(1, .30), trail = Vector2(.9, .16), forge = Vector2(.4, 0), clock = Vector2(.4, 0), rise = Vector2(.45, 0), fog = Vector2(.6, 0), dream = Vector2(0, 0), wake = Vector2(.1, 0), alan = Vector2(.22, 0)}
 const ORDER := ["past", "home", "den", "hatch", "gorge", "pyraq", "storm", "shore", "trail", "forge", "clock", "rise", "fog", "dream", "wake"]
 const BAG := {Шоқ = "Шоқты", Көмбе = "Көмбені", Аждар = "Аждарды"}
 # Шатқал: tools/world/places.py ішіндегі shatqal() осымен бірдей
@@ -42,6 +42,7 @@ var pyraq: WBeast
 var qyrau: WEren
 var q_look = null
 var q_swing := 0.0
+var q_cut := 0
 var foes: Array[WFoe] = []
 var things: Array[Node3D] = []
 var lamp: OmniLight3D
@@ -68,6 +69,7 @@ var bits := []                      # {p орны, t жазуы, say, snd, mem, 
 var mem := []                       # табылған естеліктер
 var last := ""                      # сынаққа: соңғы болған оқиға
 var _lmb := false
+var _shot := false
 var _space := false
 var _e := false
 var _rmb := false
@@ -80,6 +82,7 @@ var soft: OmniLight3D               # кино кезінде камерадан
 var lost := ""                      # Терең Тауда қалған естелік
 var hammer_k := 1.0                 # балға сермеу: 1 көтерілген, 0 төске тиді
 var deep: WDeep                     # 1-тараудың екінші бөлігі: world/deep.gd
+var fight: WFight                    # қылыш, от, нысанаға алу: world/fight.gd
 var mist: WMist                     # 1-тараудың үшінші бөлігі: world/mist.gd
 var speech: WSpeech                 # сөйлеген адамның беті, тыңдағанның көзі: world/speech.gd
 var lens: WLens                     # әңгіменің камерасы: world/lens.gd
@@ -103,6 +106,7 @@ func _init(world) -> void:
 	ui = WTalk.new(w.ui)
 	deep = WDeep.new(self)
 	mist = WMist.new(self)
+	fight = WFight.new(self)
 	speech = WSpeech.new(self)
 	lens = WLens.new(self)
 	w.ui.hud.add_child(ui)
@@ -115,7 +119,7 @@ func start(from := "") -> void:
 	lost = c.get_value("a", "lost", "")
 	if from == "":
 		from = c.get_value("a", "at", "past")
-	if not from in ORDER:
+	if not from in ORDER and from != "alan":
 		from = "past"
 	if from == "past":
 		mem = []
@@ -128,7 +132,12 @@ func start(from := "") -> void:
 	hero.extra = _pose
 	_gear()
 	ui.veil.color.a = 1.0
-	_run(from)
+	if from == "alan":
+		scene = from
+		_clear()
+		fight.arena()
+	else:
+		_run(from)
 
 func close() -> void:
 	_open = false
@@ -207,6 +216,7 @@ func tick(dt: float) -> void:
 		var was := hero.global_position
 		if pose != "sit":
 			_dodge(dt)
+			fight.before(dt)
 			me.tick(dt)
 		else:
 			hero._t += dt
@@ -219,6 +229,7 @@ func tick(dt: float) -> void:
 	for f in foes:
 		f.step_foe(dt)
 	_baby(dt)
+	fight.tick(dt)
 	_ulan(dt)
 	_people(dt)
 	deep.tick(dt)
@@ -429,6 +440,7 @@ func gorge_z(p: Vector3) -> float:
 func _clear() -> void:
 	deep.clear()
 	mist.clear()
+	fight.clear()
 	baby_run = 0.0
 	baby_doze = 0.0
 	baby_hold = Callable()
@@ -679,6 +691,9 @@ func _flames(dt: float) -> void:
 # ---------------------------------------------------------------- Ереннің қосымша қалыптары
 func _pose(dt: float) -> void:
 	var r := hero.rig
+	if roll <= 0.0 and r.rotation.x < -1.5 and pose != "lie":          # домалап болды: толық айналым нөлмен бірдей
+		r.rotation.x = 0.0
+		r.position = Vector3.ZERO
 	r.rotation.x = lerpf(r.rotation.x, -1.42 if pose == "lie" else 0.0, 1.0 - exp(-dt * 5.0))
 	r.position.y = lerpf(r.position.y, .05 if pose == "lie" else 0.0, 1.0 - exp(-dt * 5.0))
 	r.position.z = lerpf(r.position.z, .8 if pose == "lie" else 0.0, 1.0 - exp(-dt * 5.0))
@@ -707,16 +722,11 @@ func _pose(dt: float) -> void:
 		r.turn("armL", .9 * hush, 0, -.2)
 		r.turn("foreL", 2.2 * hush, 0, -.55 * hush)
 	if armed and pull > .02:
-		var a: float = w.me.look.y
-		r.turn("spine", 0, .5 * pull)
-		r.turn("chest", 0, .45 * pull)
-		r.turn("armL", 1.50 + a, .35, 0)
-		r.turn("foreL", .05)
-		r.turn("armR", 1.35 + a, -.6 * pull, -.3)
-		r.turn("foreR", .5 + 1.7 * pull, 0, .3)
-	if roll > 0.0:
-		r.turn("spine", -.7)
-		r.turn("hips", -.5)
+		WFight.bend(r, pull, w.me.look.y)
+	fight.pose(dt)
+	if roll > 0.0:                          # алға домалау: бүк түсіп, бір айналады
+		hero.quick = true
+		WFight.tumble(r, 1.0 - roll / ROLL)
 
 static func _sit(r: WRig, t: float) -> void:
 	r.sk.position.y = -.52
@@ -733,17 +743,20 @@ static func _sit(r: WRig, t: float) -> void:
 		r.turn("arm" + s, .75, 0, e * -.16)
 		r.turn("fore" + s, .7, 0, e * -.25)
 
+const ROLL := .52
 func _dodge(dt: float) -> void:
-	var sp: bool = control and armed and (Input.is_physical_key_pressed(KEY_SPACE) or bot.get("dodge", false))
+	var sp: bool = control and armed and (Input.is_physical_key_pressed(KEY_SPACE) or Input.is_joy_button_pressed(0, JOY_BUTTON_B) or bot.get("dodge", false))
 	if sp and not _space and roll <= -.35:
-		roll = .32
-		safe = maxf(safe, .5)
-		roll_d = flat(hero.vel).normalized() if flat(hero.vel).length() > .8 else hero.global_basis.z
+		roll = ROLL
+		safe = maxf(safe, ROLL + .06)
+		roll_d = flat(hero.vel).normalized() if flat(hero.vel).length() > .8 else -hero.global_basis.z
+		hero.yaw = atan2(-roll_d.x, -roll_d.z)
+		hero.face = null
 		sfx("dodge")
 	_space = sp
 	roll = maxf(roll - dt, -1.0)
 	if roll > 0.0:
-		var v := roll_d * 10.5
+		var v := roll_d * 9.0 * (1.15 - .5 * (1.0 - roll / ROLL))
 		hero.vel = Vector3(v.x, hero.vel.y, v.z)
 
 func _noise_of_steps(was: Vector3, dt: float) -> void:
@@ -793,33 +806,49 @@ func aim_ray() -> Array:
 	return [c.global_position, -c.global_basis.z]
 
 func _bow(dt: float) -> void:
-	var down: bool = control and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > .4 or bot.get("draw", false)) and hush < .3
+	var down := fight.aiming()
+	var shoot: bool = down and fight.trigger() or _lmb and not down and bot.has("draw")          # бот жіберіп атады
 	if down and not _lmb:
 		sfx("draw")
-	if down:
-		pull = minf(pull + dt / .75, 1.0)
-		hero.yaw = lerp_angle(hero.yaw, w.me.look.x, 1.0 - exp(-dt * 14.0))
-	elif _lmb and pull > .25:
+	if shoot and pull > .25 and not _shot:
 		_loose(pull)
 		pull = 0.0
+		if down:
+			sfx("draw", 1.1, -9)
+	elif down:
+		pull = minf(pull + dt / .85, 1.0)
 	else:
 		pull = maxf(pull - dt * 4.0, 0.0)
+	_shot = shoot and down
 	_lmb = down
-	w.me.slow = .55 if down else 1.0
-	ui.cross = pull if down else (0.0 if scene == "shore" else -1.0)
-	var h := hero.rig.at("handL")
+	w.me.slow = .55 if down else .0 if fight.cut >= 0 else .35 if fight.heat > 0.0 else 1.0
+	ui.cross = maxf(pull, .001) if down else -1.0
+	ui.lock = down and _sight() != null
+	var h := hero.rig.at("handR")
 	bow.visible = true
 	bow.global_transform = Transform3D(Basis.from_euler(Vector3(w.me.look.y if pull > .05 else -.9, hero.yaw, 0)), h.origin - h.basis.y * .09) if pull > .05 else hero.rig.at("chest") * Transform3D(Basis.from_euler(Vector3(0, PI, .55)), Vector3(0, .02, .20))
+
+## Көздегіштің астында тұрған жау
+func _sight() -> WFoe:
+	var r := aim_ray()
+	var best: WFoe = null
+	var near_ := 1e9
+	for f in foes:
+		if f.alive():
+			var v: Vector3 = f.center() - r[0]
+			var along: float = v.dot(r[1])
+			var off: float = (v - r[1] * along).length()
+			if along > 0.0 and along < 70.0 and off < 1.1 * f.big + along * .02 and off < near_:
+				near_ = off
+				best = f
+	return best
 
 func _loose(k: float) -> void:
 	var r := aim_ray()
 	var to: Vector3 = r[0] + r[1] * 60.0
-	for f in foes:                           # нысанаға сәл тартады
-		if f.alive():
-			var v: Vector3 = f.center() - r[0]
-			var along: float = v.dot(r[1])
-			if along > 0.0 and along < 70.0 and (v - r[1] * along).length() < 1.3 + along * .02:
-				to = f.center()
+	var f := _sight()                        # нысанаға сәл тартады: ұшып бара жатқан жаудың алдын ала дәлдейді
+	if f:
+		to = f.center() + f.going * (f.center().distance_to(r[0]) / lerpf(34.0, 58.0, k))
 	if bot.has("aim"):
 		to = bot.aim
 	var from := hero.global_position + Vector3(0, 1.45, 0) - hero.global_basis.z * .5
@@ -827,6 +856,7 @@ func _loose(k: float) -> void:
 	add_child(n)
 	thing(n, "jebe")
 	n.global_position = from
+	n.add_child(_streak())
 	arrows.append({n = n, v = (to - from).normalized() * lerpf(34.0, 58.0, k), t = 0.0, d = 6.0 + 11.0 * k})
 	sfx("shoot")
 
@@ -845,8 +875,14 @@ func _arrows(dt: float) -> void:
 		a.n.look_at(q + a.v)
 		for f in foes:
 			if f.alive() and Geometry3D.get_closest_point_to_segment(f.center(), p, q).distance_to(f.center()) < 1.25 * f.big:
-				f.damage(a.d)
-				a.n.queue_free()
+				var at: Vector3 = Geometry3D.get_closest_point_to_segment(f.center(), p, q)
+				f.damage(a.d, a.v.normalized(), "arrow")
+				ui.hit = 1.0
+				sfx("hit", 1.5, -7)
+				Kit.burst(self, at, Color("ffe2a8"), 10, 3.5, .014)
+				a.n.get_child(a.n.get_child_count() - 1).queue_free()
+				a.n.global_position = f.center().lerp(at, .45)          # оқ денесінде қадалып қалады
+				a.n.reparent(f.rig)
 				arrows.erase(a)
 				break
 		if arrows.has(a) and (q.y < g.height(q.x, q.z) or a.t > 4.0):
@@ -891,15 +927,50 @@ func hurt(prey) -> void:
 		sfx("metal", .9)
 		q_swing = 1.0
 		return
+	if prey == hero and hp > 0 and roll > 0.0:
+		fight.clean()
 	if prey != hero or safe > 0.0 or hp <= 0:
 		return
 	hp -= 1
+	pull = 0.0
+	fight.cut = -1
 	safe = 1.1
 	ui.hearts = hp
 	ui.hurt = 1.0
 	w.me.shake = 1.4
 	sfx("hurt")
 	mark("тиді")
+
+## Виверн жерге соғылды: шаң, дүрсіл
+func slam(p: Vector3, big: float, near_: bool) -> void:
+	sfx("thud", .8 / maxf(big, .6), 0.0)
+	var d := hero.global_position.distance_to(p)
+	w.me.shake = maxf(w.me.shake, clampf(1.3 * big - d * .09, 0.0, 1.6) + (.4 if near_ else 0.0))
+	w.fx.puff(on(p.x, p.z), 1.6 * big)
+
+func fell(f: WFoe) -> void:
+	fight.stop(.12)
+	fight.slow(.5)
+	Kit.burst(self, f.center(), Color("ffd08a"), 40, 7.0, .03)
+
+func _streak() -> MeshInstance3D:                # оқтың артынан қалатын жіңішке ақ із
+	var c := CylinderMesh.new()
+	c.top_radius = .012
+	c.bottom_radius = .002
+	c.height = 2.2
+	c.radial_segments = 5
+	c.rings = 0
+	var m := mat(Color(1, .97, .9, .28))
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var n := MeshInstance3D.new()
+	n.mesh = c
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.rotation.x = -PI / 2
+	n.position.z = 1.3
+	return n
 
 func my_turn(gap: float) -> bool:
 	if not control or time < turn_t:
@@ -1046,12 +1117,14 @@ func _q_pose(_dt: float) -> void:
 			r.turn("armR", 1.10 + q, -.1, -.42)
 			r.turn("foreR", 1.05 - q)
 		"guard", "fight":
-			var k := sin(q_swing * PI)
-			r.turn("armR", .95 + 1.3 * k, -.2, .25 - .9 * k)
-			r.turn("foreR", .95 - .5 * k, 0, .1)
-			r.turn("armL", .55, 0, -.35)
-			r.turn("foreL", .9)
-			r.turn("spine", -.10, -.25 + .7 * k)
+			if q_swing > 0.0:
+				WFight.left(r, q_cut, (1.0 - q_swing) * WFight.CUTS[q_cut].tm)
+				qyrau.quick = q_swing > .3
+			else:
+				r.turn("armL", .55, 0, -.35)
+				r.turn("foreL", .9)
+				r.turn("spine", -.10, -.25)
+				WFight.grip(r, "R", Vector3(-.28, 1.06 + sin(time * 1.9) * .008, -.34), Vector3(.22, .66, -.72), 1.2)
 
 ## Сол қолын белдегі қылыштың сабына қойып тұрады: қылыш жамбаспен, қол кеудемен бұрылады, сондықтан орнын қаңқадан есептейді
 func _rest_hand(r: WRig, k: float) -> void:
@@ -1072,7 +1145,7 @@ func _people(dt: float) -> void:
 		m.foot(dt, Vector3.ZERO, false, false)
 	if qyrau == null:
 		return
-	q_swing = maxf(q_swing - dt * 2.4, 0.0)
+	q_swing = maxf(q_swing - dt / WFight.CUTS[q_cut].tm, 0.0)
 	var mode: String = qyrau.get_meta("mode")
 	var mv := Vector3.ZERO
 	var run := false
@@ -1089,8 +1162,10 @@ func _people(dt: float) -> void:
 				run = d.length() > 4.0
 			elif best.high < 2.2 and d.length() < 2.3 and q_swing <= 0.0:
 				q_swing = 1.0
-				sfx("slash")
-				best.damage(minf(2.5, best.hp - 4.0) if best.hp > 4.0 else 0.0)   # соңғы соққыны ойыншыға қалдырады
+				q_cut = (q_cut + 1) % 3
+				sfx("slash", 1.25, -8)
+				best.damage(minf(2.5, best.hp - 4.0) if best.hp > 4.0 else 0.0, d.normalized(), "ally")
+				Kit.burst(self, best.center() - d.normalized() * .6, Color("bfe2ff"), 10, 3.5, .014)   # соңғы соққыны ойыншыға қалдырады
 	if qyrau.has_meta("goal"):
 		var d := flat(qyrau.get_meta("goal") - qyrau.global_position)
 		mv = d.normalized() * minf(qyrau.get_meta("pace", .8), d.length() * 1.6) if d.length() > .3 else Vector3.ZERO
@@ -1104,7 +1179,7 @@ func _people(dt: float) -> void:
 		s.global_transform = qyrau.get_meta("drop")
 	elif mode in ["guard", "fight"]:
 		var h := qyrau.rig.at("handR")
-		s.global_transform = Transform3D(h.basis.orthonormalized() * Basis(Vector3.RIGHT, -1.25), h * Vector3(.02, -.05, 0))
+		s.global_transform = h.orthonormalized() * Transform3D(WDeep.FIST * Basis(Vector3.UP, PI / 2), WFight.PALM * Vector3(-1, 1, 1))
 	else:
 		s.global_transform = qyrau.rig.at("hips").orthonormalized() * HILT
 
@@ -1613,6 +1688,7 @@ func _gorge() -> void:
 	add_baby("shoulder")
 	_lives(3)
 	armed = true
+	fight.flame = false
 	w.me.jumps = false
 	_roosts()
 	var from := gorge(-118)
@@ -1656,8 +1732,8 @@ func _gorge() -> void:
 			noise(hero.global_position, 22.0)
 		if foes.any(func(f): return f.state == "fly") and not told.has("stone"):
 			told.stone = true
-			toast("Виверн оянды! Тышқанның оң жағы: тас лақтыр, ол тасқа қарай ұшады", 6.0)
-		var rm: bool = control and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or bot.get("stone", false)
+			toast("Виверн оянды! R: тас лақтыр, ол тасқа қарай ұшады", 6.0)
+		var rm: bool = control and (Input.is_physical_key_pressed(KEY_R) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER)) or bot.get("stone", false)
 		if rm and not _rmb:
 			_throw()
 		_rmb = rm
@@ -2009,7 +2085,7 @@ func _stream(at: Callable, L: float) -> void:
 	things.append(mi)
 
 # ================================================================ 7. Жаға
-const BOSS_HP := 110.0
+const BOSS_HP := 170.0
 func _attackers(c: Vector3, boss := false, sparked := false) -> void:
 	for f in foes:
 		f.queue_free()
@@ -2019,7 +2095,9 @@ func _attackers(c: Vector3, boss := false, sparked := false) -> void:
 		add_child(b)
 		b.begin(self, on(c.x - 26.0, c.z - 14.0), 13.0, false, 2.1)
 		b.bite.connect(hurt)
-		b.hp = BOSS_HP * .5 if sparked else BOSS_HP
+		b.life(BOSS_HP)
+		if sparked:
+			b.hp = BOSS_HP * .5
 		b.floor_hp = 0.0 if sparked else BOSS_HP * .5
 		foes.append(b)
 	for i in 1 if boss else 3:
@@ -2092,34 +2170,7 @@ func _spark(b: WFoe) -> void:
 		await frame
 	hint("")
 	control = false
-	var fl := GPUParticles3D.new()
-	fl.amount = 90
-	fl.visibility_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))
-	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3(0, .02, -1)
-	pm.spread = 6.0
-	pm.initial_velocity_min = 11.0
-	pm.initial_velocity_max = 15.0
-	pm.gravity = Vector3(0, 1.5, 0)
-	pm.angle_min = -180.0
-	pm.angle_max = 180.0
-	pm.scale_min = .7
-	pm.scale_max = 1.3
-	var sc := Curve.new()
-	sc.add_point(Vector2(0, .10))
-	sc.add_point(Vector2(1, 1))
-	var ct := CurveTexture.new()
-	ct.curve = sc
-	pm.scale_curve = ct
-	var qm := QuadMesh.new()
-	qm.size = Vector2(1.7, 1.7)
-	var fm := ShaderMaterial.new()
-	fm.shader = load("res://world/flame.gdshader")
-	qm.material = fm
-	fl.draw_pass_1 = qm
-	fl.process_material = pm
-	fl.lifetime = .85
-	fl.emitting = false
+	var fl := WFight.jet()
 	add_child(fl)
 	things.append(fl)
 	var mouth := baby.rig.at("head").origin - hero.global_basis.z * .15
@@ -2160,9 +2211,11 @@ func _spark(b: WFoe) -> void:
 	w.me.slow = 1.0
 	put(hero.global_position, b.position)
 	armed = true
+	fight.flame = true
+	fight.cool = 2.5
 	free_hands()
 	safe = 2.0
-	toast("Ол есеңгіреп қалды! Қазір ат!", 4.0)
+	toast("Ол есеңгіреп қалды! Қылышпен шап!   F: балапан от шашады", 6.0)
 
 ## Соңында: оттан алыста, қараңғыда екі гоблин тұр
 func _spy(pit: Vector3) -> void:
@@ -2210,6 +2263,7 @@ func _shore() -> void:
 	put(land, c)
 	_attackers(c)
 	_lives(5)
+	fight.flame = false
 	w.me.jumps = false
 	shot(c + Vector3(-7.0, 1.9, -4.2), c + Vector3(1.0, 1.8, .6), 52)
 	fade(0.0, 1.2)
@@ -2221,7 +2275,7 @@ func _shore() -> void:
 	armed = true
 	free_hands()
 	aim("shore")
-	toast("Тышқанның сол жағы: ұстап тұр да, жіберіп ат. Бос орын: жалтару", 8.0)
+	toast("Сол жақ батырма: қылыш.   Оң жағын ұстап тұр: садақ, сол жағымен ат.   Бос орын: жалтару", 10.0)
 	qyrau.set_meta("mode", "fight")
 	for f in foes:
 		f.prey = qyrau
@@ -2249,7 +2303,7 @@ func _shore() -> void:
 		for f in foes:
 			if f.alive() and (tgt == null or f.position.distance_to(hero.global_position) < tgt.position.distance_to(hero.global_position)):
 				tgt = f
-		if bot:
+		if bot and tgt:
 			bot.foe = tgt
 		if hp <= 0:
 			control = false
@@ -2257,6 +2311,7 @@ func _shore() -> void:
 			await fade(1.0, .8)
 			_lives(5)
 			_attackers(c, boss, sparked)
+			fight.clear()
 			put(land, c)
 			qyrau.global_position = c
 			free_hands()

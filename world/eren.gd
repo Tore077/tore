@@ -15,6 +15,8 @@ var _t := 0.0
 var extra := Callable()              # сюжет: садақ, қол созу, жату сияқты қосымша қалып
 var quick := false                  # қалып бірден ауысады: балға лезде түседі
 var talk := Callable()               # сюжет: сөйлеу мен тыңдау (world/speech.gd)
+var face = null                      # осы бұрышқа қарап тұрып жүреді (нысанаға алғанда): артқа, жанына қадам
+var _side := 0.0
 var mind := {}                       # сол сөйлеудің есте сақтағаны
 var body := ""                       # people.json ішіндегі аты
 
@@ -109,7 +111,9 @@ func foot(dt: float, dir: Vector3, run: bool, jump: bool, water := 0.0) -> void:
 	var k := 1.0 - exp(-dt * (9.0 if grounded else 1.6))
 	vel.x = lerpf(vel.x, want.x, k)
 	vel.z = lerpf(vel.z, want.z, k)
-	if dir.length() > .05:
+	if face != null:
+		yaw = lerp_angle(yaw, float(face), 1.0 - exp(-dt * 20.0))
+	elif dir.length() > .05:
 		yaw = lerp_angle(yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 10.0))
 	var n := g.normal(p.x, p.z, 1.5)
 	if grounded and p.y - g.height(p.x, p.z) < .4 and n.y < .62 and Vector2(vel.x, vel.z).dot(Vector2(n.x, n.z)) < 0:      # тым тік беткейге шыға алмайды (баспалдақ пен көпірге қатысы жоқ)
@@ -148,8 +152,16 @@ func foot(dt: float, dir: Vector3, run: bool, jump: bool, water := 0.0) -> void:
 	var v := Vector2(vel.x, vel.z).length()
 	run_k = lerpf(run_k, smoothstep(2.4, 5.4, v), 1.0 - exp(-dt * 8.0))
 	var w := clampf(v / 1.45, 0, 1.25)
+	var back := 1.0
+	var side := 0.0
+	if face != null and v > .3:
+		side = wrapf(atan2(-vel.x, -vel.z) - yaw, -PI, PI)
+		if absf(side) > PI * .58:
+			back = -1.0
+			side = wrapf(side + PI, -PI, PI)
+	_side = lerp_angle(_side, side, 1.0 - exp(-dt * 10.0))
 	if v > .1:
-		ph += dt * TAU * v / (WRig.stride(leg.x, leg.y, run_k) * w)
+		ph += back * dt * TAU * v / (WRig.stride(leg.x, leg.y, run_k) * w)
 	var br := sin(_t * 1.5)
 	var go := WRig.step(ph / TAU, run_k, w)
 	for b in go:
@@ -177,6 +189,9 @@ func foot(dt: float, dir: Vector3, run: bool, jump: bool, water := 0.0) -> void:
 		lift = lerpf(lift, maxf(lift, -.005 - cos(2.0 * ph - 1.5) * .045), run_k)
 	sink = lerpf(sink, lift, 1.0 - exp(-dt * 30.0))
 	rig.sk.position.y = sink
+	if absf(_side) > .01:                  # жамбасы жүрген жағына, кеудесі қараған жағына
+		rig.pose.hips.y += _side * .75
+		rig.pose.spine.y -= _side * .75
 	if extra.is_valid():
 		extra.call(dt)
 	finish(dt, 70.0 if quick else lerpf(16.0, 30.0, w))

@@ -70,6 +70,10 @@ func run() -> void:
 		print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad)
 		get_tree().quit(1 if bad else 0)
 		return
+	if only == "urys":
+		await _fight_pics()
+		get_tree().quit()
+		return
 	if only == "suiet":
 		await _story()
 		print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad)
@@ -128,6 +132,91 @@ func _pics(me: WPlayer) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	await pic("home")
+
+## Ұрыстың суреттері: --auto=urys --out=қалта [--only=aim,cut0,cut2,fire,leap,dive,stun,boss] [--hour=17]
+func _fight_pics() -> void:
+	w.ui.set_.auto = false
+	w.ui.set_.q = int(w.args.get("q", "1"))
+	w._settings()
+	w.to_tale("alan")
+	var t: WTale = w.tale
+	t.bot = {on = true, still = true}
+	t.ui.auto = true
+	get_viewport().disable_3d = true
+	await sec(2)
+	if w.args.has("hour"):
+		w.day.hour = float(w.args.hour)
+	var h: WEren = t.hero
+	var base := h.global_position
+	for n: String in String(w.args.get("only", "aim,cut0,cut2,fire,leap")).split(","):
+		for f in t.foes:
+			f.queue_free()
+		t.foes.clear()
+		t.fight.clear()
+		t._lives(5)
+		t.ui.tip_t = 0.0
+		t.ui.title_t = 0.0
+		t.put(base, base + Vector3(10, 0, -18))
+		t.armed = true
+		t.fight.flame = true
+		await sec(.3)
+		var fw := Vector3(-sin(h.yaw), 0, -cos(h.yaw))
+		var rt := fw.cross(Vector3.UP)
+		var big := n == "boss"
+		t.fight._call(base, 1 if big else 2, big)
+		var f: WFoe = t.foes[0]
+		var far: float = {aim = 13.0, fire = 7.0, leap = 7.5, dive = 9.0, stun = 4.0, boss = 7.5}.get(n, 2.6)
+		f.position = t.on(base.x + fw.x * far, base.z + fw.z * far)
+		f.high = 0.0
+		f.prey = h
+		f.go("rest")
+		if t.foes.size() > 1:
+			t.foes[1].position = t.on(base.x + fw.x * 20.0 + rt.x * 9.0, base.z + fw.z * 20.0 + rt.z * 9.0) + Vector3(0, 5, 0)
+			t.foes[1].go("circle")
+		w.me.look = Vector2(h.yaw, -.06)
+		match n:
+			"aim", "boss":
+				if n == "aim":
+					f.high = 3.4
+					f.position.y += 3.4
+					f.go("dive_w")
+					w.me.look.y = .06
+				t.bot.draw = true
+				await sec(.75)
+			"cut0", "cut1", "cut2":
+				await sec(.25)
+				t.fight.last = int(n.right(1)) - 1
+				t.fight.rest = 1.0
+				t.fight._begin()
+				await sec(.24 if n != "cut2" else .40)
+			"fire":
+				await sec(.2)
+				t.fight.flame = true
+				t.fight.cool = 0.0
+				t.fight._ignite()
+				get_viewport().disable_3d = false          # бөлшектер сурет салынғанда ғана қозғалады
+				await sec(.8)
+			"leap":
+				f.go("crouch")
+				await sec(.98)
+			"dive":
+				f.high = 3.4
+				f.position.y += 3.4
+				f.to_ = -fw
+				f.go("dive")
+				await sec(.25)
+			"stun":
+				f.stagger(3.0)
+				await sec(.7)
+		t.ui.tip_t = 0.0
+		get_viewport().disable_3d = false
+		for i in 3:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [w.args.get("out", "/tmp"), n])
+		get_viewport().disable_3d = true
+		print("сурет ", n, ", ", Time.get_ticks_msec() / 1000, " с")
+		t.bot.erase("draw")
 
 ## Кино әсерлері: әрқайсысының қосқышы жеке істей ме, жүгіргенде шаң шыға ма
 func _effects(me: WPlayer) -> void:
@@ -502,6 +591,16 @@ func _story() -> void:
 				said[5] += int(t.lens.shown(t.speech.who))
 				if said[4] % 12 == 0 and not t.lens.shown(t.speech.who):
 					said[6] = " [%s]" % t.lens.why(t.speech.who)
+		if from == "alan" and t.last in ["алаң бітті"]:
+			var q: Dictionary = t.fight.score
+			print("  ұрыс: ", q)
+			ok(q.cut > 4, "қылыш тиді: %d рет" % q.cut)
+			ok(q.fall > 0, "оқ тиген виверн құлады: %d рет" % q.fall)
+			ok(q.fire > 0, "балапан от шашты: %d рет" % q.fire)
+			ok(q.leap > 0, "виверн жерден қарғыды: %d рет" % q.leap)
+			ok(q.clean + q.counter > 0, "дәл жалтару %d, қайтару %d" % [q.clean, q.counter])
+			ok(Engine.time_scale > .9 or t.fight.wake.x > 0.0, "уақыт қалпына келді")
+			return
 		if w.args.has("one") and t.scene != from and t.scene != "":      # бір ғана көрініс: --one
 			ok(true, "%s өтті, %d с" % [from, n / 30])
 			ok(hidden.is_empty(), "айтылған сөздің бәрі экранда көрінді" if hidden.is_empty() else "экранда көрінбеген сөз: %s" % [hidden])
@@ -572,8 +671,15 @@ func _story() -> void:
 			var d: Vector3 = f.center() - t.hero.global_position - Vector3(0, 1.5, 0)
 			me.look = Vector2(atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
 			t.bot.aim = f.center() + Vector3(-sin(f.rotation.y), 0, -cos(f.rotation.y)) * (3.0 if f.state == "circle" else 0.0) * .25
-			t.bot.draw = t.pull < 1.0
-			t.bot.dodge = f.state == "dive" and f.prey == t.hero
+			var gap: float = WTale.flat(f.position - t.hero.global_position).length() - f.big
+			var close: bool = f.high < 1.6 * f.big and gap < 3.2 and f.state in ["ground", "stun", "rest", "hurt", "burn", "wind2"]
+			t.bot.cut = close and n % 8 < 2
+			var down: bool = f.high < 1.6 * f.big and gap < 12.0 and f.state in ["ground", "stun", "rest", "hurt", "burn", "wind2", "crouch"]
+			t.bot.draw = not down and t.pull < 1.0
+			t.bot.fire = not close and gap < 9.0 and n % 50 < 2
+			t.bot.dodge = f.state in ["dive", "leap"] and f.prey == t.hero and f.c > .3 and gap < 4.0
+			if down and gap > 1.6 and (f.state == "stun" or n % 900 < 450):
+				me.auto = Vector4(0, 1, 0, 1)
 		elif t.control and t.way != null and t.pose != "lie":
 			var to_: Vector3 = t.way
 			if w.args.has("all"):                    # барлық естелікті жинайды

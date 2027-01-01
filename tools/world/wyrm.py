@@ -5,7 +5,7 @@ FOUR: төрт аяқ пен иықтың үстінен шығатын бөле
 from common import *
 from skimage.measure import marching_cubes
 from meshio import Pack
-FOUR = __name__ != "__main__"
+FOUR = __name__ != "__main__" and not os.environ.get("EKI")          # EKI: jau.py екі аяқты негізді сұрайды
 V = lambda *a: np.array(a, "f8")
 #  сүйек: (ата-анасы, басы, ұшы)
 BONES = {"root": (None, V(0, 0, 1.2), V(0, .05, .3)), "spine": ("root", V(0, .05, .3), V(0, .12, -.7)), "chest": ("spine", V(0, .12, -.7), V(0, .25, -1.55)), "neck0": ("chest", V(0, .25, -1.55), V(0, .52, -2.2)), "neck1": ("neck0", V(0, .52, -2.2), V(0, .88, -2.8)), "neck2": ("neck1", V(0, .88, -2.8), V(0, 1.22, -3.42)), "neck3": ("neck2", V(0, 1.22, -3.42), V(0, 1.46, -4.05)), "neck4": ("neck3", V(0, 1.46, -4.05), V(0, 1.55, -4.70)), "head": ("neck4", V(0, 1.55, -4.70), V(0, 1.42, -6.20)), "jaw": ("head", V(0, 1.36, -4.85), V(0, 1.18, -6.0)),

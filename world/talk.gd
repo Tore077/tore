@@ -17,6 +17,7 @@ var queue := []
 var voice := ["", "", ""]          # қазір айтылып тұрған сөз: кім, не, көңіл күйі (world/speech.gd оқиды)
 var voice_id := 0
 var _chat_t := 0.0
+var _said := []                     # қазір жазулы тұрған қысқа сөз бен оның ұзақтығы
 var talking := false
 var asking := false
 var auto := false                   # бот: сөзді өзі айналдырады
@@ -25,6 +26,12 @@ var full := 5
 var hurt := 0.0
 var meter := {}                     # t жазуы, k мәні 0..1, band жақсы аралық, bad
 var cross := -1.0                   # садақтың тартылуы 0..1
+var lock := false                   # көздегіш жаудың үстінде
+var hit := 0.0                      # оқ тигенін білдіретін белгі
+var marks := []                     # жаудың өмір сызығы: {p, k, g, a, w, n, s} (world/fight.gd)
+var flame := -1.0                   # балапанның оты: 1 дайын, -1 көрінбейді
+var word := ""                      # «Қайтардың!» сияқты қысқа мақтау
+var word_t := 0.0
 var bars := 0.0
 var want_bars := 0.0
 var tip := ""                       # көмек пен хабар: экранның жоғарғы жағында
@@ -90,6 +97,10 @@ func say(name_: String, text: String, mood := "") -> void:
 func time_of(text: String) -> float:
 	return .6 + text.length() * .05
 
+func flash(text: String) -> void:
+	word = text
+	word_t = 1.1
+
 func big(text: String, sec: float, y := .5) -> void:
 	title = text
 	title_y = y
@@ -152,6 +163,10 @@ func tick(dt: float) -> void:
 	goal.visible = not talking and not asking and want_bars < .5
 	if not talking:
 		_chat_t -= dt
+	if chat.text != "" and not talking and want_bars >= .5:          # кино кадры сөзді бөліп кетті: оқылып үлгермесе, кейін қайта айтылады
+		if _chat_t > _said[1] * .5:
+			queue.push_front(_said[0])
+		_chat_t = 0.0
 	if _chat_t <= 0.0:
 		if chat.text != "" and not talking:
 			voice[1] = ""
@@ -161,12 +176,15 @@ func tick(dt: float) -> void:
 			chat.text = "%s: %s" % q.slice(0, 2)
 			_voice(q[0], q[1], q[2] if q.size() > 2 else "")
 			_chat_t = 1.7 + chat.text.length() * .055
+			_said = [q, _chat_t]
 	chat.visible = not talking and not asking and want_bars < .5
 	title_t = maxf(title_t - dt, 0.0)
 	if tip_t > 0.0 and want_bars < .5 and not talking:
 		tip_t -= dt
 	bars = lerpf(bars, want_bars, 1.0 - exp(-dt * 5.0))
 	hurt = maxf(hurt - dt * 1.6, 0.0)
+	hit = maxf(hit - dt * 4.5, 0.0)
+	word_t = maxf(word_t - dt, 0.0)
 	art.queue_redraw()
 
 func _paint() -> void:
@@ -202,13 +220,53 @@ func _paint() -> void:
 		if meter.has("band"):
 			art.draw_rect(Rect2(c.x - w / 2 + w * meter.band.x, c.y - 3, w * (meter.band.y - meter.band.x), 11), Color(WUi.GOLD, .40))
 		art.draw_rect(Rect2(c.x - w / 2, c.y, w * clampf(meter.k, 0, 1), 5), Color("d9653f") if meter.bad else WUi.GOLD)
-	if cross >= 0.0:
-		var c := s * .5
-		var r := lerpf(24.0, 7.0, cross)
+	if want_bars < .5 and not talking:
+		_fight(s)
+
+## Ұрыстың белгілері: жаудың сызығы, дөңгелек көздегіш, балапанның оты
+func _fight(s: Vector2) -> void:
+	for m in marks:
+		var w: float = m.w
+		var p: Vector2 = m.p - Vector2(w * .5, 0)
+		art.draw_rect(Rect2(p - Vector2(1.5, 1.5), Vector2(w + 3.0, 7.0)), Color(0, 0, 0, .55 * m.a))
+		art.draw_rect(Rect2(p, Vector2(w * m.g, 4.0)), Color(1, .93, .78, .75 * m.a))
+		art.draw_rect(Rect2(p, Vector2(w * m.k, 4.0)), Color(WUi.GOLD if m.s else Color("c8432e"), m.a))
+		if m.n != "":
+			art.draw_string_outline(ui.txt, m.p + Vector2(-150, -10), m.n, HORIZONTAL_ALIGNMENT_CENTER, 300, 19, 5, Color(0, 0, 0, .5))
+			art.draw_string(ui.txt, m.p + Vector2(-150, -10), m.n, HORIZONTAL_ALIGNMENT_CENTER, 300, 19, WUi.INK)
+	var c := s * .5
+	if cross > 0.0:
+		var r := lerpf(26.0, 9.0, smoothstep(0.0, 1.0, cross))
+		var col := WUi.GOLD if lock else WUi.INK
+		art.draw_arc(c, r, 0, TAU, 40, Color(0, 0, 0, .35), 4.0, true)
+		art.draw_arc(c, r, 0, TAU, 40, Color(col, .45 + .5 * cross), 1.8, true)
+		art.draw_circle(c, 1.9, col)
+		if cross >= 1.0:
+			for k in 4:
+				var d := Vector2.RIGHT.rotated(k * PI / 2)
+				art.draw_line(c + d * (r + 3.0), c + d * (r + 7.0), Color(col, .9), 1.8, true)
+	if hit > 0.0:
 		for k in 4:
-			var d := Vector2.RIGHT.rotated(k * PI / 2)
-			art.draw_line(c + d * r, c + d * (r + 8.0), Color(WUi.INK, .85), 2.0, true)
-		art.draw_circle(c, 1.7, WUi.INK)
+			var d := Vector2.RIGHT.rotated(k * PI / 2 + PI / 4)
+			art.draw_line(c + d * (15.0 - 4.0 * hit), c + d * (24.0 - 4.0 * hit), Color(1, 1, 1, hit), 2.4, true)
+	if word_t > 0.0:
+		var a := clampf(word_t * 3.0, 0, 1)
+		art.draw_string_outline(ui.big, Vector2(0, s.y * .36), word, HORIZONTAL_ALIGNMENT_CENTER, s.x, 30, 8, Color(0, 0, 0, .45 * a))
+		art.draw_string(ui.big, Vector2(0, s.y * .36), word, HORIZONTAL_ALIGNMENT_CENTER, s.x, 30, Color(WUi.GOLD, a))
+	if flame >= 0.0:
+		var o := Vector2(s.x - 74.0, s.y - 74.0)
+		var ready := flame >= 1.0
+		art.draw_circle(o, 29.0, Color(.02, .02, .03, .50))
+		art.draw_arc(o, 29.0, 0, TAU, 48, Color(WUi.INK, .22), 2.0, true)
+		art.draw_arc(o, 29.0, -PI / 2, -PI / 2 + TAU * clampf(flame, 0, 1), 48, Color("ff9a3c") if ready else Color(WUi.INK, .65), 3.0, true)
+		var f := Color("ffb04a") if ready else Color(WUi.INK, .35)
+		var q := 1.0 + (sin(Time.get_ticks_msec() * .006) * .05 if ready else 0.0)
+		var pts := PackedVector2Array()
+		for v in [[0, -17], [6, -8], [9, 0], [9, 7], [5, 13], [0, 15], [-5, 13], [-9, 7], [-8, 1], [-4, -3], [-3, -10]]:
+			pts.append(o + Vector2(v[0], v[1]) * q)
+		art.draw_colored_polygon(pts, f)
+		art.draw_string_outline(ui.txt, o + Vector2(-20, 47), "F", HORIZONTAL_ALIGNMENT_CENTER, 40, 18, 5, Color(0, 0, 0, .5))
+		art.draw_string(ui.txt, o + Vector2(-20, 47), "F", HORIZONTAL_ALIGNMENT_CENTER, 40, 18, WUi.INK)
 
 ## Жұмылып бара жатқан қабақ: үстінен де, астынан да иілген қараңғы шет түседі
 func _lids(s: Vector2) -> void:

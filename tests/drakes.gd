@@ -46,6 +46,7 @@ func _studio(out: String, only: String, e: Environment) -> void:
 		if n.begins_with("bala"):                 # балапан сюжеттегідей: басы 1.7 есе үлкен
 			b.setup(g, "bala", "ulan" if n == "balaulan" else "hero", 1.0)
 			b.rig.sk.set_bone_pose_scale(b.rig.id.head, Vector3.ONE * WBeast.CUTE)
+		elif n in ["wyvern", "boss"]: b.setup(g, "wyrm", n, 1.0)
 		else: b.setup(g, "drake", n, 1.0)
 		if "--rough" in OS.get_cmdline_user_args():          # жеңіл денесін ғана: пішінін тез көруге
 			b.rig.mesh.visible = false

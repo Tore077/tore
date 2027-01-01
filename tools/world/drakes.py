@@ -15,7 +15,7 @@ def load(name):
     for s in _idx[name]["s"]:
         g = lambda k, t, w, n=s["v"]: np.frombuffer(_raw, t, n * w, s[k]).reshape(n, w).copy(); o[s["m"]] = [g("p", "<f4", 3).astype("f8"), g("n", "<f4", 3).astype("f8"), g("u", "<f4", 2), g("c", "<f4", 4), np.frombuffer(_raw, "<i4", s["ni"], s["i"]).reshape(-1, 3).copy(), g("b", "<i4", 4), g("w", "<f4", 4)]
     return o
-LONG = {"spine": 1.7, "root": 1.3}          # алдыңғы мен артқы аяғының арасы: екі аяқты негізден ұзынырақ
+LONG = {} if os.environ.get("EKI") else {"spine": 1.7, "root": 1.3}          # алдыңғы мен артқы аяғының арасы: екі аяқты негізден ұзынырақ
 class Warp:
     """Әр сүйекке (x, y, z) созылуын береміз, балалары соңынан ереді."""
     def __init__(s, k):
@@ -331,7 +331,7 @@ def build(kind, lod):
         if eye: s = np.sign(p[:, :1]); o = V(.255, 1.660, -5.10); p = n * eye[1] + np.concatenate([s * eye[0][0], s * 0 + eye[0][1], s * 0 + eye[0][2]], 1)
         out.append(("eye", w.t("head", p), n, u, c, i, b, wt))
     p, b, wt = out[0][1], out[0][6], out[0][7]; belly = -float(p[np.isin(b[np.arange(len(b)), wt.argmax(1)], (rig.i["root"], rig.i["chest"], rig.i["spine"]) if "spine" in rig.i else (rig.i["root"], rig.i["chest"])), 1].min())          # жатқанда жерге тиетін жері
-    def low(L): return -min(float(x[1][m, 1].min()) for x in out if x[0] in ("skin", "horn") for m in [np.isin(x[6][np.arange(len(x[6])), x[7].argmax(1)], [rig.i[n + K] for n in L for K in "LR"])] if m.any())
+    def low(L): return -min((float(x[1][m, 1].min()) for x in out if x[0] in ("skin", "horn") for m in [np.isin(x[6][np.arange(len(x[6])), x[7].argmax(1)], [rig.i[n + K] for n in L for K in "LR" if n + K in rig.i])] if m.any()), default=0.)
     return out, rig, (low(LEG), belly, low(FRONT))          # артқы табаны, бауыры, алдыңғы табаны ортасынан қанша төмен
 def shrine(pk):
     """Ғибадат орнының тастары: тік тас, айдаһар басты баған, қақпа."""

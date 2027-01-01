@@ -47,6 +47,12 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 		belly = WMesh.info("drake")[look + "_0"].belly
 		fold = WDragon.folded(rig)
 		_plan(look)
+	elif look in ["wyvern", "boss"]:       # жау виверн: екі аяқты (tools/world/jau.py)
+		rig.build("jau", "jau_0", WLook.jau(look == "boss"), "jau_1", clampf(70.0 * s, 24.0, 80.0))
+		foot = WMesh.info("jau").jau_0.foot
+		belly = WMesh.info("jau").jau_0.belly
+		fold = WDragon.folded(rig)
+		_plan("")
 	elif wyrm:
 		rig.build("wyrm", "wyrm_0", WLook.wyrm(look), "wyrm_1")
 		fold = WDragon.folded(rig)

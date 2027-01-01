@@ -101,6 +101,18 @@ static func bala(k: String) -> Dictionary:
 	m.eye.set_shader_parameter("slit", .30)
 	return m
 
+## Жау виверн: шаңға оранған тот түсті терісі, жыртық қанаты. Басшысының қабыршағының арасынан от көрінеді.
+static func jau(boss: bool) -> Dictionary:
+	var m := wyrm("wyvern")
+	m.eye = other("eye", {iris = Color(1.0, .55, .10) if boss else Color(.95, .80, .18), glow = 1.3 if boss else .8})
+	var p := {tone = Color(.155, .072, .050), under = Color(.40, .27, .18), accent = Color(.052, .036, .036), worn = Color(.46, .27, .17), deep = Color(.014, .007, .006), grain = .85, wear = .70, rough = .56, gloss = .45, sheen = .18, fold = .6, dust = Color(.30, .21, .14), dusty = .35}
+	if boss:
+		p.merge({tone = Color(.062, .038, .038), under = Color(.24, .085, .045), accent = Color(.022, .016, .018), worn = Color(.30, .13, .085), rough = .46, hot = Vector3(2.6, .38, .03), dusty = .1}, true)
+	m.skin = hide(p)
+	m.horn = horn(Color(.055, .045, .040), Color(.46, .38, .28) if not boss else Color(.44, .28, .18), .5)
+	m.web = other("web", {tone = Color(.20, .070, .046) if not boss else Color(.13, .032, .024), thru = Color(1.0, .40, .16) if not boss else Color(1.0, .24, .05), vein = Color(.05, .014, .010), film = 1.0, torn = .85})
+	return m
+
 static func hide(p: Dictionary) -> ShaderMaterial:
 	p.pic = load("res://world/data/qabyr.webp")
 	return other("hide", p)

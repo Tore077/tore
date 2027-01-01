@@ -238,5 +238,5 @@ def main():
     for w in only:
         pk.keep(f"part_{w}", [])
         for x in ("dat", "json"): (DATA / f"part_{w}.{x}").unlink()
-    pk.save("people"); say("дайын", round((DATA / "people.dat").stat().st_size / 1e6, 1), "МБ", round(sum(f.stat().st_size for f in OUT.glob("*.webp")) / 1e6, 1), "МБ сурет")
+    pk.save("people"); import qol; qol.main(); say("дайын", round((DATA / "people.dat").stat().st_size / 1e6, 1), "МБ", round(sum(f.stat().st_size for f in OUT.glob("*.webp")) / 1e6, 1), "МБ сурет")
 if __name__ == "__main__": main()

@@ -96,6 +96,16 @@ func reach(side: String, to: Vector3, roll := 0.0, pole := Vector3(.45, -1, .30)
 	pose["fore" + side] = q.inverse() * Quaternion(ax, (a + u * l - e).normalized()) * half
 	pose["hand" + side] = half
 
+## Алақанын жұмады: k 0 ашық, 1 зат ұстап тұр (сүйектері: tools/world/qol.py)
+func curl(side: String, k: float, thumb := 1.0) -> void:
+	if not id.has("kn" + side):
+		return
+	var e := -1.0 if side == "L" else 1.0
+	turn("kn" + side, 0, 0, e * .95 * k)
+	for i in 4:
+		turn("f%d%s" % [i, side], 0, 0, e * (.80 + .07 * i) * k)
+	turn("th" + side, -.25 * k * thumb, 0, e * .55 * k * thumb)
+
 ## k: қаншалық тез жаңа қалыпқа келеді (0..1)
 func flush(k := 1.0) -> void:
 	for b in pose:
