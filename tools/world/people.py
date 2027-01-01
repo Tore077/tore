@@ -206,6 +206,16 @@ def take(r, O, goal=None, bare=(.155, .115), face={}):
 # Гүлімайдың шашы. ALTYN (иесі, 2027-01-02): жайылған, түбі қара қоңыр, ұшы алтын. Бұрынғысы (көк, желкеде байланған) керек болса: KOK=1 python3 tools/world/people.py qyrau
 if os.environ.get("KOK") != "1":
     WHO["qyrau"]["ends"] = [(0, (.040, .023, .014)), (.20, (.075, .042, .022)), (.45, (.25, .145, .066)), (.72, (.50, .33, .16)), (1, (.64, .46, .25))]; WHO["qyrau"]["brow_c"] = (.060, .036, .022); WHO["qyrau"]["wear"]["hair"] = (WHO["qyrau"]["wear"]["hair"][0], (.42, .42, .42), .5, 0)
+def scar(S, top=(.0345, 1.6410), end=(.0425, 1.6195), wd=.0019):
+    """Қасты кесіп өткен ескі тыртық: терінің үстіне жатқан жіңішке жолақ, беттің қимылымен бірге қозғалады. Керек болмаса: WHO["qyrau"]["scar"] = False"""
+    kr = lambda a, b: a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]; q = next(q for q in S if q[0] == "skin"); p, T = q[1].astype("f8"), q[5]; c = p[T]; k = (np.linalg.norm(c.mean(1)[:, :2] - np.mean([top, end], 0), axis=1) < .03) & (c[:, :, 2].mean(1) < p[:, 2].min() + .09); T, c = T[k], c[k]
+    t = np.linspace(0, 1, 15); A_, B_ = np.array(top), np.array(end); d = (B_ - A_) / np.linalg.norm(B_ - A_); s_ = np.array([-d[1], d[0]]); mid = A_ + (B_ - A_) * t[:, None] + s_ * (.0016 * np.sin(t * np.pi) + .0004 * np.sin(t * 19))[:, None]; w = wd * (.25 + .75 * np.sin(np.pi * t) ** .6) * (1 + .25 * np.sin(t * 23)); xy = (mid[:, None] + s_ * (w[:, None] * np.array([-.5, 0, .5]))[..., None]).reshape(-1, 2)
+    a, b, e = c[:, 0, :2], c[:, 1, :2], c[:, 2, :2]; ar = kr(b - a, e - a); out = []
+    for m in xy:
+        u = np.stack([kr(b - m, e - m), kr(e - m, a - m), kr(a - m, b - m)], 1) / np.where(np.abs(ar) < 1e-12, 1e-12, ar)[:, None]; h = np.where(u.min(1) > -1e-6)[0]; i = h[np.argmin((u[h] * c[h][:, :, 2]).sum(1))]; out.append((T[i], u[i]))
+    I, U_ = np.stack([o[0] for o in out]), np.stack([o[1] for o in out]); mix = lambda v: (v[I] * U_[..., None]).sum(1); n = sew.UN(mix(q[2].astype("f8"))); lift = np.tile([.0002, .0011, .0002], len(t)); side = np.tile([-1., 0, 1.], len(t))[:, None] * np.array([s_[0], s_[1], 0.]); near = I[np.arange(len(I)), U_.argmax(1)]
+    V = mix(p) + n * lift[:, None]; F = sew.grid(3, len(t)); N = sew.UN(n + side * .55); return [["scar", V, N, mix(q[3]), mix(q[4]), sew.wind(V, N, F), q[6][near], q[7][near], None, mix(q[9])]]
+WHO["qyrau"]["scar"] = True          # қасындағы ескі тыртық: Claude-тың ұсынысы, иесі растаған жоқ
 def build(pk, who, J):
     J = {**J, "talk": True}; import hashlib, pickle; qor = os.environ.get("ADAM_QOR"); f = pathlib.Path(qor or "/tmp") / (hashlib.md5(repr([J["m"], J["t"], J["skin"], J["eye"], J["brow"], *([J["lash"]] if "lash" in J else []), {k: q[0] for k, q in J["wear"].items()}]).encode()).hexdigest() + ".pkl")          # ADAM_QOR: денесі өзгермесе, дайынын алады (шапан, сауыт, түс сынағанда)
     if qor and f.exists(): S, bones, feet = pickle.loads(f.read_bytes())
@@ -231,6 +241,7 @@ def build(pk, who, J):
         if "braid" in c_:
             hp = [q for q in S if q[0] == "hair"][0][1]; hb = hp[hp[:, 2] > np.percentile(hp[:, 2], 60)]; y0 = hb[:, 1].min() + .05; z0 = hp[np.abs(hp[:, 1] - y0) < .02][:, 2].max() - .02; mid = P0_[:, P0_.shape[1] // 2]; mid = mid[np.argsort(mid[:, 1])]; ys = np.linspace(y0, c_["braid"], 14); zc = np.interp(ys, mid[:, 1], mid[:, 2]) + .062 + .045 * sew.SM(1.18, 1.34, ys); z = np.maximum(zc, z0 + (ys - y0) * -.12); z[0] = z0; z[1] = max(z0, z[1] - .02)
             S += sew.braid(np.stack([ys * 0, ys, z], 1), NI, r0=.029, r1=.017, amp=.026, pitch=.135); col = J["wear"]["hair"][1]; sew.strands(OUT / f"{who}_braid.webp", col, (512, 256), seed=4, tuft=False); sew.strands(OUT / f"{who}_tuft.webp", col, (512, 256), n=110, seed=6); mats["braid"] = dict(t=f"{who}_braid", k="hair", r=.5); mats["tuft"] = dict(t=f"{who}_tuft", k="hair", r=.6); mats["tie"] = dict(t=f"{who}_braid", k="hair", r=.6, c=[.42, .26, .16])
+    if J.get("scar"): S += scar(S); mats["scar"] = dict(mats["skin"], r=.40, c=[1.02, .88, .86])
     pk.add(who, S, bones=bones, mats=mats, cloak={k: v for k, v in J.get('cape', {}).items() if k in ('tone', 'lining', 'trim')}, h=round(float(max(q[1][:, 1].max() for q in S)), 3)); hi = max(q[1][:, 1].max() for q in S); say(who, f"бойы {hi:.2f} м", {q[0]: len(q[5]) for q in S}, "үшбұрыш", sum(len(q[5]) for q in S))
 def main():
     """Әр адам бөлек процесте (төртеуі қатар), сосын бір жинаққа біріктіріледі: python3 people.py [eren,kid]"""

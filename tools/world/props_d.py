@@ -291,6 +291,15 @@ def column(i):
         return (c * R_, y + (.012 * P2(c * 3 + q, s * 3) if j < n - 1 else 0), -s * R_)
     yy = np.concatenate([yy, [1.0]])[:n + 1]; k.sheet(f, n, m, "rock", out="r"); return k
 variants("col", column, 4)
+def spire(i):
+    """Грифон құзының алып бағанасы: радиусы 24 м, биіктігі 110 м. Жарылған кесектен, белдеу-белдеу қабатты (places.py ішіндегі pillars)."""
+    k = Kit(620 + i); q = 53. * i; R_ = np.random.default_rng(40 + i); bx, bz = R_.uniform(-5, 5, 2)
+    def fn(P):
+        y = P[..., 1]; h = np.clip(y / 110, 0, 1); x, z = P[..., 0] - bx * np.sin(h * 2.6 + i), P[..., 2] - bz * np.sin(h * 2.1 + i * 2); a = np.arctan2(z, x)
+        r_ = 20.5 + 9 * np.clip(.30 - h, 0, 1) ** 1.1 * 2.2 - 3.4 * np.sin(np.pi * np.clip(h * 1.15 - .12, 0, 1)) + 1.9 * np.sin(a * 3 + i * 1.7) + 1.1 * np.sin(a * 5 + i * 2.9 + h * 2) + 1.3 * np.sin(y * .21 + fbm3(P + q, .02, 2, 300 + i) * 7)
+        d = np.hypot(x, z) - r_ + fbm3(P + q, .035, 4, 310 + i) * 8.0; return np.maximum(d, y - 108 + fbm3(P * V(1, 0, 1) + q, .05, 3, 320 + i) * 9) * .8
+    cliff(k, fn, (-38, -12, -38), (38, 116, 38), 1.05, 16000, (.94, .92, .88), 330 + i, 2.1, out=(.45, .18)); return k
+variants("qada", spire, 4)
 @part
 def echo():                                 # Жаңғырық қақпасы: табиғи тас доға
     k = Kit(222)

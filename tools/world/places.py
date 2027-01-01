@@ -337,7 +337,7 @@ def pillars():
         X, Z = x * 10 - 16500, z * 10 - 8000; R_ = rad * 10 * .80; h = np.array([hgt(X + math.sin(a) * R_, Z + math.cos(a) * R_) for a in np.linspace(0, 6.28, 9)]); b = float(h.min()) - 3
         if h.max() < 1: continue
         if min(np.hypot(x - p["at"][0], z - p["at"][1]) - (p.get("r") or 2) for p in PL.values()) < rad + 1.5: continue
-        H_ = (70 + 120 * r.random() ** 1.3) * (.55 + rad / 7.5) + (h.max() - h.min()) * .6; s.put(f"col{r.integers(0, 4)}", X, Z, r.uniform(0, 360), (R_, H_, R_), y=b, col=jit(r, .06)); T.append((X, b + H_, Z, R_))
+        H_ = (70 + 120 * r.random() ** 1.3) * (.55 + rad / 7.5) + (h.max() - h.min()) * .6; s.put(f"qada{r.integers(0, 4)}", X, Z, r.uniform(0, 360), (R_ / 22, H_ / 110, R_ / 22), y=b, col=jit(r, .06)); T.append((X, b + H_, Z, R_))
     q = Site("jelua", R=300); near = sorted(T, key=lambda t: math.hypot(t[0] - q.cx, t[2] - q.cz)); n = 0
     for X, Y, Z, R_ in near[:16]:
         for j in range(r.integers(2, 5)): a = r.uniform(0, 6.283); x, z = q.loc(X + math.sin(a) * (R_ * .92 + 4.4), Z + math.cos(a) * (R_ * .92 + 4.4)); q.put("hangn", x, z, r.uniform(0, 360), r.uniform(.8, 1.25), y=Y - r.uniform(2, 9)); n += 1

@@ -12,13 +12,13 @@ void fragment() {
 	if (hide > .5) discard;
 	c.rgb *= COLOR.a * (.70 + .30 * COLOR.a);          // астыңғы тұтамдар күңгірт
 	ALPHA = clamp(c.a * (1. + lod * mix(.30, .70, shine)), 0., 1.); ALPHA_SCISSOR_THRESHOLD = .45;          // алыста шаш сиреп кетпесін
-	vec3 n = normalize(NORMAL); if (!FRONT_FACING) n = -n; ALBEDO = c.rgb * tint * mix(.55, 1., clamp(dot(n, VIEW) * 1.4, 0., 1.)); NORMAL = normalize(n + VIEW * .25); ROUGHNESS = rough; SPECULAR = .25; BACKLIGHT = c.rgb * tint * .2;
-	vec3 q1 = dFdx(VERTEX), q2 = dFdy(VERTEX); vec2 d1 = dFdx(UV), d2 = dFdy(UV); vec3 b = cross(q2, n) * d1.y + cross(n, q1) * d2.y; lock_ = b / max(length(b), 1e-9); float l = dot(c.rgb, vec3(.33)); lock_ = normalize(lock_ + n * (l / max(dot(texture(pic, UV, 5.).rgb, vec3(.33)), .02) - 1.) * .12);
+	vec3 n = normalize(NORMAL); if (!FRONT_FACING) n = -n; ALBEDO = c.rgb * tint * mix(.55, 1., clamp(dot(n, VIEW) * 1.4, 0., 1.)); NORMAL = normalize(n + VIEW * .25); ROUGHNESS = mix(rough, .78, shine); SPECULAR = mix(.25, .10, shine); BACKLIGHT = c.rgb * tint * .2;
+	vec3 q1 = dFdx(VERTEX), q2 = dFdy(VERTEX); vec2 d1 = dFdx(UV), d2 = dFdy(UV); vec3 b = cross(q2, n) * d1.y + cross(n, q1) * d2.y; lock_ = b / max(length(b), 1e-9); float l = dot(c.rgb, vec3(.33)); lock_ = normalize(lock_ + n * (l / max(dot(texture(pic, UV, 5.).rgb, vec3(.33)), .02) - 1.) * mix(.12, .24, shine));
 }
 // Шаштың жылтыры талды көлденең кеседі (Каджия мен Кэй): дөңгелек дақ емес, жолақ болып жүреді
 void light() {
 	float nl = dot(NORMAL, LIGHT); DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR * clamp((nl + .25) / 1.25, 0., 1.) / PI;
 	vec3 h = normalize(LIGHT + VIEW), a = normalize(lock_ - NORMAL * .10), b = normalize(lock_ + NORMAL * .14); float x = dot(a, h), y = dot(b, h), k = smoothstep(-.1, .5, nl); vec3 sh = LIGHT_COLOR * ATTENUATION * k * (1. - rough * .6);
 	if (shine < .5) SPECULAR_LIGHT += sh * pow(max(dot(NORMAL, h), 0.), 22.) * .016;
-	else SPECULAR_LIGHT += sh * (pow(max(1. - x * x, 0.), 60.) * .045 + pow(max(1. - y * y, 0.), 12.) * .20 * ALBEDO);
+	else SPECULAR_LIGHT += sh * (pow(max(1. - x * x, 0.), 46.) * (.010 + .030 * dot(ALBEDO, vec3(.33))) + pow(max(1. - y * y, 0.), 12.) * .20 * ALBEDO);
 }
