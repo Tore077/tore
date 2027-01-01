@@ -88,5 +88,5 @@ def main():
     for j, (k, w, h, l) in enumerate(CARD): c, al, n = shoot(w, h, l, 5 + j); put(c, al, n[..., 0], 1 - n[..., 2], np.ones((N, N)), np.full((N, N), .8)); pk.idx["#" + k] = dict(s=[], layer=8 + j, w=w, h=h, tri=0); say(k, round(float((al > .5).mean()), 2))
     for l in range(16): pk.idx.setdefault("mean", []).append(mean[l])
     pk.save("turf"); g = lambda Q: np.vstack([np.hstack(Q[i:i + 4]) for i in range(0, 16, 4)])
-    for n, Q, q in (("turf", A, 90), ("turf_n", B, 86)): Image.fromarray(g(Q), "RGBA").save(DATA / f"{n}.webp", quality=q, alpha_quality=90, method=4, exact=True); say(n, round((DATA / f"{n}.webp").stat().st_size / 1e6, 1))
+    for n, Q, q in (("turf", A, 90), ("turf_n", B, 86)): (Image.fromarray(g(Q), "RGBA") if n == "turf" else Image.fromarray(g(Q)[..., :3])).save(DATA / f"{n}.webp", quality=q, alpha_quality=90, method=4, exact=True); say(n, round((DATA / f"{n}.webp").stat().st_size / 1e6, 1))
 if __name__ == "__main__": main()
