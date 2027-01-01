@@ -50,16 +50,16 @@ func tick(dt: float) -> void:
 	e.tonemap_exposure *= 1.0 + shade * .70 * day
 	e.ambient_light_energy *= 1.0 + shade * .75 * day
 	# жапырақтан шағылған жарық аспандай көк емес, жасыл-сары
-	e.ambient_light_sky_contribution = lerpf(.62, .24, shade * day)
+	e.ambient_light_sky_contribution = lerpf(lerpf(.62, .78, w.day.grim), .24, shade * day)
 	e.ambient_light_color = e.ambient_light_color.lerp(Color(.62, .62, .43), shade * day * .8)
 	var low: float = 1.0 - smoothstep(.10, .55, w.day.high)            # күн төмен тұрса, сәуле ұзын
 	var clear: bool = w.day.murk < .002 and w.day.dream < .5                # қою тұман мен түсте сәуле де, шаң да жоқ
 	var r: bool = on.rays and on.get("high", true) and not w.inside and up < 160.0 and clear
 	e.volumetric_fog_enabled = r
 	if r:
-		e.volumetric_fog_density = lerpf(.0012 + low * .0022, .017, shade) * (1.0 - smoothstep(60.0, 160.0, up))
-		w.day.sun.light_volumetric_fog_energy = lerpf(1.0, 3.0, shade) * (1.0 + low * .6)
-	motes.visible = on.dust and up < 40.0 and day > .2 and w.day.gloom < .6 and not w.inside and clear
+		e.volumetric_fog_density = lerpf(.0012 + low * .0022, .0095, shade) * (1.0 - smoothstep(60.0, 160.0, up))
+		w.day.sun.light_volumetric_fog_energy = lerpf(1.0, 2.3, shade) * (1.0 + low * .6)
+	motes.visible = on.dust and up < 40.0 and day > .2 and w.day.gloom < .6 and w.day.wet < .3 and not w.inside and clear
 	if motes.visible:
 		var m := motes.material_override as ShaderMaterial
 		m.set_shader_parameter("amount", lerpf(.25 + low * .35, 1.0, shade))
@@ -68,7 +68,8 @@ func tick(dt: float) -> void:
 	film.visible = on.film
 	if on.film:
 		var fm: ShaderMaterial = film.get_child(0).material
-		fm.set_shader_parameter("warm", low * day * (1.0 - w.day.gloom))
+		fm.set_shader_parameter("grim", w.day.grim * day)
+		fm.set_shader_parameter("warm", low * day * (1.0 - w.day.gloom) * (1.0 - w.day.grim))
 		fm.set_shader_parameter("night", 1.0 - day)
 	# диалог кадрында фон сәл бұлдырайды: көз сөйлеп тұрған адамда қалады
 	var t = w.tale

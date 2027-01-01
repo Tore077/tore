@@ -1,6 +1,7 @@
 // Барлық шейдерге ортақ: биіктік, күн көлеңкесі, бұлт көлеңкесі.
 global uniform vec4 sun_dir;        // xyz күнге қарай, w: күн бұрышы 0..pi (түнде теріс)
 global uniform vec4 wind;           // xy бағыт, z күш, w уақыт
+global uniform float damp;          // жаңбырдан кейінгі ылғал: 0 құрғақ, 1 су-су
 const vec2 WORLD = vec2(33000., 16000.);
 vec2 world_uv(vec2 w) { return w / WORLD + .5; }
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -9,6 +10,8 @@ float sun_open(vec2 lm) {           // таудың көлеңкесі: күн �
 	float t = sun_dir.w; if (t < 0.) return 1.;
 	return t < 1.5708 ? smoothstep(-.03, .035, t - lm.x * 1.5708) : smoothstep(-.03, .035, (3.14159 - t) - lm.y * 1.5708);
 }
+// Жапырақ арасынан түскен күннің дағы: жел соққанда ақырын жылжиды. Көлеңке картасы орманда тұтас қара болып кетеді, сондықтан дақты өзіміз саламыз
+float dapple(vec3 w) { vec3 s = sun_dir.xyz; vec2 p = w.xz - s.xz / max(s.y, .25) * w.y * .9 + sin(wind.w * vec2(.7, .53) + w.zx * .05) * .16; float n = vnoise(p / 2.9) * .5 + vnoise(p / 1.15 + 5.) * .32 + vnoise(p / .46 + 9.) * .18; return smoothstep(.56, .68, n) * smoothstep(.10, .35, s.y); }
 float cloud_shade(vec2 w) { vec2 p = w / 1900. + wind.xy * wind.w * .012; float n = vnoise(p) * .55 + vnoise(p * 2.3 + 7.) * .3 + vnoise(p * 5.1 + 3.) * .15; return 1. - smoothstep(.50, .68, n) * .62; }
 // Қанық стиль. vivid: реңкін сақтап, қанықтығын көтереді. lush: зәйтүн түсті шөпті таза жасылға бұрады, алтын дала мен құмға тимейді.
 // Тау қабаттары: ашық пен қою жолақ, арасында сұр қабат, тік қабырғада су аққан дақ. y дүние биіктігі, up нормальдің y-і.

@@ -3,6 +3,6 @@ const vec4 TINT[10] = { vec4(1., 1., 1., 0.), vec4(.62, .70, .52, 0.), vec4(.52,
 vec3 leaf_tint(vec3 c, float id, float r) {
 	vec4 t = TINT[clamp(int(id + .5), 0, 9)]; float l = dot(c, vec3(.35, .55, .1));
 	vec3 o = max(mix(mix(vec3(l), c, 1.22) * t.rgb, mix(vec3(l), vec3(l) * t.rgb * 1.9, 1.18), t.a), vec3(0.));
-	float g = smoothstep(.0, .30, (o.g - o.r) / max(o.g, .001)); o = mix(o, dot(o, vec3(.30, .59, .11)) * vec3(.60, 1.24, .30), g * .52);      // сарғыш жасыл емес, қою жасыл; гүлдеген мен күзгі ағашқа тимейді
-	return o * mix(.68, 1.06, r);
+	float g = smoothstep(.0, .30, (o.g - o.r) / max(o.g, .001)); o = mix(o, dot(o, vec3(.30, .59, .11)) * vec3(.68, 1.15, .36), g * .52);      // сарғыш жасыл емес, қою жасыл; гүлдеген мен күзгі ағашқа тимейді
+	float q = fract(r * 7.31); return o * mix(.58, 1.14, r) * mix(vec3(1.22, 1.02, .78), vec3(.88, 1., .90), q);          // бірі сарғыш, бірі көкшіл, бірі қою: орман бір түсті болып көрінбейді
 }

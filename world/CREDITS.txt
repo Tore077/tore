@@ -26,10 +26,23 @@
   available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0
   International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
+Нағыз фотодан алынған жер, жартас, үй материалдары мен өсімдік, тас модельдері:
+  Poly Haven, CC0 (https://polyhaven.com/license). Кішірейтіліп, түсі осы әлемге бейімделіп қайта жиналған.
+  Жер мен жартас (tools/world/photo.py): leafy_grass, sparse_grass, withered_grass, forest_leaves_02, brown_mud_leaves_01,
+    dry_ground_rocks, rocks_ground_01, coast_sand_01, snow_02, rock_face_03, cliff_side, rock_boulder_dry, marble_cliff_03,
+    aerial_rocks_02, dark_rock_02, burned_ground_01.
+  Тас пен түбір модельдері (tools/world/scan.py): namaqualand_cliff_01, namaqualand_cliff_02, rock_face_01, rock_face_02, boulder_01,
+    namaqualand_boulder_02, namaqualand_boulder_03, namaqualand_boulder_04, rock_moss_set_01, rock_moss_set_02, tree_stump_01,
+    tree_stump_02, dead_tree_trunk, dead_tree_trunk_02, root_cluster_01.
+  Шөп пен гүл модельдері (tools/world/turf.py): grass_medium_01, grass_medium_02, celandine_01, dandelion_01, fern_02, nettle_plant,
+    periwinkle_plant, shrub_02, shrub_03, weed_plant_02, wild_rooibos_bush.
+  Үйдің қабырғасы мен шатыры (tools/world/walls_photo.py): thatch_roof_angled, castle_wall_slates, medieval_wall_02, old_planks_02,
+    grey_roof_tiles_02, plastered_stone_wall.
+
 Қозғалтқыш:
   Godot Engine 4.4.1, MIT лицензиясы. https://godotengine.org/license
 
-Қалғанының бәрі (жер, теңіз, аспан, айдаһар, жаратылыстар, үйлер, текстуралар, дыбыстар, карта)
+Қалғанының бәрі (жердің пішіні, теңіз, аспан, айдаһар, жаратылыстар, үйлердің пішіні, дыбыстар, карта)
 осы жобаның tools/ ішіндегі бағдарламаларымен жасалған.
 
 ------------------------------------------------------------------------

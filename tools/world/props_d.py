@@ -224,7 +224,11 @@ def ungir():
     v, n, t = carve(fn, (-46, -7, -56), (46, 34, 30), 1.05, 17000); k.mesh(v, n, t, "rock", (.78, .80, .84))
     with k.at(0, 0, -19): nest_(k, 6.2, 1.7, 90, 3); [eggs(k, s * 1.15, .75, .2 * s, yaw=30 * s) for s in (-1, 1)]
     for i in range(16): a = r.uniform(0, 6.28); _rock(k, math.cos(a) * r.uniform(9, 14), -.2, -17 + math.sin(a) * r.uniform(8, 13), r.uniform(.4, 1.5), i, "rock", (.75, .77, .8), (1.1, .8, 1))
-    for i in range(12): x, z = r.uniform(-11, 11), r.uniform(-30, -8); y = 15 - (abs(x) / 11) ** 2 * 6 - ((z + 17) / 17) ** 2 * 4; l = r.uniform(1, 3.4); k.tube([(x, y + 3, z), (x, y - l * .4, z), (x, y - l, z)], [.7, .3, .02], 7, "rock", (.75, .77, .8))
+    for i in range(26):          # төбеден салбыраған тас: бір ине емес, түптері қосылған шоғыр, бойы толқынды
+        x, z = r.uniform(-11, 11), r.uniform(-30, -8); y = 15 - (abs(x) / 11) ** 2 * 6 - ((z + 17) / 17) ** 2 * 4
+        for j in range(r.integers(2, 6)):
+            u, w = (x, z) if j == 0 else (x + r.uniform(-1.3, 1.3), z + r.uniform(-1.3, 1.3)); l = r.uniform(1.2, 3.8) * (1 if j == 0 else .62); R = (.30 + .12 * l) * r.uniform(.8, 1.15); q = np.linspace(0, 1, 9); lx, lz = r.uniform(-.12, .12, 2); f = r.uniform(0, 6)
+            k.tube([(u + lx * t * l, y + 2.6 - (l + 2.6) * t, w + lz * t * l) for t in q], [max(.012, R * (1 - t) ** 1.25 * (1 + .13 * math.sin(t * 17 + f) + .07 * math.sin(t * 41 + f))) for t in q], 9, "rock", np.array((.75, .77, .80)) * r.uniform(.86, 1.08))
     k.lamps += [(5, 13, -22, .75, .85, 1., 4.), (0, 2.5, -17, 1., .72, .42, 2.0)]; return k
 def eggs(k, x, y, z, yaw=0, tint=(.62, .46, .40)):
     with k.at(x, y, z, yaw=yaw, roll=14): k.lathe([(math.sin(a) * .62 * (1 - .12 * math.cos(a)), .85 - math.cos(a) * .86) for a in np.linspace(0, np.pi, 14)], 20, "scales", tint)

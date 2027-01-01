@@ -22,6 +22,7 @@ var close := 56.0
 var near_sets := {}                 # "oak0_0" -> MultiMeshInstance3D
 var shade_sets := {}                # "oak0" -> көлеңке ғана түсіретін жеңіл көшірме: көлеңке төрт рет салынады
 var rep := 1.0                      # жапырақ суреті неше рет қайталанады: алып ағашта ұсағырақ
+var crop := 1.0                     # жапырақ суретінің қанша бөлігі алынады: аз болса, жапырақ ірі
 var thick := 0.0                    # камераның айналасы қаншалық қалың орман: 0..1
 var _thick := 0.0
 var around := 1.0                   # 34 м ішіндегі ағаш саны
@@ -38,8 +39,8 @@ func setup(ground: WGround) -> void:
 	var info := WMesh.info("trees")
 	far_mat = ShaderMaterial.new()
 	far_mat.shader = preload("res://world/far.gdshader")
-	far_mat.set_shader_parameter("far_map", WTex.take("far"))
-	far_mat.set_shader_parameter("far_nrm", WTex.take("far_n"))
+	far_mat.set_shader_parameter("far_map", load("res://world/data/far.webp"))
+	far_mat.set_shader_parameter("far_nrm", load("res://world/data/far_n.webp"))
 	far_mat.set_shader_parameter("light_map", load("res://world/data/light.png"))
 	var sz := []
 	for k in KINDS:
@@ -57,6 +58,7 @@ func setup(ground: WGround) -> void:
 	for kind: String in KINDS + ["bush"]:
 		for v in 2:
 			for lod in 2:
+				crop = 1.0 if lod or kind in ["giant", "pine"] else .40 if kind == "bush" else .58
 				rep = (2.0 if kind == "giant" else 1.0) * (1.0 + lod)          # орта ағаштың картасы аз әрі үлкен: суреті төрт рет ұсақ қайталанса, шоқ болып жабысып қалмайды
 				var n := "%s%d_%d" % [kind, v, lod]
 				if not info.has(n):
@@ -96,6 +98,7 @@ func _mat(kind: String, layer: float, fade: Vector2) -> ShaderMaterial:
 		m.set_shader_parameter("leaves", load("res://world/data/leaves.webp"))
 		m.set_shader_parameter("leaves_n", load("res://world/data/leaves_n.webp"))
 		m.set_shader_parameter("rep", rep)
+		m.set_shader_parameter("crop", crop)
 	else:
 		m.set_shader_parameter("bark", load("res://world/data/bark.webp"))
 		m.set_shader_parameter("bark_n", load("res://world/data/bark_n.webp"))
@@ -192,6 +195,14 @@ func follow(p: Vector3, budget := 5) -> void:
 					src.append(_load(j * CW + i))
 		_job = WorkerThreadPool.add_task(_near.bind(src, p))
 
+## Әр ағаштың бітімі бөлек: ені, биіктігі, қисайғаны. far.gdshader ішіндегі shape() дәл осындай: алыстан жақындағанда ағаш өзгеріп кетпейді
+static func shape(x: float, z: float, k: int) -> Vector4:
+	var a := fposmod(x * .137 + z * .291, 1.0)
+	var b := fposmod(x * .411 + z * .173, 1.0)
+	var c := fposmod(x * .059 + z * .523, 1.0)
+	var big := lerpf(.60, 1.22, pow(a, .75)) if k != 4 else 1.0          # жас ағаш та, кәрі ағаш та бар
+	return Vector4(big * lerpf(.80, 1.22, b), big * lerpf(1.20, .84, b) * lerpf(.9, 1.14, c), (c - .5) * .16, (b - .5) * .16)
+
 func _near(src: Array, p: Vector3) -> void:
 	var o := {}
 	for n in near_sets.keys() + shade_sets.keys():
@@ -215,10 +226,12 @@ func _near(src: Array, p: Vector3) -> void:
 			if d < 34.0 * big and k != 5:
 				cnt += big
 			var v := int(a[i + 15]) if k != 4 else 0
-			var s := a[i]
+			var z := shape(a[i + 3], a[i + 11], k)
+			var s := a[i] * z.x
+			var hi := a[i] * z.y
 			var co := cos(a[i + 13]) * s
 			var si := sin(a[i + 13]) * s
-			var row := PackedFloat32Array([co, 0.0, si, a[i + 3], 0.0, s, 0.0, a[i + 7], -si, 0.0, co, a[i + 11], a[i + 12], a[i + 13], a[i + 14], a[i + 15]])
+			var row := PackedFloat32Array([co, z.z * hi, si, a[i + 3], 0.0, hi, 0.0, a[i + 7], -si, z.w * hi, co, a[i + 11], a[i + 12], a[i + 13], a[i + 14], a[i + 15]])
 			if d < c0 * big:
 				o["%s%d_0" % [KINDS[k], v]].append_array(row)
 			if d > (close - 24.0) * big:

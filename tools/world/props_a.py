@@ -214,7 +214,14 @@ def wheel(k, x, y, z, r, w, n=16, sp=8, tint=(.8, .68, .55), face=90):
 @part
 def fence(): k = Kit(8); r = k.r; [k.beam((x, -.4, 0), (x + r.uniform(-.05, .05), 1.15 + r.uniform(-.08, .1), 0), .11, .11, "wood", (.95, .9, .85)) for x in (-2, 0)]; [k.beam((-2.05, y + r.uniform(-.05, .05), .06), (2.05, y + r.uniform(-.05, .05), .06), .05, .12, "wood", (1, .95, .88)) for y in (.45, .9)]; return k
 @part
-def hay(): k = Kit(); k.lathe([(1.5, -.2), (1.7, .8), (1.35, 2.0), (.5, 3.0), (0, 3.3)], 12, "thatch", (1.15, 1.05, .8)); k.beam((0, 3, 0), (0, 3.9, 0), .07, .07, "wood"); return k
+def hay():          # маяның беті тегіс конус емес: қабат-қабат үйілген пішен, шетінен сабақ шығып тұрады
+    k = Kit(217); r = k.r; prof = [(1.52, -.2), (1.74, .35), (1.80, .85), (1.62, 1.35), (1.42, 1.85), (1.10, 2.35), (.72, 2.80), (.34, 3.15), (.10, 3.34)]; n = 26
+    bump = lambda a, y: 1 + .050 * math.sin(3 * a + y * 2.1) + .035 * math.sin(7 * a - y * 3.7) + .028 * math.sin(13 * a + y * 9); m = len(prof) - 1
+    k.sheet(lambda u, v: (lambda q, a: V(math.sin(a) * q[0] * bump(a, q[1]), q[1], math.cos(a) * q[0] * bump(a, q[1])))((np.interp(v * m, range(m + 1), [p[0] for p in prof]), np.interp(v * m, range(m + 1), [p[1] for p in prof])), u * 2 * math.pi), n, 18, "thatch", (1.18, 1.06, .78), uv=lambda u, v: (u * 9.6, v * 3.9))
+    for i in range(150):
+        v = r.uniform(0, 1) ** 1.3 * m; q, y = np.interp(v, range(m + 1), [p[0] for p in prof]), np.interp(v, range(m + 1), [p[1] for p in prof]); a = r.uniform(0, 6.283); q *= bump(a, y); d = V(math.sin(a), 0, math.cos(a)); c = V(-d[2], 0, d[0]); o = d * (q - .05) + V(0, y, 0); l, w = r.uniform(.28, .62), r.uniform(.05, .13); e = o + d * l * r.uniform(.25, .6) + V(0, -l * r.uniform(.45, .95), 0) + c * r.uniform(-.18, .18)
+        k.poly([o - c * w, o + c * w, e + c * w * .25, e - c * w * .25], "thatch", np.array((1.25, 1.10, .78)) * r.uniform(.72, 1.15), out=d + V(0, .5, 0))
+    k.beam((0, 3, 0), (.04, 3.9, .03), .07, .07, "wood"); return k
 @part
 def sign(): k = Kit(2); k.beam((0, -.4, 0), (0, 2.5, 0), .13, .13, "wood"); [k.box(-.1 + (i % 2) * -.9, .9 - (i % 2) * .9 + .1, 1.6 + i * .32, 1.86 + i * .32, .07, .12, "wood", (1.1, .95, .75)) for i in range(3)]; return k
 @part

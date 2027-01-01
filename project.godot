@@ -46,3 +46,7 @@ wind={
 "type": "vec4",
 "value": Vector4(0.86, 0.5, 0.2, 0)
 }
+damp={
+"type": "float",
+"value": 0.0
+}

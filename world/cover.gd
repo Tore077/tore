@@ -10,15 +10,21 @@ var now := [.45, .04, Color(.9, .85, .6), Color(.75, .5, .8), .0]
 
 func setup(ground: WGround) -> void:
 	g = ground
-	# Жақында әр сабақ толық, алыстаған сайын қарапайым: видеокартаға жеңіл
-	_grass(_clump(14, 3, 0.022, .27), 6200, 25.0, Vector2(0, 14), 1.0)
-	_grass(_clump(9, 2, 0.032, .30), 17000, 58.0, Vector2(13, 33), 1.15)
-	_grass(_clump(9, 1, 0.050, .34), 24000, 165.0, Vector2(31, 96), 1.9)
-	_grass(_flower(), 6500, 64.0, Vector2(0, 42), 1.0)
-	_grass(_frond(0, 9, 3, .78, .50, .105), 2800, 76.0, Vector2(0, 38), 1.0, 1.0)          # орманда қырыққұлақ
-	_grass(_cross(2, 3, .30, .95), 3400, 64.0, Vector2(0, 32), 1.0, 1.0)          # орманда жас бұтақша
-	_grass(_frond(1, 5, 2, .30, .26, .050), 2600, 54.0, Vector2(0, 26), 1.0, 2.0)          # шалғында жалпақ жапырақ
-	_grass(_cross(3, 2, .17, .70), 3600, 80.0, Vector2(0, 40), 1.0, 3.0)          # құрғақ жерде масақты шөп
+	# Нағыз өсімдіктің фотосканы. Жақында жеңіл моделі, 7 метрден әрі айқасқан суреті: видеокартаға жеңіл
+	for i in 4:
+		_turf(_near("turf%d" % i), 520, 17.0, Vector2(0, 8), 0, .30)
+	_turf(_cards(["sod", "sod2", "sod"], .16), 17000, 62.0, Vector2(0, 34), 0, .36)
+	_turf(_cards(["sod2", "sod"], .0), 26000, 190.0, Vector2(31, 112), 0, .34, 1.0, 1.35)
+	_turf(_cards(["tall", "tall", "tall"], .14), 5200, 86.0, Vector2(0, 50), 3, .50)
+	_turf(_near("celandine"), 420, 34.0, Vector2(0, 16), 2, .19, 1.6)
+	_turf(_near("dandelion"), 260, 30.0, Vector2(0, 14), 2, .08, 1.9)
+	_turf(_cards(["bloom", "bloom"], .1), 7600, 76.0, Vector2(0, 44), 2, .34, 2.0)
+	_turf(_near("weed"), 420, 26.0, Vector2(0, 12), 4, .07, 2.4)
+	_turf(_near("herb"), 300, 32.0, Vector2(0, 15), 4, .40, 1.3)
+	_turf(_cards(["weeds", "weeds", "weeds"], .12), 2600, 76.0, Vector2(3, 46), 4, .42, 1.3)
+	_turf(_near("fern"), 1100, 44.0, Vector2(0, 20), 1, .29, 1.9)          # орманда қырыққұлақ
+	_turf(_cards(["ferns", "ferns"], .15), 2200, 96.0, Vector2(18, 52), 1, .56, 1.35)
+	_grass(_cross(2, 3, .30, .95), 2200, 64.0, Vector2(0, 32), 1.0, 1.0)          # орманда жас бұтақша
 	for i in 3:
 		_stone(_rock(i), [900, 700, 420][i], [70.0, 150.0, 340.0][i], [Vector2(.08, .5), Vector2(.3, 1.8), Vector2(1.0, 6.5)][i])
 
@@ -78,9 +84,51 @@ func _grass(mesh: Mesh, n: int, tile: float, rg: Vector2, thin: float, woods := 
 	if woods == 1.0:
 		under.append(mi)
 
+const OWN := [.20, .55, .80, .22, .45, .72]          # өсімдіктің өз түсі қаншалық сақталады: шөп жердің түсіне бейімделеді, гүл өз түсінде
+func _turf(mesh: Mesh, n: int, tile: float, rg: Vector2, kind: int, high: float, size := 1.0, many := 1.15) -> void:
+	var m := _base("res://world/turf.gdshader")
+	m.set_shader_parameter("m2_map", WTex.take("m2"))
+	m.set_shader_parameter("turf", load("res://world/data/turf.webp"))
+	m.set_shader_parameter("turf_n", load("res://world/data/turf_n.webp"))
+	var mean := PackedVector3Array()
+	for q in WMesh.info("turf").mean:
+		mean.append(Vector3(q[0], q[1], q[2]))
+	for k: Array in [["mean_", mean], ["tile_m", tile], ["range_m", rg], ["kind", kind], ["natural", high], ["size", size], ["many", many], ["own", OWN[kind]]]:
+		m.set_shader_parameter(k[0], k[1])
+	mats.append(m)
+	var mi := _multi(mesh, n, tile, m, n + kind * 13 + int(tile))
+	if kind == 1:
+		under.append(mi)
+
+func _near(name_: String) -> ArrayMesh:
+	return WMesh.make("turf", name_, {})
+
+## Бір шоқ шөптің бүйірінен түсірілген суреті, бірнеше жағынан айқасады. lean: сәл шалқайған, үстінен қарағанда да көрінеді
+func _cards(list: Array, lean: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RandomNumberGenerator.new()
+	r.seed = 11 + list.size()
+	for i in list.size():
+		var q: Dictionary = WMesh.info("turf")["#" + list[i]]
+		var a := PI * (i + r.randf_range(-.18, .18)) / list.size()
+		var s := Vector3(cos(a), 0, sin(a)) * float(q.w) * .5
+		var d := Vector3(-sin(a), 0, cos(a)) * (1.0 if i % 2 else -1.0)
+		var o := d * r.randf_range(-.10, .16)
+		var up := Vector3(0, float(q.h), 0) + d * lean
+		var n := (d + Vector3.UP * .35).normalized()
+		var c := [[o - s, 0.0, 0.0], [o + s, 1.0, 0.0], [o + s + up, 1.0, 1.0], [o - s + up, 0.0, 1.0]]
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(n)
+			st.set_color(Color(float(c[k][2]), r.randf(), float(q.layer) / 16.0 + .03125))
+			st.set_uv(Vector2(float(c[k][1]), 1.0 - float(c[k][2])))
+			st.add_vertex(c[k][0])
+	return st.commit()
+
 func _stone(mesh: Mesh, n: int, tile: float, sc: Vector2) -> void:
 	var m := _base("res://world/stone.gdshader")
-	m.set_shader_parameter("tiles", load("res://world/data/tiles.webp"))
+	m.set_shader_parameter("photo", load("res://world/data/photo.webp"))
+	m.set_shader_parameter("photo_n", load("res://world/data/photo_n.webp"))
 	m.set_shader_parameter("misc_map", load("res://world/data/misc.png"))
 	m.set_shader_parameter("tile_m", tile)
 	m.set_shader_parameter("range_m", tile * 0.48)
@@ -203,33 +251,19 @@ func _flower() -> ArrayMesh:
 			put.call(v, Vector3.UP, Color(1, 1, 1))
 	return st.commit()
 
-func _rock(seed_: int) -> ArrayMesh:
-	var sp := SphereMesh.new()
-	sp.radius = 1.0
-	sp.height = 2.0
-	sp.radial_segments = 14
-	sp.rings = 8
-	var a := sp.get_mesh_arrays()
+## Ұсақ тас та нағыз тастың сканерленген түрі (жеңіл көшірмесі), радиусы 1 метрге келтірілген
+func _rock(i: int) -> ArrayMesh:
+	var m := WMesh.make("scan", ["rock_moss_set_02_1_2", "rock_moss_set_02_4_2", "rock_moss_set_01_3_1"][i], {})
+	var a := m.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var r := RandomNumberGenerator.new()
-	r.seed = seed_ * 91 + 5
-	var cuts := []
-	for i in 11:
-		cuts.append([Vector3(r.randfn(), r.randfn(), r.randfn()).normalized(), r.randf_range(.5, .86)])
-	for i in v.size():
-		var p := v[i].normalized()
-		for c in cuts:
-			var d: float = p.dot(c[0]) - c[1]
-			if d > 0:
-				p -= c[0] * d
-		v[i] = p
+	var b := m.get_aabb()
+	var k := 2.0 / maxf(b.size.x, b.size.z)
+	for q in v.size():
+		v[q] = (v[q] - Vector3(b.get_center().x, b.position.y + b.size.y * .22, b.get_center().z)) * k
 	a[Mesh.ARRAY_VERTEX] = v
-	var st := SurfaceTool.new()
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	st.create_from(m, 0)
-	st.generate_normals()
-	return st.commit()
+	var o := ArrayMesh.new()
+	o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return o
 
 ## Шөптің қанша бөлігі салынады (графика сапасына қарай)
 func share(k: float) -> void:

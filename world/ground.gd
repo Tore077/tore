@@ -44,7 +44,8 @@ func setup() -> void:
 		mat.set_shader_parameter(n + "_map", WTex.take(n))
 	for n in ["light", "misc"]:
 		mat.set_shader_parameter(n + "_map", load("res://world/data/%s.png" % n))
-	mat.set_shader_parameter("tiles", load("res://world/data/tiles.webp"))
+	for n in ["photo", "photo_n"]:
+		mat.set_shader_parameter(n, load("res://world/data/%s.webp" % n))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true

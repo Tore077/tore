@@ -8,6 +8,7 @@ uniform vec3 moon = vec3(0., -1., 0.);
 uniform float cover = .5;           // бұлттың көптігі
 uniform float gloom = 0.;           // дауыл не тұман: аспан сұрланады
 uniform vec3 gloom_col : source_color = vec3(.45, .48, .5);
+uniform float grim = 0.;            // салқын бұлтты күн
 uniform int steps = 30;
 uniform float murk = 0.;            // қою тұман: аспан түгел осы түске боялады
 uniform vec3 murk_col = vec3(.3);
@@ -68,8 +69,8 @@ void sky() {
 			vec2 u = vec2(atan(d.z, d.x), asin(d.y)) * 160.; vec2 id = floor(u); float h = hash12(id); float st = smoothstep(.985, 1., h) * smoothstep(.35, .0, length(fract(u) - .5 + (vec2(hash12(id + 3.), hash12(id + 9.)) - .5) * .5)); float mw = smoothstep(.45, .0, abs(dot(d, normalize(vec3(.5, .35, -.79))))) * (vnoise(u * .06) * .6 + vnoise(u * .2) * .4); col += (vec3(st * (.4 + 2. * hash12(id + 5.))) + vec3(.012, .014, .022) * mw * mw * 3.) * (1. - dn) * smoothstep(-.02, .2, d.y);
 			float mm = dot(d, moon); float disc = smoothstep(.99965, .99972, mm); col = mix(col, vec3(.75, .78, .85) * (.55 + .45 * vnoise(d.xy * 260.)) * 1.6, disc * (1. - dn)); col += vec3(.10, .13, .2) * pow(max(mm, 0.), 900.) * (1. - dn);
 			vec4 c = HALF_RES_COLOR; col = col * c.a + c.rgb;
-		} else { col = mix(col, vec3(dot(col, vec3(.33))) * 1.15, cover * .35); }
-		COLOR = mix(mix(col, gloom_col * (.04 + .55 * dn), gloom * (1. - smoothstep(.0, .9, d.y) * .35)), murk_col * (1. + smoothstep(.0, 1., d.y) * .25), murk); if (dream > 0.) COLOR = mix(COLOR, dreamy(d), dream);
+		} else { col = mix(col, vec3(dot(col, vec3(.33))) * 1.15, min(cover, 1.) * .35); col = mix(col, vec3(.52, .60, .70) * (.02 + .78 * dn) * mix(.55, 1.15, smoothstep(-.1, .9, d.y)), grim * .85); }
+		col = mix(col, vec3(.58, .645, .72) * (.02 + .72 * dn), grim * (1. - smoothstep(.0, .22, d.y)) * .92); COLOR = mix(mix(col, gloom_col * (.04 + .55 * dn), gloom * (1. - smoothstep(.0, .9, d.y) * .35)), murk_col * (1. + smoothstep(.0, 1., d.y) * .25), murk); if (dream > 0.) COLOR = mix(COLOR, dreamy(d), dream);
 	}
 	}
 }

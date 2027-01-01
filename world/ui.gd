@@ -228,8 +228,8 @@ func _options() -> void:
 	_place(v, .5, 0, .5, 1, -380, 0, 380, 0)
 	opts.add_child(v)
 	label(v, 46, INK, big).text = "Баптаулар"
-	_row(v, "Графика", func(): return WQuality.NAMES[set_.q], func(d): set_.q = clampi(set_.q + d, 0, 3); set_.auto = false)
-	_row(v, "Ойын баяуласа, графиканы өзі түсіреді", func(): return "Иә" if set_.auto else "Жоқ", func(_d): set_.auto = not set_.auto)
+	_row(v, "Графика", func(): return WQuality.NAMES[set_.q] if w.ui == null or w.level() == set_.q else "%s (қазір %s)" % [WQuality.NAMES[set_.q], WQuality.NAMES[w.level()]], func(d): set_.q = clampi(set_.q + d, 0, 3); w.pace.drop = 0)
+	_row(v, "Ойын баяуласа, графиканы өзі уақытша түсіреді", func(): return "Иә" if set_.auto else "Жоқ", func(_d): set_.auto = not set_.auto)
 	_row(v, "Ауадағы күн сәулесі", func(): return "Иә" if set_.rays else "Жоқ", func(_d): set_.rays = not set_.rays)
 	_row(v, "Шаң, тозаң, түскен жапырақ", func(): return "Иә" if set_.dust else "Жоқ", func(_d): set_.dust = not set_.dust)
 	_row(v, "Кино түсі", func(): return "Иә" if set_.film else "Жоқ", func(_d): set_.film = not set_.film)
@@ -250,11 +250,14 @@ func _load_set() -> void:
 	if c.load("user://bapta.cfg") == OK:
 		for k in set_:
 			set_[k] = c.get_value("a", k, set_[k])
+		if int(c.get_value("a", "v", 0)) < 1 and set_.auto:      # 2027-01-02 дейін ойын графиканы өзі түсіріп, файлға мәңгі жазып қоятын
+			set_.q = maxi(set_.q, 2)
 
 func _save_set() -> void:
 	var c := ConfigFile.new()
 	for k in set_:
 		c.set_value("a", k, set_[k])
+	c.set_value("a", "v", 1)
 	c.save("user://bapta.cfg")
 
 func show_state(s: String) -> void:

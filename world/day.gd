@@ -13,6 +13,8 @@ var eye := 1.0                       # жақын кадрда беттің жа
 var murk := 0.0                      # қою тұман: 0 жоқ, .05 жиырма қадамнан әрі көрінбейді
 var murk_col := Color(.42, .50, .50)
 var murk_sun := 0.0                  # тұманнан күн қаншалық өтеді: 0 мүлде өтпейді, 1 ашық күндей (таңғы сирек тұман)
+var grim := 0.0                      # салқын бұлтты ауа райы (иесі жіберген видеоның көңіл күйі): 0 ашық күн, 1 тұтас бұлт, суық сұр жарық
+var wet := 0.0
 var dream := 0.0                     # Жоқ қаланың аспаны
 var high := 1.0                      # күннің биіктігі: 1 төбеде, 0 көкжиекте
 var _t := 0.0
@@ -100,25 +102,32 @@ func apply(dt: float) -> void:
 	var warm := Color(1.0, 0.94, 0.86).lerp(Color(1.0, 0.52, 0.22), clampf(1.0 - up * 3.2, 0.0, 1.0))
 	if is_sun:
 		sun.light_color = warm
-		sun.light_energy = 2.65 * air * (1.0 - gloom * 0.85)
+		sun.light_color = warm.lerp(Color(.86, .93, 1.0), grim * .85)
+		sun.light_energy = 2.65 * air * (1.0 - gloom * 0.85) * (1.0 - grim * .74)
 	else:
 		sun.light_color = Color(.55, .68, 1.0)
 		sun.light_energy = 0.30 * clampf(m.y * 4.0, 0.0, 1.0) * (1.0 - gloom * 0.7)
 	RenderingServer.global_shader_parameter_set("sun_dir", Vector4(s.x, s.y, s.z, fposmod(th, TAU) if up > 0.0 else -1.0))
+	sun.shadow_blur = lerpf(1.3, 3.2, grim)          # бұлттың астында көлеңке жұмсақ
+	RenderingServer.global_shader_parameter_set("damp", wet)
 	RenderingServer.global_shader_parameter_set("wind", Vector4(.86, .5, storm, _t))
 	sky.set_shader_parameter("sun", s)
 	sky.set_shader_parameter("moon", m)
 	sky.set_shader_parameter("gloom", gloom)
 	sky.set_shader_parameter("gloom_col", haze_col)
-	env.fog_density = 0.000052 * haze
-	var fc := Color(.42, .64, .84).lerp(Color(.98, .58, .36), clampf(1.0 - absf(up) * 4.5, 0.0, 1.0) * .65).lerp(haze_col, gloom)
+	sky.set_shader_parameter("cover", lerpf(.5, 1.06, pow(grim, .6)))
+	sky.set_shader_parameter("grim", grim)
+	env.fog_density = 0.000052 * (haze + 6.0 * grim)
+	var fc := Color(.42, .64, .84).lerp(Color(.98, .58, .36), clampf(1.0 - absf(up) * 4.5, 0.0, 1.0) * .65).lerp(haze_col, gloom).lerp(Color(.58, .645, .72), grim * .88)          # алыс тау мен орман ақшыл көк қабат болып көрінеді
 	env.fog_light_color = fc.lerp(Color(.06, .09, .16), 1.0 - day)
-	env.fog_light_energy = lerpf(0.10, 0.85, day)
+	env.fog_light_energy = lerpf(0.10, lerpf(.85, .60, grim), day)
 	var mk := clampf(murk * 110.0, 0.0, 1.0)
 	env.fog_sky_affect = mk
-	env.fog_aerial_perspective = lerpf(.55, 0.0, mk)
+	env.fog_aerial_perspective = lerpf(lerpf(.55, .12, grim), 0.0, mk)
+	env.adjustment_saturation = lerpf(1.22, .86, grim)
+	env.adjustment_contrast = lerpf(1.07, 1.12, grim)
 	env.fog_density = maxf(env.fog_density, murk)
-	env.fog_sun_scatter = lerpf(.12, 0.0, mk)
+	env.fog_sun_scatter = lerpf(lerpf(.12, .01, minf(grim * 1.5, 1.0)), 0.0, mk)          # бұлтты күні алыс ағаш аспаннан ашық болып кетпесін
 	if mk > 0.0:
 		env.fog_light_color = env.fog_light_color.lerp(murk_col * lerpf(.55, 1.0, day), mk)
 		env.fog_light_energy = lerpf(env.fog_light_energy, lerpf(.11, .72, day), mk)
@@ -127,6 +136,6 @@ func apply(dt: float) -> void:
 	var mc := env.fog_light_color.srgb_to_linear() * env.fog_light_energy
 	sky.set_shader_parameter("murk_col", Vector3(mc.r, mc.g, mc.b))
 	sky.set_shader_parameter("dream", dream)
-	env.tonemap_exposure = lerpf(2.5, 1.0, day) * eye
-	env.ambient_light_energy = lerpf(2.7, 1.0, day) * (1.0 + .35 * mk)
-	env.ambient_light_color = Color(.013, .019, .034).lerp(Color(.60, .57, .52), day)
+	env.tonemap_exposure = lerpf(2.5, 1.0 + .16 * grim, day) * eye
+	env.ambient_light_energy = lerpf(2.7, 1.0 + .30 * grim, day) * (1.0 + .35 * mk)
+	env.ambient_light_color = Color(.013, .019, .034).lerp(Color(.60, .57, .52).lerp(Color(.50, .57, .66), grim), day)

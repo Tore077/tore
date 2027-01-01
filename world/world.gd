@@ -10,6 +10,7 @@ var water := WWater.new()
 var day := WDay.new()
 var flora := WFlora.new()
 var cover := WCover.new()
+var scan := WScan.new()
 var places := WPlaces.new()
 var life := WLife.new()
 var wild := WWild.new()
@@ -33,8 +34,7 @@ var _land_t := 0.0
 var _seen := {}
 var _met := {}
 var _t := 0.0
-var _slow := 0.0
-var _calm := 0.0
+var pace := WPace.new()
 var _air := [1.0, 0.0, Color(.62, .70, .80), .2]
 var _hide := false
 
@@ -128,6 +128,8 @@ func _build() -> void:
 	await _say(.70, "Қалалар салынып жатыр")
 	add_child(places)
 	places.setup(ground)
+	add_child(scan)
+	scan.setup(ground, places_list, data.roads.map(func(r): return r.get("p", r.get("line", [])) if r is Dictionary else r), [[WTale.GORGE, 260.0], [WTale.MEADOW, 130.0], [WTale.SHORE, 190.0]])
 	await _say(.88, "Жаратылыстар оянып жатыр")
 	add_child(life)
 	life.setup(ground, data, flora)
@@ -191,7 +193,7 @@ func indoors(on_: bool, at := Vector3.ZERO) -> void:
 	inside = on_
 	for k in places.mats:                    # ішінде қар да, мүк те жатпайды
 		(places.mats[k].solid as ShaderMaterial).set_shader_parameter("cave", Vector4(at.x, at.y, at.z, 190.0) if on_ else places.cave)
-	for n in [water, flora, cover, folk, life, wild, sacred, storm]:
+	for n in [water, flora, cover, scan, folk, life, wild, sacred, storm]:
 		n.visible = not on_
 	for n in places.get_children():
 		if n is MultiMeshInstance3D:
@@ -206,7 +208,7 @@ func _lake(p: Vector3) -> float:
 
 func _settings() -> void:
 	var s := ui.set_
-	WQuality.apply(self, s.q)
+	WQuality.apply(self, level())
 	for k in ["rays", "dust", "film"]:
 		fx.on[k] = s[k] and not k in args.get("no", "").split(",")
 	me.sens = s.sens
@@ -349,6 +351,13 @@ func _process(dt: float) -> void:
 	if not inside:
 		water.follow(cam)
 		flora.follow(p, 400 if shots else 5)
+		if shots:
+			if p.distance_to(scan._at) > 1.0:
+				scan._at = p
+				scan.follow(p, true)
+		else:
+			scan.follow(p)
+			scan.solid(me.focus() if playing else p)
 	places.follow(me.focus() if playing else p, dt, day.night())
 	for m in places.glows:
 		m.set_shader_parameter("murk", day.murk)
@@ -402,10 +411,19 @@ func _weather(p: Vector3, dt: float) -> void:
 	day.gloom = lerpf(_air[1], .97, s)
 	day.haze_col = _air[2].lerp(Color(.33, .37, .43), s)
 	day.storm = lerpf(_air[3], 1.6, s)
+	var g := front(id)
+	day.grim = lerpf(day.grim, g.x * (1.0 - .6 * s), 1.0 if shots else 1.0 - exp(-dt * .35))
+	_rain = lerpf(_rain, g.y, 1.0 if shots else 1.0 - exp(-dt * .5))
+	day.wet = lerpf(day.wet, clampf(maxf(_rain * 2.2, s * 1.5), 0.0, 1.0), 1.0 if shots else 1.0 - exp(-dt * .25))
 	var m := fall.material_override as ShaderMaterial
 	var kind: int = 2 if s > .12 else a[4]
 	var amount: float = s if s > .12 else a[5] * (1.0 - high)
-	if s <= .12 and day.night() > .5 and id in ["tylsym", "sybyr", "pyraq", "qus"]:
+	if s <= .12 and _rain > .02 and a[4] != 0:          # жай жаңбыр; қарлы жерде қар жиілейді
+		kind = 2
+		amount = _rain * (1.0 - high)
+	elif s <= .12 and a[4] == 0:
+		amount = minf(amount + day.grim * .25, 1.0)
+	if s <= .12 and _rain <= .02 and day.night() > .5 and id in ["tylsym", "sybyr", "pyraq", "qus"]:
 		kind = 4
 		amount = .16 * (1.0 - high)
 	fall.visible = amount > .01 and not inside and day.murk < .002          # қою тұманда ұшқан тозаң көрінбейді
@@ -414,6 +432,21 @@ func _weather(p: Vector3, dt: float) -> void:
 	m.set_shader_parameter("day", 1.0 - day.night())
 	if not shots and s > .3 and me.on == "fly":
 		me.shake = maxf(me.shake, s * .75)
+
+## Ауа райы. Иесі 2027-01-02 видео жіберді: «осындай аура беріп тұрсын». Суық бұлтты күн басым, арасында күн ашылады: жылы сәт содан әсерлі.
+## x: бұлттың қалыңдығы, y: жаңбыр. Сюжетте көріністің өз ауа райы бар (WTale.SKY), еркін ойында баяу ауысып тұрады.
+const DRY := {pyraq = .30, tylsym = .25, shol = .15, taj = .62, sybyr = .12, dala = .55, qus = .55, muztan = .8, terentau = .85, shamshyraq = .9, kuldi = .95, tuman = 1.0}          # тыныш жер жарық, қауіпті жер суық (екі видеоның екі көңіл күйі)
+var _rain := 0.0
+func front(id: String) -> Vector2:
+	if args.has("grim"):
+		var v: PackedFloat64Array = (args.grim as String).split_floats(",")
+		return Vector2(v[0], v[1] if v.size() > 1 else 0.0)
+	if tale:
+		return WTale.SKY.get(tale.scene, Vector2(.5, 0))
+	var t := 0.0 if shots or ui == null or ui.state != "play" else Time.get_ticks_msec() / 1000.0
+	var n := .5 + .5 * sin(t / 97.0 + 1.1) * .7 + .15 * sin(t / 41.0 + .4)          # басында бұлтты, бірнеше минут сайын күн ашылады
+	var k: float = DRY.get(id, 1.0)
+	return Vector2(smoothstep(.22, .72, n) * k, smoothstep(.80, .98, n) * .30 * (1.0 if k > .8 else 0.0))
 
 func _quiet(p: Vector3) -> bool:                # Желсіз ой: мұнда жел соқпайды
 	return Vector2(p.x - 2600.0, p.z - 250.0).length() < 190.0
@@ -443,22 +476,24 @@ func _where(dt: float) -> void:
 		elif d > r + 260.0:
 			_met.erase(q.id)
 
-## Кадр саны аз болса, графиканы бір саты түсіреді
+## Кадр саны аз болса, графика уақытша бір саты түседі, жеңілдесе, қайтады
 func _pace(dt: float) -> void:
-	if not ui.set_.auto or ui.state != "play" or _t < 6.0:
+	if not ui.set_.auto or ui.state != "play":
+		pace.reset()
 		return
-	_calm = lerpf(_calm if _calm > 0.0 else dt, dt, .03)
-	_slow = _slow + dt if _calm > 1.0 / 34.0 else 0.0
-	if _slow > 5.0 and ui.set_.q > 0:
-		ui.set_.q -= 1
-		_slow = -6.0
-		_settings()
-		ui._save_set()
-		var t := "Ойын баяулаған соң графика «%s» деңгейіне түсірілді" % WQuality.NAMES[ui.set_.q]
-		if tale:
-			tale.toast(t)
-		else:
-			ui.say(t)
+	var c := pace.feed(dt, ui.set_.q)
+	if c == 0:
+		return
+	WQuality.apply(self, level())
+	var t := ("Ойын баяулаған соң графика уақытша «%s» болды" if c < 0 else "Графика қайтадан «%s»") % WQuality.NAMES[level()]
+	if tale:
+		tale.toast(t)
+	else:
+		ui.say(t)
+
+## Графиканың дәл қазіргі деңгейі
+func level() -> int:
+	return clampi(ui.set_.q - (pace.drop if ui.set_.auto else 0), 0, 3)
 
 ## Сынақ: --shots=аты:x,z,биіктік,бағыт,еңіс,сағат;... --out=қалта (x,z карта бірлігімен, биіктік жерден, м)
 func _shots() -> void:
@@ -534,7 +569,7 @@ func _shots() -> void:
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, nm])
 		if args.has("load"):
 			print(flora.load_of())
-		print("сурет ", nm, "  үшбұрыш %.1f млн, салу %d, жад %d МБ, %d мс" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, Time.get_ticks_msec() - t])
+		print("сурет ", nm, "  үшбұрыш %.1f млн, салу %d, жад %d МБ, %d мс" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, Time.get_ticks_msec() - t], "  ", scan.count())
 	get_tree().quit()
 
 var _zoo: WBeast

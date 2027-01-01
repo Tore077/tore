@@ -40,7 +40,7 @@ SM_ = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a),
 def far():
     """Алыс ағаштың 8x8 бұрыштан түсірілген суреттері: геометриясы trees.dat ішінен, жапырағы жаңа"""
     import zlib; from treepack import raster, hemi, KIND, BARK, G, FR
-    L = np.asarray(Image.open(DATA / "leaves.webp").convert("RGBA").resize((512, 2048), Image.LANCZOS), "f4") / 255; B = np.asarray(Image.open(DATA / "bark.webp").convert("RGB"), "f4") / 255; ix = json.loads((DATA / "trees.json").read_text()); raw = zlib.decompress((DATA / "trees.dat").read_bytes()); S = FR * 4; Q0 = []; KK = [k for k in KIND if k != "bush"]
+    L = np.asarray(Image.open(DATA / "leaves.webp").convert("RGBA").resize((512, 2048), Image.LANCZOS), "f4") / 255; B = np.asarray(Image.open(DATA / "bark.webp").convert("RGB"), "f4") / 255; ix = json.loads((DATA / "trees.json").read_text()); raw = zlib.decompress((DATA / "trees.dat").read_bytes()); FR = 256; S = FR * 3; Q0 = []; KK = [k for k in KIND if k != "bush"]
     for k in KK:
         d = ix[f"{k}0_0"]; g = []
         for q in d["s"]: A_ = lambda a, c, t="<f4", n=q["v"]: np.frombuffer(raw, t, n * c, q[a]).reshape(-1, c); u = A_("u", 2) * (2 if q["m"] == "leaf" else 1); t = (B[512 * d["bark"]:][:512] if q["m"] == "bark" else L[512 * d["leaf"]:][:512]); g.append((A_("p", 3), A_("n", 3), u.astype("f4"), np.dstack([t, np.ones((512, 512), "f4")]) if t.shape[2] == 3 else t, np.frombuffer(raw, "<i4", q["ni"], q["i"]).reshape(-1, 3)))
@@ -49,9 +49,9 @@ def far():
         rad, cy, g, i, j = a; f = hemi(i, j); up_ = np.array([0, 1., 0]) if abs(f[1]) < .98 else np.array([0, 0, -1.]); x = np.cross(up_, f); x /= np.linalg.norm(x); y = np.cross(f, x); buf, z = np.zeros((S, S, 7), "f4"), np.full((S, S), 1e9, "f4")
         for p, n, u, tx, t in g: q = p - [0, cy, 0]; P = np.stack([(q @ x / rad * .5 + .5) * S, (.5 - q @ y / rad * .5) * S, -(q @ f)], 1).astype("f4"); raster(P, u, np.asarray(n, "f4"), np.asarray(t, "i4"), np.ascontiguousarray(tx, "f4"), 0, buf, z, S)
         k = z < 1e8; zz = np.where(k, z, 0).astype("f4"); ao = np.ones((S, S), "f4")          # бұтақ арасындағы қуыс қараңғы: алыстан да көлемді көрінеді
-        for sg, w in ((7, .050), (26, .13)): b = cv2.GaussianBlur(zz, (0, 0), sg) / np.maximum(cv2.GaussianBlur(k.astype("f4"), (0, 0), sg), .05); ao *= np.clip(1 - .6 * (zz - b) / (rad * w), .60, 1.18)
+        for sg, w in ((10, .050), (38, .13)): b = cv2.GaussianBlur(zz, (0, 0), sg) / np.maximum(cv2.GaussianBlur(k.astype("f4"), (0, 0), sg), .05); ao *= np.clip(1 - .6 * (zz - b) / (rad * w), .60, 1.18)
         buf[..., :3] *= np.where(k, np.clip(ao, .25, 1.35), 1)[..., None]
-        o = buf.reshape(FR, 4, FR, 4, 7).mean((1, 3)); m = np.maximum(o[..., 3:4], 1e-3); nn = o[..., 4:] / m; nn /= np.maximum(np.linalg.norm(nn, axis=-1, keepdims=True), 1e-3); return np.dstack([o[..., :3] / m, o[..., 3]]), nn * .5 + .5
+        o = buf.reshape(FR, 3, FR, 3, 7).mean((1, 3)); m = np.maximum(o[..., 3:4], 1e-3); nn = o[..., 4:] / m; nn /= np.maximum(np.linalg.norm(nn, axis=-1, keepdims=True), 1e-3); return np.dstack([o[..., :3] / m, o[..., 3]]), nn * .5 + .5
     from multiprocessing import get_context; one_ = [(r, c, g, i, j) for r, c, g in Q0 for i in range(G) for j in range(G)]; globals()["ONE_"] = one; globals()["JOB_"] = one_
     with get_context("fork").Pool(4) as pool: R = pool.map(work, range(len(one_)), 8)
     A_, N__ = [], []
@@ -62,7 +62,7 @@ def far():
         e = al[..., 3] > .15; c_ = al[..., :3] * e[..., None]
         for s in (2, 6, 18): bc, bw = blur(al[..., :3] * e[..., None], s), blur(e * 1., s)[..., None]; c_ = np.where((c_.sum(-1, keepdims=True) > 0), c_, np.where(bw > .02, bc / np.maximum(bw, 1e-5), 0))
         al[..., :3] = c_; A_.append(np.clip(al * 255, 0, 255).astype("u1")); N__.append(np.clip(no * 255, 0, 255).astype("u1"))
-    Image.fromarray(np.vstack(A_), "RGBA").save(DATA / "far.webp", quality=88, alpha_quality=95, exact=True); Image.fromarray(np.vstack(N__)).save(DATA / "far_n.webp", quality=85); say("алыс ағаштар дайын"); a = np.hstack([q[384:512, 384:512] for q in A_]); a = np.where(a[..., 3:] > 110, a[..., :3], 200).astype("u1"); Image.fromarray(a).resize((1536, 256)).save("/tmp/far.png")
+    Image.fromarray(np.vstack(A_), "RGBA").save(DATA / "far.webp", quality=88, alpha_quality=95, exact=True); Image.fromarray(np.vstack(N__)).save(DATA / "far_n.webp", quality=85); say("алыс ағаштар дайын"); a = np.hstack([q[768:1024, 768:1024] for q in A_]); a = np.where(a[..., 3:] > 110, a[..., :3], 200).astype("u1"); Image.fromarray(a).resize((1536, 256)).save("/tmp/far.png")
 def work(i): return globals()["ONE_"](globals()["JOB_"][i])
 def thin():
     """Жаңа бұтақ суреті қоюырақ, сондықтан жапырақ картасының үштен бірі керек емес: видеокартаға жеңіл. Қайта іске қосуға болады."""

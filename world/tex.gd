@@ -1,7 +1,7 @@
 class_name WTex
 ## Үлкен суреттер (бояу, маска, нормаль) WebP күйінде сақталады, ойын ашылғанда қатар ағындарда ашылады.
 ## Сондықтан ойынның файлы әлдеқайда кіші болады.
-const LIST := ["normal", "color", "m1", "m2", "far", "far_n"]
+const LIST := ["normal", "color", "m1", "m2"]
 static var _job := {}
 static var _img := {}
 static var _tex := {}
@@ -19,11 +19,7 @@ static func _read(n: String) -> void:
 	var i := Image.new()
 	i.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://world/data/%s.webp" % n))
 	var o := [i]
-	if n.begins_with("far"):
-		o = []
-		for k in i.get_height() / i.get_width():
-			o.append(i.get_region(Rect2i(0, k * i.get_width(), i.get_width(), i.get_width())))
-	elif n == "normal":
+	if n == "normal":
 		i.convert(Image.FORMAT_RG8)
 	if n == "color":
 		var c: Image = i.duplicate()
