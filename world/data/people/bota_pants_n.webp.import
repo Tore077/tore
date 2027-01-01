@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://gj34g8jiofhf"
-path.s3tc="res://.godot/imported/bota_pants_n.webp-697d6fd5b9acd52e3f0d151387d10c01.s3tc.ctex"
+path.bptc="res://.godot/imported/bota_pants_n.webp-697d6fd5b9acd52e3f0d151387d10c01.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://world/data/people/bota_pants_n.webp"
-dest_files=["res://.godot/imported/bota_pants_n.webp-697d6fd5b9acd52e3f0d151387d10c01.s3tc.ctex"]
+dest_files=["res://.godot/imported/bota_pants_n.webp-697d6fd5b9acd52e3f0d151387d10c01.bptc.ctex"]
 
 [params]
 

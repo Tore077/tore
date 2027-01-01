@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgvbrfct88c85"
-path.s3tc="res://.godot/imported/eren_tunic_n.webp-3765416a4253c15a35676e5e15cfe189.s3tc.ctex"
+path.bptc="res://.godot/imported/eren_tunic_n.webp-3765416a4253c15a35676e5e15cfe189.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://world/data/people/eren_tunic_n.webp"
-dest_files=["res://.godot/imported/eren_tunic_n.webp-3765416a4253c15a35676e5e15cfe189.s3tc.ctex"]
+dest_files=["res://.godot/imported/eren_tunic_n.webp-3765416a4253c15a35676e5e15cfe189.bptc.ctex"]
 
 [params]
 

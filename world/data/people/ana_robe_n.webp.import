@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b33mf58ebooe4"
-path.s3tc="res://.godot/imported/ana_robe_n.webp-784a51f88af90b033ddfb8ac12601935.s3tc.ctex"
+path.bptc="res://.godot/imported/ana_robe_n.webp-784a51f88af90b033ddfb8ac12601935.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,7 +12,7 @@ metadata={
 [deps]
 
 source_file="res://world/data/people/ana_robe_n.webp"
-dest_files=["res://.godot/imported/ana_robe_n.webp-784a51f88af90b033ddfb8ac12601935.s3tc.ctex"]
+dest_files=["res://.godot/imported/ana_robe_n.webp-784a51f88af90b033ddfb8ac12601935.bptc.ctex"]
 
 [params]
 
