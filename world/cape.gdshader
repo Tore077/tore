@@ -10,7 +10,7 @@ void fragment() {
 	float near = 1. - smoothstep(5., 16., length(VERTEX)); vec4 a = texture(skins, vec3(UV * vec2(4.6, 5.2), 2.)), b = texture(skins, vec3(UV * vec2(.8, .9), 2.)); vec3 n = NORMAL, c = tone; bool back = !FRONT_FACING; if (back) { n = -n; c = lining; }
 	float w = mix(b.w, a.w, .6 * near), t = cf.x; c *= mix(.55, 1.45, w) * mix(.42, 1.12, smoothstep(.0, .85, cf.y)) * mix(.86, 1.12, vnoise(UV * vec2(3., 4.)));
 	float d = abs(fract(UV.x * 9.) - .5), z = (t - .905) / .05; if (!back) { float e = step(0., z) * step(z, 1.) * max(step(abs(z - .5), .5 - d * 1.15) * .9, max(step(z, .10), step(.90, z))); c = mix(c, trim * mix(.6, 1.35, w), e * .75); }          // шетіндегі өрнек
-	c = mix(c, vec3(.13, .10, .068) * mix(.6, 1.3, w), smoothstep(.62, 1.04, t + (vnoise(UV * vec2(5., 7.)) - .5) * .35) * .55);          // жолдың шаңы
+	c = mix(c, vec3(.13, .10, .068) * mix(.30, 1., smoothstep(.0, .05, dot(tone, vec3(.33)))) * mix(.6, 1.3, w), smoothstep(.62, 1.04, t + (vnoise(UV * vec2(5., 7.)) - .5) * .35) * .55);          // жолдың шаңы
 	vec3 dp1 = dFdx(VERTEX), dp2 = dFdy(VERTEX); vec2 d1 = dFdx(UV), d2 = dFdy(UV); vec3 q1 = cross(dp2, n), q2 = cross(n, dp1), T = q1 * d1.x + q2 * d2.x, B = q1 * d1.y + q2 * d2.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
 	vec2 m = (a.xy - .5) * .55 * near + (b.xy - .5) * .35; NORMAL = normalize(n + (T * m.x - B * m.y) * k);
 	ALBEDO = c; ROUGHNESS = .94; SPECULAR = .18; AO = mix(.45, 1., cf.y) * (.6 + .4 * a.z); AO_LIGHT_AFFECT = .35; BACKLIGHT = c * .18;

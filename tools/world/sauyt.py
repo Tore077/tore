@@ -54,10 +54,13 @@ class Smith:
         for i in range(len(T) - 1):
             v = np.linspace(0, 1, nv)[:, None]; t0 = T[i] - (lap if i else 0); P = f(t0 + (T[i + 1] - t0) * v, u[None], -step * i + flare * v ** 3); o.append((P, s.sheet(mat, P, mid if mid is not None else P.mean((0, 1)) - UN(np.cross(P[3, nu // 2 + 1] - P[3, nu // 2 - 1], P[4, nu // 2] - P[2, nu // 2])), w, ao=np.broadcast_to(1 if i == 0 else .35 + .65 * SM(0, .45, v), (nv, nu)), hid=i > 0, rim=rim, rimmat=rimmat)))
         return o
-    def trace(s, mat, P, n, at, xy, rad, w, lift=.0004, sides=5):
-        """Беттің үстіне сызық салу. at: (қатар, баған) ортасы, xy: [k,2] метрмен (x баған бойымен, y қатар бойымен)"""
+    def on(s, P, n, at, xy):
+        """Беттің үстіндегі нүктелер. at: (қатар, баған) ортасы, xy: [k,2] метрмен (x баған бойымен, y қатар бойымен)"""
         i, j = int(round(at[0])), int(round(at[1])); i, j = np.clip(i, 1, len(P) - 2), np.clip(j, 1, P.shape[1] - 2); lu = np.linalg.norm(P[i, j + 1] - P[i, j - 1]) / 2; lv = np.linalg.norm(P[i + 1, j] - P[i - 1, j]) / 2
-        c = np.stack([np.clip(at[0] + xy[:, 1] / lv, .15, len(P) - 1.15), np.clip(at[1] + xy[:, 0] / lu, .15, P.shape[1] - 1.15)]); g = lambda q: np.stack([map_coordinates(q[..., a], c, order=1) for a in range(3)], -1); nn = UN(g(n)); p = g(P) + nn * lift; s.cord(mat, p, nn, rad, w, sides=sides); return p, nn
+        c = np.stack([np.clip(at[0] + xy[:, 1] / lv, .15, len(P) - 1.15), np.clip(at[1] + xy[:, 0] / lu, .15, P.shape[1] - 1.15)]); g = lambda q: np.stack([map_coordinates(q[..., a], c, order=1) for a in range(3)], -1); return g(P), UN(g(n))
+    def trace(s, mat, P, n, at, xy, rad, w, lift=.0004, sides=5):
+        """Беттің үстіне сызық салу"""
+        p, nn = s.on(P, n, at, xy); p = p + nn * lift; s.cord(mat, p, nn, rad, w, sides=sides); return p, nn
     def oiu(s, mat, P, n, at, k, w, up=1.):
         """Ою: ортасында сабақ, екі жағында шиыршық пен жапырақ. k: биіктігінің жартысы, метр"""
         def curl(x, y, a, R, h, turns=1.35, r0=.0021):          # шиыршық: (x, y) нүктесінен басталып, ішіне қарай оралады
@@ -189,7 +192,8 @@ def join(S, new):
 def gloves(S, NI):
     """Қолдың терісін қолғапқа айналдырады"""
     q = next(x for x in S if x[0] == "skin"); w = np.zeros((len(q[1]), len(NI)), "f4"); np.put_along_axis(w, q[6], q[7], 1); h = w[:, [NI["handL"], NI["handR"]]].sum(1) > .25; i = np.asarray(q[5]).reshape(-1, 3); g = h[i].all(1); use, inv = np.unique(i[g], return_inverse=True); fore = w[:, [NI["foreL"], NI["foreR"]]].sum(1) > .3
-    q[5] = i[~(h | fore)[i].all(1)]; c = np.tile([0, 1, 1, 1], (len(use), 1)).astype("f4"); return ["glove", q[1][use] + q[2][use] * .0021, q[2][use], q[3][use] * 1.2, c, inv.reshape(-1, 3), q[6][use], q[7][use]]
+    q[5] = i[~(h | fore)[i].all(1)]; c = np.tile([0, 1, 1, 1], (len(use), 1)).astype("f4"); _, one = np.unique(np.round(q[1][use] * 20000).astype(int), axis=0, return_inverse=True); nn = np.zeros((one.max() + 1, 3)); np.add.at(nn, one.reshape(-1), q[2][use]); nn = UN(nn)[one.reshape(-1)].astype("f4")          # суреттің тігісінде қолғап ажырап кетпейді
+    return ["glove", q[1][use] + nn * .0021, q[2][use], q[3][use] * 1.2, c, inv.reshape(-1, 3), q[6][use], q[7][use]]
 def pictures(OUT):
     """Болаттың дағы мен сызаты, былғарының әжімі, етектің матасы мен оюы"""
     from PIL import Image; r = np.random.default_rng(11); n = 512

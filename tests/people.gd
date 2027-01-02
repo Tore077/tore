@@ -75,15 +75,16 @@ func _shoot(m: WEren, c: Camera3D, out: String, n: String) -> void:
 	if n.begins_with("qyrau"):
 		sword = MeshInstance3D.new(); m.add_child(sword); sword.mesh = WMesh.make("props", "qylysh", WPlaces.new().mat("zat"))
 		box = MeshInstance3D.new(); m.add_child(box); box.mesh = WMesh.make("props", "muzquty", WPlaces.new().mat("zat"))
-	for v in 5:
+	for v in 7:                              # денесі, беті үш жағынан, арқасы, кеудесі, белі мен қолы
 		m.yaw = 0.0; m.vel = Vector3.ZERO; m.run_k = 0.0; m.ph = 0.0; m.rig.pose.clear()
 		m.foot(.0001, Vector3.ZERO, false, false)
 		if sword: m.rig.reach("L", Vector3(.216, 1.118, -.168), -1.2, Vector3(.55, -.35, 1.0))
 		m.rig.flush(1.0); m.rig._wink = 9.0; m.rig.blink(0.0); m.global_position = Vector3(0, 5, 0)
 		if sword: sword.global_transform = m.rig.at("hips").orthonormalized() * WTale.HILT; box.global_transform = m.rig.at("hips").orthonormalized() * WTale.QUTY
 		var h: Vector3 = m.rig.at("head").origin; var tall := h.y - 5.0 + .22
-		var a: float = [.50, .16, .78, -1.35, 2.62][v]; var at := h + Vector3(0, .075, -.03); var r := 1.55; c.fov = 15
+		var a: float = [.50, .16, .78, -1.35, 2.62, -.22, .35][v]; var at := h + Vector3(0, .075, -.03); var r := 1.55; c.fov = 15
 		if v == 0 or v == 4: at = Vector3(0, 5.0 + tall * .50, 0); r = tall * 3.55; c.fov = 18
+		if v > 4: at = Vector3(0, 5.0 + tall * (.77 if v == 5 else .53), 0); r = 1.9; c.fov = 22
 		c.position = at + Vector3(sin(a) * r, .02 * r, -cos(a) * r); c.look_at(at)
 		for i in 3: await get_tree().process_frame
 		await RenderingServer.frame_post_draw

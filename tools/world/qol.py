@@ -12,11 +12,11 @@ def islands(n, tri, ok):
     t = tri[ok[tri].all(1)]; r = np.r_[t[:, 0], t[:, 1]]; c = np.r_[t[:, 1], t[:, 2]]; return CC(coo_matrix((np.ones(len(r)), (r, c)), shape=(n, n)))[1]
 def weld(p):
     return np.unique(np.round(p * 20000).astype(int), axis=0, return_inverse=True)[1].reshape(-1)
-def joints(p, tri, w, A, B, e):
+def joints(p, tri, w, A, B, e, cut=-.785):
     """Қолдың терісінен буындардың орнын табады. e: +1 L жағы, -1 R жағы"""
     L = np.linalg.norm(B - A); q = (p - A) * np.array([e, 1, 1]) / L          # өлшемсіз: білезік (0,0,0), ортаңғы саусақтың екінші буыны ~(0,-1,-.14)
     g = weld(p); T = g[tri]; n = g.max() + 1; P = np.zeros((n, 3)); P[g] = q; W = np.zeros(n); np.maximum.at(W, g, w)
-    ok = (W > .5) & (P[:, 1] < -.785); lb = islands(n, T, ok); f = []
+    ok = (W > .5) & (P[:, 1] < cut); lb = islands(n, T, ok); f = []
     for i in np.unique(lb[ok]):
         m = ok & (lb == i)
         if m.sum() > 25: f.append((P[m][:, 2].mean(), m))
@@ -26,11 +26,12 @@ def joints(p, tri, w, A, B, e):
     return L, out
 def main():
     idx = json.loads((DATA / "people.json").read_text()); raw = bytearray(zlib.decompress((DATA / "people.dat").read_bytes())); N = lambda s, k, t, c: np.frombuffer(raw, t, s["v"] * c, s[k]).reshape(-1, c)
-    ref = {}; E = idx["eren"]; H = {b["n"]: b for b in E["bones"]}; names = [b["n"] for b in E["bones"]]; sk = next(s for s in E["s"] if s["m"] == "skin"); tri = np.frombuffer(raw, "<i4", sk["ni"], sk["i"]).reshape(-1, 3)
-    if "knL" in H: return
-    for e, sd in ((1, "L"), (-1, "R")): ref[sd] = joints(N(sk, "p", "<f4", 3).astype("f8"), tri, (N(sk, "w", "<f4", 4) * (N(sk, "b", "<i4", 4) == names.index("hand" + sd))).sum(1), np.array(H["hand" + sd]["a"]), np.array(H["hand" + sd]["b"]), e)[1]
+    ref = {}; E = idx["eren"]; H = {b["n"]: b for b in E["bones"]}; names = [b["n"] for b in E["bones"]]; sk = next((s for s in E["s"] if s["m"] == "glove"), None) or next(s for s in E["s"] if s["m"] == "skin"); tri = np.frombuffer(raw, "<i4", sk["ni"], sk["i"]).reshape(-1, 3)          # Ереннің қолғабы да өз қолының пішінінде
+    if all("knL" in [b["n"] for b in d["bones"]] for w, d in idx.items() if w[0] != "_"): return
+    grp = lambda sd: [i for i, n in enumerate(names) if n[-1] == sd and n[:-1] in ("hand", "kn", "f0", "f1", "f2", "f3", "th")]
+    for e, sd in ((1, "L"), (-1, "R")): ref[sd] = joints(N(sk, "p", "<f4", 3).astype("f8"), tri, (N(sk, "w", "<f4", 4) * np.isin(N(sk, "b", "<i4", 4), grp(sd))).sum(1), np.array(H["hand" + sd]["a"]), np.array(H["hand" + sd]["b"]), e, -.805 if sk["m"] == "glove" else -.785)[1]
     for who, d in idx.items():
-        if who[0] == "_": continue
+        if who[0] == "_" or "knL" in [b["n"] for b in d["bones"]]: continue
         names = [b["n"] for b in d["bones"]]; B_ = {b["n"]: b for b in d["bones"]}
         for e, sd in ((1, "L"), (-1, "R")):
             h = names.index("hand" + sd); A, B = np.array(B_["hand" + sd]["a"]), np.array(B_["hand" + sd]["b"]); sk = next(s for s in d["s"] if s["m"] == "skin")

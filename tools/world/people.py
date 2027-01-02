@@ -8,7 +8,7 @@ EXT = os.environ.get("MPFB_EXT", "/tmp/bl/ext"); D = os.environ.get("MH_DATA", "
 os.environ["BLENDER_USER_EXTENSIONS"] = EXT; os.environ.setdefault("BLENDER_USER_RESOURCES", "/tmp/bl/res")
 from common import *
 from meshio import Pack
-import sew, sauyt, shash
+import sew, sauyt, sauyt_er, shash
 from scipy.spatial import cKDTree
 from PIL import Image
 import bpy, addon_utils
@@ -31,7 +31,7 @@ def goblin(c, cloth, cp, age, wei, **k): return dict(m=M(1., age, .62, wei, .0, 
 ELF = {f"{s}-ear-{k}": v for s in "lr" for k, v in {"scale-vert-incr": 1.5, "shape-pointed": 1.5, "scale-incr": .7, "wing-incr": .35, "rot-backward": .9}.items()}          # элфтің құлағы: гоблиндікінен жіңішке, артқа қарай
 LR = lambda d: {f"{e}-{k}": v for e in "lr" for k, v in d.items()}          # беттің екі жағына бірдей
 WHO = {
-    "eren": dict(m=M(1., .74, .66, .40, .52, .22), skin="old_caucasian_male", eye="bluegreen", brow="eyebrow008", brow_c=(.13, .125, .118), t={}, wear=dict(hair=(H("culturalibre_hair_02"), GREY, .6, 0), beard=(C("grinsegold_beard_sigmund_wip"), GREY, .8, 0), **VIK), cape=dict(tone=[.27, .252, .232], lining=[.40, .12, .08], trim=[.46, .33, .17], fur=(.105, .088, .074))),
+    "eren": dict(m=M(1., .74, .66, .40, .52, .22), skin="old_caucasian_male", eye="bluegreen", brow="eyebrow008", brow_c=(.13, .125, .118), t={}, wear=dict(hair=(H("culturalibre_hair_02"), GREY, .6, 0), beard=(C("grinsegold_beard_sigmund_wip"), GREY, .8, 0), **{**VIK, "pants": (VIK["pants"][0], (.040, .035, .033), .88, 2.0), "boots": (VIK["boots"][0], (.050, .034, .024), .66, 2.4)}), plate="er", cape=dict(tone=[.120, .108, .112], lining=sauyt_er.RED, trim=[.20, .125, .06], fur=(.034, .029, .027), long=.100)),
     "kid": dict(m=M(1., .13, .5, .45, .5, .30, .5), skin="young_caucasian_male", eye="bluegreen", brow="eyebrow001", brow_c=(.10, .06, .035), t={}, wear=dict(hair=(H("cortu_short_messy_hair"), (.10, .058, .032), .6, 0), tunic=(C("toigo_fisherman_sweater"), (.30, .22, .13), .95, 1.8), pants=(C("rehmanpolanski_viking_pants"), (.13, .10, .07), .9, 2.), boots=(C("rehmanpolanski_viking_boots"), (.15, .095, .055), .75, 2.4))),
     "tuime": dict(m=M(0., .56, .72, .72, .0, .25, .35, cupsize=.55), skin="toigo_light_skin_female_ginger", eye="green", brow="eyebrow003", brow_c=(.22, .08, .03), t={"head-scale-horiz-incr": .6, "head-scale-vert-incr": .5, "head-scale-depth-incr": .5, "nose-scale-horiz-incr": .4}, wear=dict(hair=(H("elvs_double_mh_braid"), (.30, .075, .022), .6, 0), tunic=(C("rehmanpolanski_viking_tunic"), (.055, .13, .125), .8, 2.2), pants=(C("rehmanpolanski_viking_pants"), (.12, .075, .045), .9, 2.), boots=(C("rehmanpolanski_viking_boots"), (.12, .06, .03), .7, 2.4))),
     "qaisar": dict(m=M(1., .36, .55, .40, .45, .30, .6), skin="young_caucasian_male", eye="brown", brow="eyebrow001", brow_c=(.05, .035, .025), t={}, wear=dict(hair=(H("cortu_short_messy_hair"), (.035, .026, .022), .6, 0), tunic=(C("toigo_fisherman_sweater"), (.10, .13, .055), .95, 1.8), pants=(C("rehmanpolanski_viking_pants"), (.09, .075, .055), .9, 2.), boots=(C("rehmanpolanski_viking_boots"), (.10, .065, .04), .75, 2.4)), cape=dict(tone=[.25, .30, .16], lining=[.22, .17, .10], trim=[.34, .30, .16], cut=dict(hem=.36, seed=8))),
@@ -241,7 +241,9 @@ def build(pk, who, J):
     mats["teeth"] = dict(t=tex(D + "teeth/teeth_base/teeth.png", "teeth", None, 512), k="mouth", r=.30, c=[.44, .41, .36]); mats["tongue"] = dict(t=tex(D + "tongue/tongue01/tongue01_diffuse.png", "tongue", None, 256), k="mouth", r=.35, c=[.50, .36, .34])
     for k, q in J["wear"].items():
         fur = k in ("hair", "beard"); mats[k] = dict(t=tex(diffuse(q[0]), f"{who}_{k}", q[1], 1024, fur, .45 if fur else .6, 0 if fur else q[3]), k="hair" if fur else "cloth", r=q[2], **({"g": 1} if fur and J.get("shine") else {} if fur else {"n": 1}))
-    if J.get("plate"):          # сауыт пен шаш: sauyt.py
+    if J.get("plate") == "er":          # Ереннің қара сауыты: sauyt_er.py
+        BB = {x["n"]: x for x in bones}; sauyt_er.cinch(S, BB, NI); pl = sauyt_er.armour(S, BB, NI); sauyt_er.under(S, BB, NI); sauyt.join(pl, [sauyt.gloves(S, NI)]); S += pl; sauyt_er.pictures(OUT); mats |= sauyt_er.MATS
+    elif J.get("plate"):          # сауыт пен шаш: sauyt.py
         BB = {x["n"]: x for x in bones}; sauyt.cinch(S, BB, NI); pl = sauyt.armour(S, BB, NI); sauyt.under(S, BB, NI); hr, (c, tg, X_, Z_, R_, tt, _) = shash.hair(S, BB, NI, [q for q in pl if q[0] in ("steel", "collar")], loose="ends" in J); col = J["wear"]["hair"][1]; sm = sauyt.Smith(NI); th = np.linspace(0, 2 * np.pi, 13)[:-1, None]
         for m, z, f_, w_ in () if "ends" in J else ([("glove", x, 1.16, .0034) for x in np.linspace(.008, .036, 6)] + [("brass", x, 1.24, .0021) for x in (.002, .042)]):          # құйрықты байлаған былғары мен екі жез сақина
             j = np.interp(z, np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))], np.arange(len(c))); ip = lambda q: np.array([np.interp(j, np.arange(len(c)), q[:, i]) for i in range(3)]); d_ = ip(X_) * np.cos(th) + ip(Z_) * np.sin(th); sm.cord(m, ip(c) + d_ * .0125 * f_, d_, w_, lambda q: dict(head=np.ones(len(q))), True)
@@ -249,7 +251,7 @@ def build(pk, who, J):
         sauyt.pictures(OUT); mats |= sauyt.MATS; mats.pop("hair", None)
         shash.picture(OUT / f"{who}_lock.webp", col, ends=J.get("ends")); mats["lock"] = dict(t=f"{who}_lock", k="hair", r=.45, g=1); mats["tail"] = dict(t=f"{who}_lock", k="hair", r=.45, g=1, sway=round(float(c[0][1]), 3)); sew.strands(OUT / f"{who}_cap.webp", J["ends"][0][1] if "ends" in J else col, (512, 256), seed=4, tuft=False); mats["cap"] = dict(t=f"{who}_cap", k="hair", r=.6)
     if J.get("cape"):          # шапан, жүн жаға, ұзын бұрым: sew.py
-        sk_ = [q for q in S if q[0] in ("skin", "tunic", "pants", "robe", "boots", "steel", "lacquer")]; bp, bn = np.concatenate([q[1] for q in sk_]), np.concatenate([q[2] for q in sk_]); c_ = J["cape"]; BB = {x["n"]: x for x in bones}; q, (P_, P0_) = sew.cape(bp, bn, BB, NI, **c_.get("cut", {})); S.append(q)
+        sk_ = [q for q in S if q[0] in ("skin", "tunic", "pants", "robe", "boots", "steel", "lacquer", "qara")]; bp, bn = np.concatenate([q[1] for q in sk_]), np.concatenate([q[2] for q in sk_]); c_ = J["cape"]; BB = {x["n"]: x for x in bones}; q, (P_, P0_) = sew.cape(bp, bn, BB, NI, **c_.get("cut", {})); S.append(q)
         if "fur" in c_: S.append(sew.fur(P_, NI, l=c_.get("long", .085))); sew.strands(OUT / f"{who}_fur.webp", c_["fur"], seed=len(who)); mats["fur"] = dict(t=f"{who}_fur", k="hair", r=.9)
         if "braid" in c_:
             hp = [q for q in S if q[0] == "hair"][0][1]; hb = hp[hp[:, 2] > np.percentile(hp[:, 2], 60)]; y0 = hb[:, 1].min() + .05; z0 = hp[np.abs(hp[:, 1] - y0) < .02][:, 2].max() - .02; mid = P0_[:, P0_.shape[1] // 2]; mid = mid[np.argsort(mid[:, 1])]; ys = np.linspace(y0, c_["braid"], 14); zc = np.interp(ys, mid[:, 1], mid[:, 2]) + .062 + .045 * sew.SM(1.18, 1.34, ys); z = np.maximum(zc, z0 + (ys - y0) * -.12); z[0] = z0; z[1] = max(z0, z[1] - .02)
