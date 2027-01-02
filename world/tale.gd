@@ -686,7 +686,7 @@ func blaze(p: Node3D, n: int, big: float, up := 0.0) -> MultiMesh:
 	m.shader = load("res://world/fire.gdshader")
 	mi.material_override = m
 	mi.position.y = up
-	mi.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 6, 6))
+	mi.custom_aabb = AABB(Vector3(-6, -2, -6), Vector3(12, 12, 12))
 	p.add_child(mi)
 	return mm
 

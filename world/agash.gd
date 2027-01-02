@@ -1611,11 +1611,15 @@ func _glow_road() -> void:
 			var sd := (1.0 if (i + e) % 2 else -1.0) * (9.0 + fmod(i * 3.7 + e * 2.1, 5.0))
 			h.global_position = rp(m + e * 7.0, sd)
 			var big := 1.5 + fmod(i * 1.3 + e, 1.1)
-			var mm: MultiMesh = t.blaze(h, 6, big, big * .25)
-			_cool(h, .36)
-			for j in 6:
-				mm.set_instance_transform(j, Transform3D(Basis(), Vector3(cos(j * 1.25) * 1.7, 0, sin(j * 1.25) * 1.7) * (.8 + .1 * j if j else 0.0)))
-				mm.set_instance_custom_data(j, Color(0, big * (1.0 if j == 0 else .45 + .09 * j), .5, .2))
+			var mm: MultiMesh = t.blaze(h, 14, big, big * .12)
+			_cool(h, 1.0)
+			for j in 14:          # бұтаның басы биік, айналасында аласа тілдер шашылып жатады
+				var a := j * 2.4 + i
+				var o := Vector3(cos(a), 0, sin(a) * .7) * sqrt(j / 14.0) * 2.9
+				var s_ := big * (1.0 - .62 * sqrt(j / 14.0)) * (.62 + .5 * fmod(j * .618 + i * .37, 1.0))
+				o.y = t.g.height(h.position.x + o.x, h.position.z + o.z) - h.position.y + s_ * .12 - big * .12
+				mm.set_instance_transform(j, Transform3D(Basis(), o))
+				mm.set_instance_custom_data(j, Color(0, s_, .5, .2))
 			fires.append(h)
 	for i in 3:
 		fire_ls.append(t.light(t, Color(1, .46, .16), 0.0, 19.0))
@@ -1623,9 +1627,10 @@ func _glow_road() -> void:
 	embers = Kit.sparks(t, Color(1, .52, .16), 70, 2.6, .030, {speed = 1.4, area = Vector3(16, 4, 16), gravity = Vector3(.6, .7, 0)})
 	t.things.append(embers)
 
-func _cool(n: Node3D, k: float) -> void:          # күндізгі жарықта қабаттасқан жалын аппақ болып кетеді
+func _cool(n: Node3D, k: float) -> void:          # күндізгі жарықта қабаттасқан жалын аппақ болып кетеді: өрттің өз шейдері бар
 	for c in n.get_children():
 		if c is MultiMeshInstance3D:
+			c.material_override.shader = load("res://world/ort.gdshader")
 			c.material_override.set_shader_parameter("gain", k)
 
 ## Алтын от жолды бастап отырады, өрттің шамдары ең жақын үш отта тұрады
@@ -1883,7 +1888,7 @@ func _bombs(dt: float) -> void:
 			b.ball = n
 			b.a = n.global_position
 			t.blaze(n, 3, .95)
-			_cool(n, .55)
+			_cool(n, 1.25)
 			t.light(n, Color(1, .50, .18), 3.4, 13.0)
 			t.halo(n, Vector3.ZERO, 2.0)
 			t.sfx("flame", 1.1, -3)
@@ -1935,7 +1940,7 @@ func _burst(p: Vector3) -> void:
 	t.things.append(n)
 	n.global_position = p
 	var mm: MultiMesh = t.blaze(n, 5, 1.15, .35)
-	_cool(n, .42)
+	_cool(n, 1.1)
 	for i in 5:
 		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(cos(i * 1.4), 0, sin(i * 1.4)) * (.95 if i else 0.0)))
 	flames.append([n, mm, t.light(n, Color(1, .52, .20), 3.0, 12.0, Vector3(0, 1.0, 0)), 4.5])
