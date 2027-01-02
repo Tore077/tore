@@ -170,11 +170,11 @@ static func person(who: String) -> Dictionary:
 
 static func beast(k: String) -> Dictionary:
 	if k == "pyraq":
-		var hair := func(root: Color, tint: Color, ash: Color, some: float) -> Material: return other("mane", {pic = load("res://world/data/atjal.webp"), root = root, tint = tint, ash = ash, some = some})
-		var wing := {tone = Color(.13, .127, .135), tip = Color(.032, .031, .035), bar = Color(.62, .61, .60)}          # ұшы қара, иығы күміс: жерге түсетіні ақ қауырсын
-		return {coat = other("coat", {form = load("res://world/data/at_n.webp"), dye = load("res://world/data/at_c.webp"), eye = Vector3(0.0942, 2.3164, -1.2558), eye_r = 0.0322}),
-			feather = other("feather", wing.merged({when = 0.0})), folded = other("feather", wing.merged({when = 1.0})), ruff = other("feather", {when = 2.0, tone = Color(.34, .335, .335), tip = Color(.18, .176, .18), bar = Color(.62, .61, .60)}),
-			mane = hair.call(Color(.018, .0175, .018), Color(.078, .073, .073), Color(.42, .41, .41), .16), shash = hair.call(Color(.020, .019, .019), Color(.062, .057, .053), Color(.34, .33, .32), .10)}
+		var hair := func(root: Color, tint: Color) -> Material: return other("mane", {pic = load("res://world/data/atjal.webp"), root = root, tint = tint, some = 0.0})
+		var wing := {tone = Color(.068, .068, .080), tip = Color(.036, .036, .046), bar = Color(.105, .108, .132), gloss = .35}          # қара қанат, тақтатас жылтыры
+		return {coat = other("coat", {form = load("res://world/data/at_n.webp"), dye = load("res://world/data/at_c.webp"), eye = Vector3(0.1150, 2.3099, -1.2597), eye_r = 0.039}),
+			feather = other("feather", wing.merged({when = 0.0})), folded = other("feather", wing.merged({when = 1.0})), ruff = other("feather", {when = 2.0, tone = Color(.085, .083, .095), tip = Color(.050, .050, .060), bar = Color(.105, .108, .130), gloss = .15, fleck = .025}),          # түбінде санаулы ақ мамық: сюжеттегі ақ қауырсын
+			mane = hair.call(Color(.028, .027, .030), Color(.046, .044, .050)), shash = hair.call(Color(.028, .027, .030), Color(.044, .042, .046))}
 	if k == "bird":
 		return {hide = skin({tone = Color(.17, .13, .10), under = Color(.17, .13, .10), accent = Color(.28, .20, .13), layer = 1.0, size_a = .5, size_b = .2, rough = .8, eye = Vector3(.088, .195, -.97), eye_r = .024}), beak = skin({tone = Color(.62, .46, .16), under = Color(.62, .46, .16), accent = Color(.22, .17, .12), layer = 3.0, size_a = .5, bump = .2, rough = .4}),
 			feather = other("feather", {tone = Color(.19, .14, .10), tip = Color(.06, .05, .045), bar = Color(.34, .25, .16)})}
