@@ -3,6 +3,7 @@ render_mode blend_add, depth_draw_never, cull_disabled, shadows_disabled, unshad
 #include "res://world/common.gdshaderinc"
 // Барлық от, шам жарқылы: бір ғана MultiMesh. CUSTOM: x түрі (0 жалын, 1 шам), y көлемі, zw түсі.
 varying flat vec4 cu; varying flat float sd; varying float dim;
+uniform float gain = 1.;          // бірнеше тіл қабаттасса, ағарып кетпесін
 uniform float murk = 0.;          // қою тұман: алыстың оты көрінбейді
 void vertex() {
 	cu = INSTANCE_CUSTOM; vec3 o = MODEL_MATRIX[3].xyz; sd = hash12(o.xz * .71); vec3 to = CAMERA_POSITION_WORLD - o; float d = length(to); float night = 1. - clamp(sun_dir.y * 6. + .5, 0., 1.); vec3 r = normalize(INV_VIEW_MATRIX[0].xyz), u = cu.x > .5 ? normalize(INV_VIEW_MATRIX[1].xyz) : vec3(0., 1., 0.); vec3 p; dim = 1.;
@@ -20,7 +21,7 @@ void fragment() {
 			float n = vnoise(vec2(p.x * 2.6 + h * 9., y * 2.2 - t * 1.7)) * .6 + vnoise(vec2(p.x * 6.5 + h * 5., y * 5. - t * 3.1)) * .4, x = p.x - q * .20 * (1. - y * .55) - (h - .5) * .12 + (n - .5) * .62 * y;
 			float w = mix(.30, .03, pow(y, .85)), a = smoothstep(w, w * .1, abs(x)) * smoothstep(1., .62, y + (1. - n) * .30); k = 1. - (1. - k) * (1. - a); hot = max(hot, a * (1. - y * .8));
 		}
-		k *= smoothstep(0., .09, 1. - UV.y); vec3 c = mix(vec3(1., .16, .015), vec3(1., .74, .28), smoothstep(.12, .80, hot)); ALBEDO = c * k * 3.0 * dim;
+		k *= smoothstep(0., .09, 1. - UV.y); vec3 c = mix(vec3(1., .16, .015), vec3(1., .74, .28), smoothstep(.12, .80, hot)); ALBEDO = c * k * 3.0 * dim * gain;
 	}
 	else { float r = length(p); float k = pow(max(0., 1. - r), 3.) * .55 + pow(max(0., 1. - r), 14.) * 2.; float fl = .88 + .12 * sin(wind.w * 7. + sd * 60.); ALBEDO = vec3(1., cu.z, cu.w) * k * dim * fl * .75; }
 }

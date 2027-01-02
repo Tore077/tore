@@ -3,9 +3,9 @@ class_name WTale extends Node3D
 signal frame
 const SAVE := "user://tale.cfg"
 # көріністің ауа райы (world.gd: front): бұлты, жаңбыры. Өткен күн жылы, қазіргі дүние суық, таң атқанда қайта жылынады
-const SKY := {past = Vector2(0, 0), home = Vector2(.18, 0), den = Vector2(.55, 0), hatch = Vector2(.5, 0), gorge = Vector2(.8, .10), pyraq = Vector2(.2, 0), storm = Vector2(.8, 0), shore = Vector2(1, .30), trail = Vector2(.9, .16), forge = Vector2(.4, 0), clock = Vector2(.4, 0), rise = Vector2(.45, 0), fog = Vector2(.6, 0), dream = Vector2(0, 0), wake = Vector2(.1, 0), gate = Vector2(.30, 0), saule = Vector2(.12, 0), root = Vector2(.25, 0), ride = Vector2(.62, 0), alan = Vector2(.22, 0)}
-const ORDER := ["past", "home", "den", "hatch", "gorge", "pyraq", "storm", "shore", "trail", "forge", "clock", "rise", "fog", "dream", "wake"]
-const SOON := ["gate", "saule", "root", "ride"]              # жасалып жатыр: ойында әлі жоқ, тек --from=gate арқылы ашылады
+const SKY := {past = Vector2(0, 0), home = Vector2(.18, 0), den = Vector2(.55, 0), hatch = Vector2(.5, 0), gorge = Vector2(.8, .10), pyraq = Vector2(.2, 0), storm = Vector2(.8, 0), shore = Vector2(1, .30), trail = Vector2(.9, .16), forge = Vector2(.4, 0), clock = Vector2(.4, 0), rise = Vector2(.45, 0), fog = Vector2(.6, 0), dream = Vector2(0, 0), wake = Vector2(.1, 0), gate = Vector2(.30, 0), saule = Vector2(.12, 0), root = Vector2(.25, 0), ride = Vector2(.34, 0), alan = Vector2(.22, 0)}
+const ORDER := ["past", "home", "den", "hatch", "gorge", "pyraq", "storm", "shore", "trail", "forge", "clock", "rise", "fog", "dream", "wake", "gate", "saule", "root", "ride"]
+const SOON := []              # жасалып жатқан көрініс: ойында әлі жоқ, тек --from=АТЫ арқылы ашылады
 const BAG := {Шоқ = "Шоқты", Көмбе = "Көмбені", Аждар = "Аждарды"}
 # Шатқал: tools/world/places.py ішіндегі shatqal() осымен бірдей
 const GORGE := Vector2(12480, -20)
@@ -193,7 +193,7 @@ func _run(from: String) -> void:
 	mark("end")
 	w.end_tale()
 	w.ui.show_state("play")
-	w.ui.say("Тұман артта қалды. Естелік: %d / 5. Жалғасы: Мәңгі ағаш" % mem.size(), 10.0)
+	w.ui.say("Екі балапан да оянды. Естелік: %d / 5. Жалғасы: Ордатас" % mem.size(), 10.0)
 
 func _store(at: String) -> void:
 	var c := ConfigFile.new()

@@ -189,6 +189,7 @@ func _menu() -> void:
 	menu.set_meta("again", button(v, "Сюжет: басынан бастау", w.to_tale.bind("past"), 24))
 	button(v, "Сюжет: Терең Таудан бастау", w.to_tale.bind("trail"), 24)
 	button(v, "Сюжет: Тұманнан бастау", w.to_tale.bind("fog"), 24)
+	button(v, "Сюжет: Мәңгі ағаштан бастау", w.to_tale.bind("gate"), 24)
 	button(v, "Ұрыс алаңы", w.to_tale.bind("alan"), 24)
 	button(v, "Пырақпен шабу", w.to_steed, 24)
 	menu.set_meta("first", button(v, "Ұшу", func(): play.emit(), 24))

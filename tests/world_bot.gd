@@ -870,8 +870,23 @@ func _story() -> void:
 				m = ev - 1 - (line_at - n) if line_at - n in [0, 1] else 0
 				if w.args.has("near"):            # --near=60: алысты салмайды, сурет бірнеше есе тез шығады
 					w.cam.far = minf(w.cam.far, float(w.args.near))
-			get_viewport().disable_3d = m < ev - 3
-			if m == ev - 1:
+			if w.args.has("film"):                # --film=24-30,76-80: осы секундтардың әр кадрын сақтайды (бейне үшін)
+				var on := false
+				var more := false
+				for q in String(w.args.film).split(","):
+					var e := q.split_floats("-")
+					on = on or n >= int(e[0] * 30.0) and n < int(e[1] * 30.0)
+					more = more or n < int(e[1] * 30.0)
+				if not more:
+					return
+				get_viewport().disable_3d = not on
+				if on:
+					await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_jpg("%s/f%05d.jpg" % [w.args.get("out", "/tmp"), n], .95)
+				m = 0
+			else:
+				get_viewport().disable_3d = m < ev - 3
+			if m == ev - 1 and not w.args.has("film"):
 				await RenderingServer.frame_post_draw
 				print("сурет %d, %d с, %.1f млн үшбұрыш, %d салу" % [n, Time.get_ticks_msec() / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 				get_viewport().get_texture().get_image().save_png("%s/%s_%04d.png" % [w.args.get("out", "/tmp"), t.scene, n / 3])
@@ -937,7 +952,9 @@ func _story() -> void:
 	ok(n < 36000, "сюжет соңына жетті: ойын уақыты %d с" % (n / 30))
 	var must := {past = ["freed", "vow"], home = ["notches"], den = ["eggs"], hatch = ["born"], pyraq = ["trust"], storm = ["eye"], shore = ["boss", "spark", "won", "camp", "spy"],
 		trail = ["із 3"], forge = ["tuime", "key"], clock = ["cage", "open"], rise = ["lift", "price", "boy"],
-		fog = ["шам 5", "ұйқы 3", "бала", "eyes"], dream = ["қате tuime", "қате gul", "қате boy", "таңдау", "белгі", "шындық", "қоңырау соғылды"], wake = ["оянды", "тор", "жылу", "еркін", "ысқырық", "топ", "ата-ана", "соңы", "end"]}
+		fog = ["шам 5", "ұйқы 3", "бала", "eyes"], dream = ["қате tuime", "қате gul", "қате boy", "таңдау", "белгі", "шындық", "қоңырау соғылды"], wake = ["оянды", "тор", "жылу", "еркін", "ысқырық", "топ", "ата-ана", "соңы"],
+		gate = ["қырық жыл", "қармақ", "заң", "қақпа"], saule = ["алтын қыз", "аты", "айтты", "кешіктім"],
+		root = ["жарық жетті 2", "Сәуленің әңгімесі", "екінші балапан", "аты қойылды", "өшірілген ат"], ride = ["мүйіз", "Нәрін қосылды", "жар", "қалықтады", "теңіз", "ай", "end"]}
 	for q in must:
 		if WTale.ORDER.find(q) >= WTale.ORDER.find(from):
 			for k in must[q]:

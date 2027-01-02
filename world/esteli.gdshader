@@ -15,6 +15,9 @@ void fragment() {
 	if (keep < thr + .001) discard;
 	float s = (INV_VIEW_MATRIX * vec4(n, 0.)).y * .5 + .5; vec3 key = normalize(vec3(-.5, .55, .67)); float side = clamp(dot((INV_VIEW_MATRIX * vec4(n, 0.)).xyz, key) * .5 + .5, 0., 1.);
 	vec3 a = mix(vec3(.075, .022, .003), vec3(.60, .30, .075), smoothstep(.0, .60, l)) * (.22 + .40 * s * s + .75 * side * side);
+	if (kind == 1) {          // киімі терісінен бөлек көрінсін: қою қызғылт мата, айқын тоқымасы, ақшыл жиегі
+		float w = sin(UV.x * 900.) * sin(UV.y * 900.), fold = smoothstep(.15, .95, side); a = mix(vec3(.085, .016, .006), vec3(.300, .085, .020), fold) * (.86 + .14 * w) * (.55 + .45 * smoothstep(.05, .45, l)) * (.45 + .75 * s); f *= .55;
+	}
 	if (kind == 3) a = vec3(.03, .010, .002) + a * .4;
 	ALBEDO = a * (.92 + .16 * run) + f * vec3(.85, .42, .10);
 }

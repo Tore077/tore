@@ -74,7 +74,7 @@ Windows нұсқасын жинау: `godot --headless --export-release Windows 
 
 ## Файлдар: сюжет
 
-- Ашық әлемдегі сюжет: `world/tale.gd` (алғашқы сегіз көрініс және ортақ құралдар: кадр, диалог, өлшеуіш), `world/deep.gd` (Терең Тау), `world/mist.gd` (Тұман мен Қайсар). Мәтіндері: `scripts/story1.gd`, `story2.gd`, `story3.gd`, кодқа тимей өзгертуге болады. Сценарийлері: `docs/birinshi-bolik.md`, `docs/tuman.md`.
+- Ашық әлемдегі сюжет: `world/tale.gd` (алғашқы сегіз көрініс және ортақ құралдар: кадр, диалог, өлшеуіш), `world/deep.gd` (Терең Тау), `world/mist.gd` (Тұман мен Қайсар), `world/agash.gd` (Мәңгі ағаш). Мәтіндері: `scripts/story1.gd`, `story2.gd`, `story3.gd`, `story4.gd`, кодқа тимей өзгертуге болады. Сценарийлері: `docs/birinshi-bolik.md`, `docs/tuman.md`, `docs/agash.md`.
 - Төмендегісі ескі нұсқа (`main.tscn`), мәтінін `story1.gd`-мен бөліседі:
 - `scripts/part1.gd`: жеті көріністің барысы мен механикасы.
 - `scripts/main.gd`: басқару, камера, шайқас. `scripts/ui.gd`, `ui/`: экран.

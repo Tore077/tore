@@ -30,6 +30,7 @@ var melee := 0.0                    # қылыш ұрысы: камера жақ
 var bow_t := 0.0                    # бас иіп тұрған уақыты
 var shrine := Callable()            # E басылғанда ата айдаһарға бас ию керек пе
 var can_bow := Callable()
+var bound := false                   # сюжетте шабыс бітпейінше аттан түсуге болмайды
 var steed: WSteed                    # мініп жүрген не шақырса келетін Пырағы
 var wild := Callable()               # қасында тұрған жабайы пырақ (WBeast не null)
 var tame := Callable()               # соны мінетін Пыраққа айналдырады
@@ -218,7 +219,7 @@ func tick(dt: float) -> void:
 			shake = maxf(shake, steed.hit * .8)
 			if not alone:
 				dragon.ground_step(dt, Vector3.ZERO, false)
-			if press_e and steed.sp < 3.0 and steed.on_ground and not steed.busy():
+			if press_e and not bound and steed.sp < 3.0 and steed.on_ground and not steed.busy():
 				on = "foot"
 				var q := steed.global_position + steed.global_basis.x * -1.15
 				eren.global_position = Vector3(q.x, eren.floor_at(q), q.z)

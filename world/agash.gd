@@ -37,6 +37,9 @@ func clear() -> void:
 	bombs.clear()
 	flames.clear()
 	logs.clear()
+	fires.clear()
+	fire_ls.clear()
+	t.w.me.bound = false
 	air = {}
 	t.w.folk.shut = Vector3.ZERO
 	if t.w.flora.extra:
@@ -1022,7 +1025,7 @@ func _sixth() -> void:
 # ================================================================ 3. Мәңгі ағаштың түбі
 const NEST := Vector2(-14166.5, -423)            # діңнің екі қырының арасындағы қойнау
 # Үш түйін: [орны, ұяға дейінгі тамырдың иілген жерлері]
-const KNOT := [[Vector2(-14139, -419), [Vector2(-14149, -422.5), Vector2(-14158, -420.5)]], [Vector2(-14147, -399), [Vector2(-14150, -409), Vector2(-14157, -418.5)]], [Vector2(-14146.5, -436.5), [Vector2(-14153, -430.5), Vector2(-14160, -426.5)]]]
+const KNOT := [[Vector2(-14139, -419), [Vector2(-14149, -422.5), Vector2(-14158, -420.5)]], [Vector2(-14147, -399), [Vector2(-14150, -409), Vector2(-14157, -418.5)]], [Vector2(-14155, -442), [Vector2(-14153.6, -434.5), Vector2(-14159.5, -427)]]]
 const ELDER := [Vector2(-14167.5, -434), Vector2(-14163, -436.5), Vector2(-14158, -436)]
 var veins := []
 var eggn: Node3D
@@ -1075,7 +1078,12 @@ func _vein(i: int) -> void:
 	t.things.append(l)
 	var dir: Vector2 = (KNOT[i][0] - NEST).normalized()
 	var deg := rad_to_deg(atan2(dir.x, dir.y))
-	t.deep.prop("tuiin", _v2(KNOT[i][0]), deg, "zat", true)
+	var kn: MeshInstance3D = t.deep.prop("tuiin", _v2(KNOT[i][0]), deg, "zat")
+	var b := StaticBody3D.new()          # соғылатын пішіні дөңес: Ерен тамырлардың арасына қысылып қалмасын
+	var bs := CollisionShape3D.new()
+	bs.shape = kn.mesh.create_convex_shape(true, true)
+	b.add_child(bs)
+	kn.add_child(b)
 	var j: MeshInstance3D = t.deep.prop("tuiinjaryq", _v2(KNOT[i][0]), deg, "zat")
 	j.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var h: MeshInstance3D = t.halo(j, Vector3(0, .95, .30), 1.1)
@@ -1134,8 +1142,8 @@ func _roots(dt: float) -> void:
 		if is_instance_valid(q[0]) and is_instance_valid(q[1]):
 			q[0].global_transform = Transform3D(Basis(Vector3.UP, q[1].global_rotation.y) * Basis(Vector3.FORWARD, q[2]), _fist(q[1], "L"))
 	if eggn and is_instance_valid(eggn):
-		egg_l.light_color = Color(.45, .70, 1.0).lerp(Color(1, .56, .24), smoothstep(.15, .5, egg_k))
-		egg_l.light_energy = lerpf(.25, 2.2, egg_k) * (1.0 + sin(t.time * (1.5 + egg_k * 4.0)) * .25)
+		egg_l.light_color = Color(.45, .70, 1.0).lerp(Color(1, .66, .36), smoothstep(.15, .5, egg_k))
+		egg_l.light_energy = lerpf(.25, 1.7, egg_k) * (1.0 + sin(t.time * (1.5 + egg_k * 4.0)) * .25)
 		egg_shake = move_toward(egg_shake, 0.0, dt * .5)
 		eggn.rotation = Vector3(sin(t.time * 31.0) * .10 * egg_shake, 0, sin(t.time * 27.0 + 1.0) * .12 * egg_shake)
 
@@ -1237,7 +1245,9 @@ func _under() -> void:
 	await t.wait(1.8)
 	await t.say(Story4.T.elders)
 	t.mark("қарттар")
-	t.shot(_flat(-14160.0, -428.9, 1.60), _flat(-14161.6, -430.2, 1.56), 42)
+	_stay(narin, _flat(-14161.6, -430.2), _flat(-14160.4, -430.8))          # Еренге бұрылып, сыбырлап айтады
+	t.q_look = _flat(-14161.6, -430.2, 1.7)
+	t.shot(_flat(-14159.7, -430.15, 1.66), _flat(-14161.6, -430.2, 1.66), 40)
 	await t.say(Story4.T.wink)
 	await t.fade(1.0, .4)
 	_stay(narin, _flat(-14163.2, -425.0), e)
@@ -1288,9 +1298,10 @@ func _tell(i: int) -> void:
 	t.mark("әңгіме %d" % (i + 1))
 	t.free_hands()
 	t.aim("run")
-	t.way = _v2(NEST + Vector2(4.2, .6))
 	var late := 0.0
 	while veins[i].k < 1.0 or not _near_nest() and late < 14.0:
+		var by := WTale.flat(t.hero.global_position - k)
+		t.way = k + r * 4.4 if by.dot(f) > -.6 and by.length() < 4.2 else _v2(NEST + Vector2(4.2, .6))          # түйінді айналып өтеді
 		if veins[i].k >= 1.0:
 			late += t.get_process_delta_time()
 		await t.frame
@@ -1313,8 +1324,9 @@ func _halt() -> void:
 	var k := _v2(KNOT[2][0])
 	var f := (at_ - k).normalized()
 	var r := f.cross(Vector3.UP)
+	var bend := _flat(-14152.4, -434.0)          # қарттарды айналып, тамырдың бойымен барады
 	while WTale.flat(t.hero.global_position - at_).length() > 4.6:
-		t.way = at_
+		t.way = bend if t.hero.global_position.z > -433.0 else at_
 		await t.frame
 	t.control = false
 	t.aim("")
@@ -1411,11 +1423,13 @@ func _born() -> void:
 	t.kid_look = t.hero
 	t.mark("екінші балапан")
 	t.sfx("chirp", 1.0, -6)
-	t.shot(e + d * 1.25 + r * .55 + Vector3(0, .95, 0), e + Vector3(0, .58, 0), 40)
+	t.shot(e + d * 1.10 - r * .44 + Vector3(0, 1.30, 0), e + d * .06 + Vector3(0, .66, 0), 40)          # тамырлардың ашық жағы
+	t.cine.keep = t.kid
 	await t.wait(2.6)
 	await t.say(Story4.T.hatch)
 	await t.say(Story4.T.kin)
-	t.shot(e + d * 1.25 + r * .55 + Vector3(0, .95, 0), e + Vector3(0, .58, 0), 40)
+	t.shot(e + d * 1.10 - r * .44 + Vector3(0, 1.30, 0), e + d * .06 + Vector3(0, .66, 0), 40)          # тамырлардың ашық жағы
+	t.cine.keep = t.kid
 	t.ui.ask(Story4.NAME2.duplicate())
 	var i: int = await t.ui.done
 	t.name2 = Story4.NAME2[i]
@@ -1463,6 +1477,10 @@ var chase := []                                    # {f: виверн, p: сап
 var bombs := []                                    # {p, t, ring, ball, by}
 var flames := []                                   # [жанып жатқан жер, өшетін уақыты, жарығы]
 var logs := []                                     # {m, n, k, done}
+var fires := []                                    # жолдың шетіндегі өрт
+var fire_ls := []
+var embers: CPUParticles3D
+var lead: Node3D
 var power := 1.0
 var ride_m := 0.0
 var air := {}                                      # теңіз үстімен ұшқан кезі: {p, d, v}
@@ -1489,7 +1507,7 @@ func _side_of(p: Vector3, m: float) -> float:
 	return WTale.flat(p - rp(m)).dot(_rd(m).cross(Vector3.UP))
 
 func ride() -> void:
-	t.w.day.hour = 17.86
+	t.w.day.hour = 17.72
 	t.w.folk.shut = Vector3(-14136, -520, 40.0)
 	_line()
 	var clear_ := []
@@ -1503,8 +1521,17 @@ func ride() -> void:
 	t.w.me.jumps = false
 	if t.w.args.get("stage", "") in ["", "horn"]:
 		await _horn()
-	await _gallop()
+	t.w.me.bound = true
+	if t.w.args.get("stage", "") == "sea":          # суретке: бірден теңіз үсті
+		_wyverns()
+		var d := _rd(line_l)
+		t.w.me.ride_at(rp(line_l - 4.0), atan2(-d.x, -d.z))
+		t.w.day.hour = 17.94
+		t.fade(0.0, .3)
+	else:
+		await _gallop()
 	await _over_sea()
+	t.w.me.bound = false
 
 func _horn() -> void:
 	var c := rp(4.0)
@@ -1548,15 +1575,69 @@ func _glow_road() -> void:
 		var m := line_l * i / n
 		path.append(rp(m, sin(m * .21) * .5 + sin(m * .057 + 1.0) * .8))
 	var g := MeshInstance3D.new()
-	g.mesh = _tube(path, func(_u): return .11, 6, .05)
+	g.mesh = _tube(path, func(_u): return .085, 6, .15)
 	line_k = ShaderMaterial.new()
 	line_k.shader = load("res://world/tamyrnury.gdshader")
 	line_k.set_shader_parameter("len", line_l)
 	line_k.set_shader_parameter("k", 0.0)
+	line_k.set_shader_parameter("tint", Vector3(.95, .36, .045))
 	g.material_override = line_k
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	t.add_child(g)
 	t.things.append(g)
+	lead = Node3D.new()                                  # алда ұшып отыратын алтын от
+	t.add_child(lead)
+	t.things.append(lead)
+	t.halo(lead, Vector3.ZERO, 1.6)
+	t.light(lead, Color(1, .74, .36), 2.6, 13.0)
+	Kit.sparks(lead, Color(1, .80, .42), 40, 1.6, .035, {speed = .8, radius = .3, gravity = Vector3(0, .2, 0)})
+	# Виверндер өртеп кеткен жерлер: жолдың екі жағында
+	for i in 13:
+		var m := 120.0 + i * 61.0
+		if m > line_l - 70.0:
+			break
+		for e in 2:
+			var h := Node3D.new()
+			t.add_child(h)
+			t.things.append(h)
+			var sd := (1.0 if (i + e) % 2 else -1.0) * (9.0 + fmod(i * 3.7 + e * 2.1, 5.0))
+			h.global_position = rp(m + e * 7.0, sd)
+			var big := 1.5 + fmod(i * 1.3 + e, 1.1)
+			var mm: MultiMesh = t.blaze(h, 6, big, big * .25)
+			_cool(h, .36)
+			for j in 6:
+				mm.set_instance_transform(j, Transform3D(Basis(), Vector3(cos(j * 1.25) * 1.7, 0, sin(j * 1.25) * 1.7) * (.8 + .1 * j if j else 0.0)))
+				mm.set_instance_custom_data(j, Color(0, big * (1.0 if j == 0 else .45 + .09 * j), .5, .2))
+			fires.append(h)
+	for i in 3:
+		fire_ls.append(t.light(t, Color(1, .46, .16), 0.0, 19.0))
+		t.things.append(fire_ls[-1])
+	embers = Kit.sparks(t, Color(1, .52, .16), 70, 2.6, .030, {speed = 1.4, area = Vector3(16, 4, 16), gravity = Vector3(.6, .7, 0)})
+	t.things.append(embers)
+
+func _cool(n: Node3D, k: float) -> void:          # күндізгі жарықта қабаттасқан жалын аппақ болып кетеді
+	for c in n.get_children():
+		if c is MultiMeshInstance3D:
+			c.material_override.set_shader_parameter("gain", k)
+
+## Алтын от жолды бастап отырады, өрттің шамдары ең жақын үш отта тұрады
+func _lit_road(dt: float, p: Vector3) -> void:
+	var m := minf(ride_m + 26.0 + sin(t.time * 1.3) * 3.0, line_l - 1.0)
+	lead.global_position = lead.global_position.lerp(rp(m, sin(t.time * 2.1) * .8, 1.3 + sin(t.time * 3.0) * .25), 1.0 - exp(-dt * 5.0))
+	lead.visible = ride_m < line_l - 20.0
+	var q := rp(minf(ride_m + 7.0, line_l))
+	t.press = Vector4(q.x, q.y, q.z, 12.0)
+	var near := fires.filter(func(n): return n.global_position.distance_to(p) < 75.0)
+	near.sort_custom(func(a, b): return a.global_position.distance_to(p) < b.global_position.distance_to(p))
+	for i in 3:
+		var l: OmniLight3D = fire_ls[i]
+		if i < near.size():
+			l.global_position = near[i].global_position + Vector3(0, 1.9, 0)
+			l.light_energy = 4.2 * (1.0 + sin(t.time * 14.0 + i * 2.0) * .10) * smoothstep(75.0, 45.0, near[i].global_position.distance_to(p))
+		else:
+			l.light_energy = 0.0
+	embers.global_position = p + Vector3(0, 3.0, 0)
+	embers.emitting = near.size() > 0
 
 func _wyverns() -> void:
 	for i in 6:
@@ -1610,16 +1691,11 @@ func _gallop() -> void:
 			var side := _side_of(p, ride_m)
 			if t.bot:
 				_bot_ride(s, side)
-				if Engine.get_process_frames() % 20 == 0 and s.sp < 3.0:
-					var h: Dictionary = t.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.2, 0), p + Vector3(0, 1.2, 0) + s.fwd() * 4.0, 1))
-					if h:
-						print("TT m=%.0f бүйір=%.1f %s %s %s" % [ride_m, side, h.collider.name, h.collider.get_parent().name, h.position.round()])
-				if Engine.get_process_frames() % 60 == 0:
-					print("RR m=%.0f бүйір=%.1f жылд=%.1f күш=%.2f биік=%.1f" % [ride_m, side, s.sp, power, p.y - t.g.height(p.x, p.z)])
 			line_k.set_shader_parameter("k", move_toward(float(line_k.get_shader_parameter("k")), minf(ride_m + 70.0, line_l) / line_l, dt * 60.0 / line_l))
+			_lit_road(dt, p)
 			power = clampf(power + dt * .035, 0.0, 1.0)
 			t.ui.meter = {t = "Пырақтың күші", k = power, bad = power < .36}
-			t.w.day.hour = lerpf(17.86, 18.04, ride_m / line_l)
+			t.w.day.hour = lerpf(17.72, 17.94, ride_m / line_l)
 			# Шабуыл: кезегі келген виверн алға шығып, от тастайды
 			if t.time > next and ride_m < line_l - 95.0 and ride_m > 24.0:
 				next = t.time + lerpf(3.3, 2.1, ride_m / line_l)
@@ -1799,6 +1875,7 @@ func _bombs(dt: float) -> void:
 			b.ball = n
 			b.a = n.global_position
 			t.blaze(n, 3, .95)
+			_cool(n, .55)
 			t.light(n, Color(1, .50, .18), 3.4, 13.0)
 			t.halo(n, Vector3.ZERO, 2.0)
 			t.sfx("flame", 1.1, -3)
@@ -1850,6 +1927,7 @@ func _burst(p: Vector3) -> void:
 	t.things.append(n)
 	n.global_position = p
 	var mm: MultiMesh = t.blaze(n, 5, 1.15, .35)
+	_cool(n, .42)
 	for i in 5:
 		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(cos(i * 1.4), 0, sin(i * 1.4)) * (.95 if i else 0.0)))
 	flames.append([n, mm, t.light(n, Color(1, .52, .20), 3.0, 12.0, Vector3(0, 1.0, 0)), 4.5])
@@ -1951,21 +2029,38 @@ func _over_sea() -> void:
 	await t.wait(1.6)
 	for q in chase:
 		q.s = "gone"
-	await t.wait(3.0)
-	t.mark("теңіз")
+	await t.wait(2.6)
+	await t.fade(1.0, .45)
+	# Ашық теңіз: артында батқан күн, алдында ай
+	for q in chase:
+		q.f.visible = false
+	d = Vector3(1, 0, .03).normalized()
+	r = d.cross(Vector3.UP)
+	air.p = Vector3(-11320, 13.5, -1335)
+	air.h = 13.5
+	air.d = d
 	air.v = 9.0
+	s.rotation.y = atan2(-d.x, -d.z)
+	t.w.day.hour = 17.97
+	air.cam = func(): return [s.position + d * (9.5 - air.t * .25) + r * 4.2 + Vector3(0, .5 + air.t * .12, 0), s.position + Vector3(0, 1.5, 0), 46.0]
+	await t.wait(.25)
+	t.fade(0.0, .8)
+	await t.wait(3.2)
+	t.mark("теңіз")
 	# Екі балапан мен Ерен бір кадрда
-	air.cam = func(): return [s.position + d * 2.9 + r * (.75 + sin(air.t * .3) * .25) + Vector3(0, 2.75, 0), s.position - d * .1 + Vector3(0, 2.60, 0), 40.0]
+	air.cam = func(): return [s.position + d * 2.4 + r * (1.25 + sin(air.t * .3) * .2) + Vector3(0, 2.62, 0), s.position - d * .1 + Vector3(0, 2.24, 0), 34.0]
 	await t.say(Story4.T.sea, true)
 	t.mark("екеуі сөйлесті")
-	air.cam = func(): return [s.position + d * 1.9 - r * .95 + Vector3(0, 2.55, 0), s.position + Vector3(0, 2.78, 0), 34.0]
+	air.cam = func(): return [s.position + d * 1.75 - r * 1.75 + Vector3(0, 2.72, 0), s.position + Vector3(0, 2.24, 0), 34.0]
 	t.q_look = s.position + d * 30.0 + Vector3(0, 40, 0)
 	await t.wait(.9)
 	await t.say(Story4.T.end, true)
-	# Соңғы кадр: ай мен теңіз
-	var eye: Vector3 = air.p - d * 11.0 + Vector3(0, .5, 0) + r * 3.0
-	air.cam = func(): return [eye, air.p + d * 14.0 + Vector3(0, 1.4, 0), 52.0]
+	# Соңғы кадр: айға қарай ұшып барады
+	t.w.day.hour = 18.14
+	var eye: Vector3 = air.p - d * 9.0 + Vector3(0, .9, 0) + r * 2.2
+	air.cam = func(): return [eye + d * air.t * 9.4, air.p + d * 16.0 + Vector3(0, 1.6, 0), 50.0]
 	air.v = 12.0
+	air.t = 0.0
 	t.mark("ай")
 	await t.wait(5.5)
 	await t.fade(1.0, 2.2)
