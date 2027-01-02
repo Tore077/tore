@@ -59,6 +59,7 @@ func _ready() -> void:
 	var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(.55, .66, .78); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color(.62, .70, .80); e.environment.ambient_light_energy = .7; e.environment.tonemap_mode = Environment.TONE_MAPPER_ACES; add_child(e)
 	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-42, 125, 0); s.light_energy = 1.7; s.shadow_enabled = true; add_child(s)
 	var f := MeshInstance3D.new(); f.mesh = PlaneMesh.new(); f.mesh.size = Vector2(400, 400); f.position.y = 5; f.rotation.x = atan(o.tilt); var fm := StandardMaterial3D.new(); fm.albedo_color = Color(.30, .36, .18); f.material_override = fm; add_child(f)
+	if "--studio" in OS.get_cmdline_user_args(): load("res://tests/people.gd")._studio(e.environment, s, fm, self); f.position.y = 4.995          # үш шам, қараңғы фон: терісін осында бағала
 	var c := Camera3D.new(); c.fov = 30; add_child(c)
 	make(o.v, maxf(4.0, o.v / 4.0 + 2.0), o.rate)
 	var T := b.hoof.stride()
@@ -71,10 +72,15 @@ func _ready() -> void:
 			b.position.y = g.height(b.position.x, b.position.z)
 			b.hoof.go(dt, o.v, o.rate); b.rig.flush(1.0)
 		var m := b.position + Vector3(0, 1.15, 0)
-		var at: Vector3 = {side = Vector3(-7.4, .5, 0), front = Vector3(-3.2, .6, -6.6), back = Vector3(2.2, 1.6, 7.2), head = Vector3(-2.3, 1.1, -3.6), rump = Vector3(-2.4, 1.3, 4.4), face = Vector3(-1.5, .15, -1.5), hoof = Vector3(-2.2, .2, -1.6), eye = Vector3(-1.1, .12, -.75), wing = Vector3(-2.3, .7, -2.0), hero = Vector3(4.4, -.1, -4.6), low = Vector3(3.6, -.35, -6.4)}[o.cam]
+		var at: Vector3 = {side = Vector3(-7.4, .5, 0), front = Vector3(-3.2, .6, -6.6), back = Vector3(2.2, 1.6, 7.2), head = Vector3(-2.3, 1.1, -3.6), rump = Vector3(-2.4, 1.3, 4.4), face = Vector3(-1.5, .15, -1.5), hoof = Vector3(-2.2, .2, -1.6), eye = Vector3(-1.1, .12, -.75), wing = Vector3(-2.3, .7, -2.0), hero = Vector3(4.4, -.1, -4.6), low = Vector3(3.6, -.35, -6.4), legs = Vector3(3.0, .1, -2.6), hind = Vector3(3.0, .15, 2.0), muz = Vector3(1.05, .05, -1.05), three = Vector3(6.6, .2, -6.2), flank = Vector3(4.6, .3, 1.2), root = Vector3(1.9, .5, -1.2)}[o.cam]
 		if o.cam in ["head", "face"]: m += b.basis * Vector3(0, .75, -1.1)
 		if o.open > 0.0: b.hoof.open = o.open; b.flap = .5; b.ph = 1.2; b._wings(.016); b.rig.flush(1.0); b._shut()
 		if o.cam == "wing": m += b.basis * Vector3(0, .15, -.3)
+		if o.cam == "legs": m += b.basis * Vector3(0, -.62, -.5)
+		if o.cam == "hind": m += b.basis * Vector3(0, -.55, .8)
+		if o.cam == "muz": m += b.basis * Vector3(0, .95, -1.35)
+		if o.cam == "flank": m += b.basis * Vector3(0, .25, .2)
+		if o.cam == "root": m += b.basis * Vector3(.2, .65, -.3)
 		if o.cam == "eye": m += b.basis * Vector3(0, 1.08, -1.22)
 		if o.cam == "hoof": m += b.basis * Vector3(0, -.95, -.4)
 		c.position = m + b.basis * at; c.look_at(m)

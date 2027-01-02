@@ -302,6 +302,8 @@ func _ride_pics(me: WPlayer) -> void:
 			if cam != "":                          # сынақ камерасы: бүйірінен, алдынан
 				var m := s.position + Vector3(0, 1.5, 0)
 				var at: Vector3 = {side = Vector3(-6.2, .5, -.6), front = Vector3(-2.6, .5, -5.4), face = Vector3(-1.5, 1.0, -3.6), close = Vector3(-3.0, 1.0, -.6)}[cam]
+				if (Basis(Vector3.UP, s.rotation.y) * Vector3(at.x, 0, 0)).dot(w.day.sun.global_basis.z) < 0.0:          # күн түскен жағынан
+					at.x = -at.x
 				me.cam.global_position = m + Basis(Vector3.UP, s.rotation.y) * at
 				me.cam.look_at(m + Vector3(0, {face = .8, close = .7}.get(cam, 0.0), 0))
 				me.cam.fov = 48.0

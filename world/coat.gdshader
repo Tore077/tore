@@ -1,23 +1,34 @@
 shader_type spatial;
 render_mode depth_draw_opaque;
 #include "res://world/common.gdshaderinc"
-// Аттың жүні: қысқа, жылтыр, бұлшық етін көрсетеді. Дақты боз: денесінде ақшыл дөңгелек дақ, аяғы мен тұмсығы қара (COLOR.a). COLOR.rgb бастапқы нормаль, CUSTOM0 бастапқы орны
-uniform sampler2DArray skins : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 tone : source_color = vec3(.5); uniform vec3 net : source_color = vec3(.25); uniform vec3 point : source_color = vec3(.05); uniform float spots = 1.; uniform float sheen = .12; uniform vec3 eye = vec3(0.); uniform float eye_r = .03; uniform vec3 iris : source_color = vec3(.20, .10, .05);
-varying vec3 rp; varying vec3 rn;
+// Аттың жүні. Бедері мен түсі бүйірінен түсірілген екі суретте (tools/world/at_teri.py): form ny, nz, көлеңке, тереңдік; dye түсі. COLOR.rgb бастапқы нормаль, CUSTOM0 бастапқы орны
+uniform sampler2D form : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D dye : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec3 eye = vec3(0.); uniform float eye_r = .03; uniform vec3 iris : source_color = vec3(.085, .036, .016); uniform float sheen = 1.; uniform float gain = 2.1;          // gain: түсі ойынның жарығында қап-қара дақ болып қалмасын
+varying vec3 rp; varying vec3 rn; varying vec3 dir; varying float wet;
 void vertex() { rp = CUSTOM0.xyz; rn = COLOR.rgb * 2. - 1.; }
-vec3 h33(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
-float cell(vec3 p) { vec3 i = floor(p), f = fract(p); float d = 1.; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 o = vec3(float(x), float(y), float(z)); d = min(d, length(o + .15 + h33(i + o) * .7 - f)); } return d; }
 void fragment() {
-	vec3 k = pow(abs(normalize(rn)), vec3(5.)); k /= k.x + k.y + k.z + 1e-5; float far = smoothstep(6., 40., length(VERTEX)), be = COLOR.a;
-	vec2 ux = rp.zy * vec2(1., -1.) / .30, uy = rp.xz / .30, uz = rp.xy * vec2(1., -1.) / .30; vec4 fur = texture(skins, vec3(ux, 1.)) * k.x + texture(skins, vec3(uy, 1.)) * k.y + texture(skins, vec3(uz, 1.)) * k.z;
-	float head = smoothstep(2.02, 2.30, rp.y - .25 * (rp.z + .9)), m = vnoise(rp.zy * 2.1 + 4.) * .6 + vnoise(rp.zy * 5.3) * .4; vec3 w = vec3(vnoise(rp.zy * 9.), vnoise(rp.zy * 9. + 31.), vnoise(rp.xy * 9. + 7.)) - .5;
-	float d = cell((rp + w * .085) / vec3(.088, .080, .095)), dap = smoothstep(.66, .20, d); float body = smoothstep(1.05, 1.35, rp.y) * smoothstep(-.75, -.15, rp.z) * (1. - head) * spots * (.45 + .55 * smoothstep(.35, .65, vnoise(rp.zy * 3.3 + 9.)));          // дағы бөксесі мен бүйірінде ғана, біркелкі емес
-	vec3 c = mix(net, tone, mix(smoothstep(.25, .75, m) * .40 + .35, dap * .60 + .40 * m, body * .75)); c = mix(c, tone, head * .55);
-	c = mix(c, mix(point, vec3(.105, .088, .086), head), smoothstep(.06, .62, be)); c *= mix(.62 + fur.w * .80, 1., far); c *= mix(1., .62, head * smoothstep(-.02, -.30, rn.y) * .8);          // жақтың асты күңгірт
-	float ao = mix(.55, 1., smoothstep(.0, .5, rn.y * .5 + .5)); ALBEDO = c * mix(.8, 1., ao);
-	vec2 g = (fur.xy * 2. - 1.) * (1. - far); NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0., -g.y * .10, g.x * .10, 0.)).xyz); ROUGHNESS = clamp(mix(.50, .62, be) + (.5 - fur.z) * .20, .2, 1.); SPECULAR = .42; AO = ao;
-	RIM = sheen; RIM_TINT = .7; if (be > .97) { ROUGHNESS = .38; }
-	vec3 e = vec3(abs(rp.x), rp.yz) - eye; float ed = length(e) / eye_r; ALBEDO *= mix(.30, 1., smoothstep(1.02, 1.55, ed));          // қабағының қара жиегі
-	if (ed < 1.) { vec3 q = e / eye_r; float pu = length(q.yz * vec2(1.5, .8)); ALBEDO = mix(vec3(.003), iris, smoothstep(.34, .52, pu)) * mix(1., .30, smoothstep(.1, .7, q.y)) * mix(1., .3, smoothstep(.72, .9, pu)); ROUGHNESS = .05; SPECULAR = .8; RIM = 0.; AO = 1.; NORMAL = normalize(NORMAL); vec3 up = normalize((VIEW_MATRIX * vec4(.25, 1., .0, 0.)).xyz + VIEW * 2.4); EMISSION = vec3(.55, .60, .66) * smoothstep(.972, .992, dot(NORMAL, up)) * (1. - far); }
+	vec3 r0 = normalize(rn); float sx = rp.x < 0. ? -1. : 1., side = r0.x * sx; vec2 uv = vec2(rp.z + 1.75, 2.95 - rp.y) / 3.10; vec4 q = texture(form, uv);
+	float deep = 1. - smoothstep(.025, .07, abs(abs(rp.x) - q.a * .5)), k = smoothstep(.30, .66, side) * deep; vec3 t = vec3(0., q.rg * 2. - 1.); t.x = sqrt(max(0., 1. - dot(t.yz, t.yz))) * sx;
+	vec3 d = (t - r0) * k; d -= r0 * dot(d, r0);
+	// жүннің жатысы: денесінде артқа, аяғында төмен, басында тұмсыққа қарай
+	float head = smoothstep(2.02, 2.25, rp.y - .5 * (rp.z + 1.1)); vec3 f = mix(vec3(0., -.34, 1.), vec3(0., -1., .35), max(smoothstep(-.25, -.60, rp.z), smoothstep(1.25, 1.02, rp.y))); f = mix(f, vec3(0., -.81, -.59), head); f -= r0 * dot(f, r0);
+	// бастапқы кеңістіктегі бағытты сүйекпен бұрылған бетке көшіру
+	vec3 p1 = dFdx(rp), p2 = dFdy(rp), v1 = dFdx(VERTEX), v2 = dFdy(VERTEX); float a = dot(p1, p1), b = dot(p1, p2), c = dot(p2, p2), det = max(a * c - b * b, 1e-16);
+	vec2 e1 = vec2(dot(d, p1), dot(d, p2)), e2 = vec2(dot(f, p1), dot(f, p2)); vec3 dv = (v1 * (e1.x * c - e1.y * b) + v2 * (e1.y * a - e1.x * b)) / det, fv = (v1 * (e2.x * c - e2.y * b) + v2 * (e2.y * a - e2.x * b)) / det;
+	float l = length(dv); dv *= min(l, 1.2) / max(l, 1e-5); NORMAL = normalize(NORMAL + dv); dir = normalize(fv + NORMAL * .0001); dir = normalize(dir - NORMAL * dot(dir, NORMAL));
+	float flat_ = smoothstep(.22, .62, abs(r0.x)); vec3 col = texture(dye, uv, mix(4.5, 0., flat_)).rgb; float ao = mix(mix(.35, 1., smoothstep(-.9, .5, r0.y)), q.b, smoothstep(-.1, .3, side) * deep);
+	ALBEDO = mix(vec3(dot(col, vec3(.3, .59, .11))), col, .45) * gain; AO = ao; AO_LIGHT_AFFECT = .35; ROUGHNESS = .58; SPECULAR = .20; wet = 0.;
+	if (rp.y < .145) { ROUGHNESS = .42; ALBEDO *= .40; }          // тұяғы
+	// көзі: домалақ алманың үстін екі қабағы жауып тұр, саңылауы бадам пішінді, алдыңғы бұрышы тұмсыққа қарай төмен
+	vec3 w = (vec3(abs(rp.x), rp.yz) - eye) / eye_r; float ed = length(w); ALBEDO *= mix(.55, 1., smoothstep(1., 1.6, ed));
+	if (ed < 1.15) {
+		float u = dot(w.yz, vec2(-.45, -.89)), v = dot(w.yz, vec2(.89, -.45)), up = .60 * (1. - u * u * .95) + u * .05, lo = -.50 * (1. - u * u * .95), d = min(up - v, v - lo), o = smoothstep(-.03, .03, d), crease = exp(-pow((d + .26) / .05, 2.)) * step(0., v), far = smoothstep(6., 40., length(VERTEX));
+		float pu = length(vec2(u * .80, v * 1.75)); vec3 ball = mix(vec3(.002), iris * mix(.6, 1.3, vnoise(w.yz * 9.)), smoothstep(.34, .58, pu)) * mix(.25, 1., smoothstep(.0, .30, up - v)); ball = mix(ball, vec3(.10, .045, .035), smoothstep(.72, .95, u) * .6);
+		vec3 lid = ALBEDO * mix(.35, .9, smoothstep(.0, .40, -d)) * (1. - .45 * crease); ALBEDO = mix(lid, ball, o); ROUGHNESS = mix(mix(.30, .55, smoothstep(.0, .12, -d)), .04, o); SPECULAR = mix(SPECULAR, .7, o); AO = mix(AO, 1., o); wet = mix(smoothstep(.10, .0, -d) * .35, 1., o) * (1. - far * .5);
+	}
+}
+void light() {          // қысқа жүннің жылтыры: талға көлденең созылған жолақ
+	float nl = dot(NORMAL, LIGHT), nv = max(dot(NORMAL, VIEW), 0.); vec3 h = normalize(LIGHT + VIEW); DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR * clamp((nl + .08) / 1.08, 0., 1.) / PI;
+	float x = dot(normalize(dir + NORMAL * .12), h), s = sqrt(max(1. - x * x, 0.)), nh = max(dot(NORMAL, h), 0.), k = smoothstep(-.05, .45, nl);
+	float fur = (pow(s, 44.) * pow(nh, 5.) * .020 + pow(s, 10.) * pow(nh, 3.) * .0085) * sheen + pow(1. - nv, 4.) * .010; SPECULAR_LIGHT += ATTENUATION * LIGHT_COLOR * k * mix(fur, pow(nh, 420.) * .9 + pow(nh, 60.) * .008, wet);
 }

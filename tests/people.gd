@@ -18,7 +18,7 @@ func _ready() -> void:
 	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-38, 205, 0); s.light_energy = 2.2; s.light_color = Color(1, .95, .87); s.shadow_enabled = true; s.directional_shadow_max_distance = 14; add_child(s)
 	var f := MeshInstance3D.new(); f.mesh = PlaneMesh.new(); f.mesh.size = Vector2(60, 60); f.position.y = 5; var fm := StandardMaterial3D.new(); fm.albedo_color = Color(.25, .30, .17); f.material_override = fm; add_child(f)
 	var studio := "--studio" in OS.get_cmdline_user_args()
-	if studio: _studio(E, s, fm)
+	if studio: _studio(E, s, fm, self)
 	var c := Camera3D.new(); add_child(c); var g := Flat.new()
 	for n: String in (only.split(",") if only != "" else WMesh.info("people").keys().filter(func(k): return k[0] != "_")):
 		var m := WEren.new(); add_child(m); m.setup(g, n); m.global_position = Vector3(0, 5, 0)
@@ -61,23 +61,29 @@ func _ready() -> void:
 	get_tree().quit()
 
 ## Сұр фон, алдынан жұмсақ жылы шам, артынан суық жиек шамы. Аспаны болат пен көзге шағылысатын ақ тақталар
-func _studio(E: Environment, key: DirectionalLight3D, floor_: StandardMaterial3D) -> void:
+static func _studio(E: Environment, key: DirectionalLight3D, floor_: StandardMaterial3D, root: Node3D) -> void:
 	var sh := Shader.new(); sh.code = """shader_type sky;
 float box(vec3 d, vec3 c, vec2 r) { vec3 z = normalize(c), x = normalize(cross(vec3(0., 1., 0.), z)), y = cross(z, x); float k = dot(d, z); vec2 p = vec2(dot(d, x), dot(d, y)) / max(k, .001); vec2 q = smoothstep(r, r * .75, abs(p)); return k > 0. ? q.x * q.y : 0.; }
 void sky() { vec3 d = EYEDIR; vec3 a = mix(vec3(.050, .052, .060), vec3(.17, .19, .23), smoothstep(-.3, .9, d.y)); if (!AT_CUBEMAP_PASS) { float v = length(SCREEN_UV - vec2(.5, .42)); a = mix(vec3(.115, .125, .150), vec3(.030, .033, .042), smoothstep(.05, .85, v)); } else { a += vec3(1., .95, .88) * 3.2 * box(d, vec3(-.8, .55, -1.), vec2(.42, .60)) + vec3(.75, .87, 1.) * 1.5 * box(d, vec3(1.2, .30, -.55), vec2(.30, .75)) + vec3(.80, .90, 1.) * 3.5 * box(d, vec3(.9, .5, 1.), vec2(.22, .8)); } COLOR = a; }"""
 	var sm := ShaderMaterial.new(); sm.shader = sh; var sky := Sky.new(); sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_512
 	E.background_mode = Environment.BG_SKY; E.sky = sky; E.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; E.ambient_light_energy = 1.1; E.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; E.ssao_enabled = true; E.ssao_radius = .25; E.ssao_intensity = 2.2; E.adjustment_contrast = 1.05; E.adjustment_saturation = 1.12
 	key.rotation_degrees = Vector3(-34, 218, 0); key.light_energy = 1.7; key.light_color = Color(1, .95, .89); key.light_angular_distance = 3.0; floor_.albedo_color = Color(.13, .135, .15); floor_.roughness = 1.0; floor_.metallic_specular = 0.0
-	var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-24, 40, 0); rim.light_energy = 1.5; rim.light_color = Color(.72, .86, 1); add_child(rim)
+	var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-24, 40, 0); rim.light_energy = 1.5; rim.light_color = Color(.72, .86, 1); root.add_child(rim)
 
 func _shoot(m: WEren, c: Camera3D, out: String, n: String) -> void:
 	var sword: MeshInstance3D = null; var box: MeshInstance3D = null
 	if n.begins_with("qyrau"):
 		sword = MeshInstance3D.new(); m.add_child(sword); sword.mesh = WMesh.make("props", "qylysh", WPlaces.new().mat("zat"))
 		box = MeshInstance3D.new(); m.add_child(box); box.mesh = WMesh.make("props", "muzquty", WPlaces.new().mat("zat"))
+	var see := PackedStringArray(); var gust := -1.0          # --see=0,4: тек осы суреттер; --gust=.5: желде
+	for q in OS.get_cmdline_user_args():
+		if q.begins_with("--see="): see = q.trim_prefix("--see=").split(",")
+		if q.begins_with("--gust="): gust = float(q.trim_prefix("--gust="))
 	for v in 7:                              # денесі, беті үш жағынан, арқасы, кеудесі, белі мен қолы
+		if not see.is_empty() and not str(v) in see: continue
 		m.yaw = 0.0; m.vel = Vector3.ZERO; m.run_k = 0.0; m.ph = 0.0; m.rig.pose.clear()
 		m.foot(.0001, Vector3.ZERO, false, false)
+		if gust >= 0.0: m._blow(gust)
 		if sword: m.rig.reach("L", Vector3(.216, 1.118, -.168), -1.2, Vector3(.55, -.35, 1.0))
 		m.rig.flush(1.0); m.rig._wink = 9.0; m.rig.blink(0.0); m.global_position = Vector3(0, 5, 0)
 		if sword: sword.global_transform = m.rig.at("hips").orthonormalized() * WTale.HILT; box.global_transform = m.rig.at("hips").orthonormalized() * WTale.QUTY

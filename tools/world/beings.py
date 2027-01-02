@@ -41,9 +41,9 @@ def wingfold(s, body, edge, low, S=1., thick=1.):
         for _ in range(3): x[1:-1] = (x[:-2] + 2 * x[1:-1] + x[2:]) / 4
         out.append((np.stack([s * (x + S * (off * thick * ss(0, .20, q) + .010 * q + .004 * (i % 2))), Y, Z], 1), w, tn + r.uniform(-.05, .05)))
     for i in range(9): put(low[0] + .045 * S * i, low[1] + .030 * S * i, .02 - .014 * i, (1.50 - .055 * i) * S, .150 * S, .028, .14 + .08 * (i % 2), i)
-    for n, o, L0, L1, w, off, tn in ((13, .40, .92, .60, .152, .046, .30), (16, .24, .50, .42, .122, .064, .46), (18, .12, .34, .30, .102, .080, .58), (20, .03, .25, .22, .086, .092, .68), (22, -.05, .17, .16, .072, .100, .78)):
-        for i in range(n): t = i / (n - 1); sl = -.02 - .32 * t; c = V(1, sl) / math.hypot(1, sl); put(np.interp(t, l, E[:, 0]) + c[0] * o * S, np.interp(t, l, E[:, 1]) + c[1] * o * S, sl, (L0 * (1 - t) + L1 * t) * S * r.uniform(.94, 1.06), w * S, off, tn, i)
-    for n, o, L0, w, off in ((30, -.085, .13, .062, .072), (34, -.125, .10, .052, .040)):          # жиектегі ұсақ мамық: қанаттың алдыңғы шеті тік кесілген болып көрінбейді
+    for n, o, L0, L1, w, off, tn in ((18, .40, .92, .60, .112, .046, .28), (24, .25, .56, .46, .082, .060, .42), (28, .14, .40, .35, .066, .074, .54), (32, .05, .30, .27, .054, .086, .66), (36, -.03, .22, .20, .044, .094, .76), (38, -.09, .15, .14, .036, .098, .82)):
+        for i in range(n): t = i / (n - 1); sl = -.02 - .32 * t; c = V(1, sl) / math.hypot(1, sl); put(np.interp(t, l, E[:, 0]) + c[0] * o * S, np.interp(t, l, E[:, 1]) + c[1] * o * S, sl, (L0 * (1 - t) + L1 * t) * S * r.uniform(.84, 1.10), w * S, off, tn, i)
+    for n, o, L0, w, off in ((50, -.085, .14, .036, .050), (60, -.120, .12, .028, .016), (64, -.150, .10, .024, .002)):          # жиектегі ұсақ мамық: қанаттың алдыңғы шеті тік кесілген болып көрінбейді
         for i in range(n): t = (i + r.uniform(-.3, .3)) / (n - 1); a, b = np.interp(t, l, E[:, 0]), np.interp(t, l, E[:, 1]); j = (np.interp(t + .03, l, E[:, 0]) - np.interp(t - .03, l, E[:, 0]), np.interp(t + .03, l, E[:, 1]) - np.interp(t - .03, l, E[:, 1])); h = math.hypot(*j) + 1e-6; sl = np.clip(-j[0] / max(j[1], 1e-3), -1.1, .8) * .8 + r.uniform(-.18, .18); put(a - abs(j[1]) / h * -o * S, b + j[0] / h * -o * S * .6, sl, L0 * S * r.uniform(.85, 1.2), w * S, off, .82, i)
     return out
 def fluff(rig, mat, base, want, flow, size, tone, gap=.44, lift=.020, seed=3):

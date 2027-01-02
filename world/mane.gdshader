@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://world/common.gdshaderinc"
 // Пырақтың жалы, кекілі, құйрығы, тұяғының шашағы (tools/world/at.py). COLOR: r талдың бойы (0 түбі, 1 ұшы), g кездейсоқ, b ұзындығы метрмен, a қабатының жарығы
-uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic, repeat_disable; uniform vec3 root : source_color = vec3(.3); uniform vec3 tint : source_color = vec3(.8); uniform float rough = .5;
+uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic, repeat_disable; uniform vec3 root : source_color = vec3(.3); uniform vec3 tint : source_color = vec3(.8); uniform vec3 ash : source_color = vec3(.3); uniform float some = 0.;          // ash: арасындағы ағарған талдар, some: олардың үлесі
 instance uniform float gust : instance_index(1) = 0.;          // 0 тұр, 1 шауып барады: желге қарсы артқа ұшады
 varying vec3 dir; varying float q;
 void vertex() {
@@ -13,7 +13,7 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(pic, UV); vec2 sz = vec2(textureSize(pic, 0)), dx = dFdx(UV) * sz, dy = dFdy(UV) * sz; float lod = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy))));
 	ALPHA = clamp(c.a * (1.15 + lod * .80), 0., 1.); ALPHA_SCISSOR_THRESHOLD = .42;
-	float s = COLOR.a, g = c.r * 1.7; vec3 h = mix(root, tint, smoothstep(.05, .75, q + (COLOR.g - .5) * .35)) * g * mix(.35, 1., s);
+	float s = COLOR.a, g = c.r * 1.7; vec3 h = mix(root, tint, smoothstep(.05, .75, q + (COLOR.g - .5) * .35)) * g * mix(.35, 1., s); h = mix(h, ash * g * mix(.5, 1., s), some * mix(.45, 2.2 * step(.80, hash12(vec2(floor(UV.x * 150.), floor(COLOR.g * 91.)))), clamp(1.4 - fwidth(UV.x * 150.) * 1.4, 0., 1.)) * smoothstep(0., .35, q));
 	vec3 n = normalize(NORMAL); if (!FRONT_FACING) n = -n; ALBEDO = h; NORMAL = normalize(n + VIEW * .20); ROUGHNESS = .74; SPECULAR = .12; BACKLIGHT = h * .30; AO = mix(.45, 1., s) * mix(.6, 1., smoothstep(0., .25, q));
 	vec3 q1 = dFdx(VERTEX), q2 = dFdy(VERTEX); vec2 d1 = dFdx(UV), d2 = dFdy(UV); vec3 b = cross(q2, n) * d1.y + cross(n, q1) * d2.y; dir = b / max(length(b), 1e-9); dir = normalize(dir + n * (c.r - .36) * .7);
 }

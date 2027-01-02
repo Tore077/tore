@@ -45,7 +45,8 @@ func wear(who: String) -> void:
 		for b in info.bones:
 			if b.n == "neck":
 				top = b.a[1] - .033
-		m.cape = WLook.other("cape", {tone = c.call("tone"), lining = c.call("lining"), trim = c.call("trim"), top = top})
+		top = cloak.get("top", top)          # Гүлімайдың шапаны белінен басталады
+		m.cape = WLook.other("cape", {tone = c.call("tone"), lining = c.call("lining"), trim = c.call("trim"), top = top, line = float(cloak.get("line", 0))})
 		for k in ["braid", "tuft", "tie"]:
 			if m.has(k):
 				(m[k] as ShaderMaterial).set_shader_parameter("sway", 1.0)
