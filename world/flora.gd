@@ -12,6 +12,7 @@ var head: PackedInt32Array
 var blob: PackedByteArray
 var base := 0
 var open := []                      # [ортасы, радиусы]: ағаш өспейтін алаңдар (қасиетті орындар)
+var extra := []                     # сюжет отырғызған ағаштар: файлдағыдай он алты саннан (row())
 var live := {}                      # шаршы -> MultiMeshInstance3D
 var data := {}                      # шаршы -> PackedFloat32Array
 var far_mat: ShaderMaterial
@@ -137,7 +138,17 @@ func _load(c: int) -> PackedFloat32Array:
 				if Vector2(a[i + 3], a[i + 11]).distance_to(q[0]) > float(q[1]):
 					b.append_array(a.slice(i, i + 16))
 			data[c] = b
+		for q: PackedFloat32Array in extra:
+			if int((q[11] + 8000.0) / CELL) * CW + int((q[3] + 16500.0) / CELL) == c:
+				var d: PackedFloat32Array = data[c].duplicate()
+				d.append_array(q)
+				data[c] = d
 	return data[c]
+
+## Сюжеттің бір ағашы. wide: дәл осы еселікпен салынады (shape() өзгертпейді)
+static func row(p: Vector3, kind: int, v: int, wide: float, yaw: float) -> PackedFloat32Array:
+	var s := wide / shape(p.x, p.z, kind).x
+	return PackedFloat32Array([s, 0, 0, p.x, 0, s, 0, p.y, 0, 0, s, p.z, kind, yaw, 0.0, v])
 
 ## open өзгерсе: осы шеңберлерге тиетін шаршылар қайта оқылады
 func reload(list: Array) -> void:

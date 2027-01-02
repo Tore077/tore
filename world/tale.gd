@@ -5,7 +5,7 @@ const SAVE := "user://tale.cfg"
 # көріністің ауа райы (world.gd: front): бұлты, жаңбыры. Өткен күн жылы, қазіргі дүние суық, таң атқанда қайта жылынады
 const SKY := {past = Vector2(0, 0), home = Vector2(.18, 0), den = Vector2(.55, 0), hatch = Vector2(.5, 0), gorge = Vector2(.8, .10), pyraq = Vector2(.2, 0), storm = Vector2(.8, 0), shore = Vector2(1, .30), trail = Vector2(.9, .16), forge = Vector2(.4, 0), clock = Vector2(.4, 0), rise = Vector2(.45, 0), fog = Vector2(.6, 0), dream = Vector2(0, 0), wake = Vector2(.1, 0), gate = Vector2(.30, 0), saule = Vector2(.12, 0), root = Vector2(.25, 0), ride = Vector2(.62, 0), alan = Vector2(.22, 0)}
 const ORDER := ["past", "home", "den", "hatch", "gorge", "pyraq", "storm", "shore", "trail", "forge", "clock", "rise", "fog", "dream", "wake"]
-const SOON := ["gate"]              # жасалып жатыр: ойында әлі жоқ, тек --from=gate арқылы ашылады
+const SOON := ["gate", "saule"]              # жасалып жатыр: ойында әлі жоқ, тек --from=gate арқылы ашылады
 const BAG := {Шоқ = "Шоқты", Көмбе = "Көмбені", Аждар = "Аждарды"}
 # Шатқал: tools/world/places.py ішіндегі shatqal() осымен бірдей
 const GORGE := Vector2(12480, -20)
@@ -266,6 +266,7 @@ func tick(dt: float) -> void:
 		var far_: float = cine.pos.distance_to(cine.look)
 		var x: Vector3 = w.cam.global_basis.x
 		soft.global_position = w.cam.global_position + x * far_ * (.75 if x.dot(w.day.sun.global_basis.z) >= 0.0 else -.75) + Vector3(0, far_ * .32, 0)
+	soft.light_color = Color(1, .96, .92).lerp(Color(1, .87, .74), 1.0 if w.inside else smoothstep(.1, .6, w.day.night()))          # күндіз жылы шам беттің түсін қызғылт сары қылып жібереді
 	soft.light_energy = lerpf(2.1, .35, w.day.night()) * clampf(pow(cine.pos.distance_to(cine.look) / 2.8, 1.7), .14, 1.0) if cine else 0.0          # жақын кадрда бетті ағартып жібермесін
 	_eye(dt)
 	ui.want_bars = 1.0 if cine and not cine.has("play") else 0.0
@@ -2509,3 +2510,6 @@ func _wake() -> void:
 
 func _gate() -> void:
 	await agash.gate()
+
+func _saule() -> void:
+	await agash.saule()

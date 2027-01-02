@@ -136,6 +136,7 @@ var men := []
 var sets := {}
 var most := 130
 var spots := []
+var shut := Vector3.ZERO               # сюжет жүріп жатқан жер (x, z, радиусы): халық оны айналып өтеді
 var lord := Vector3(1e6, 0, 0)          # төбеден өтіп бара жатқан айдаһар: халық тоқтап, бас иеді
 
 func setup(ground: WGround, places: WPlaces) -> void:
@@ -216,6 +217,12 @@ func follow(p: Vector3, dt: float, night: float) -> void:
 			if y < .2:
 				continue
 			d *= q.dir
+			if shut.z > 0.0:
+				var e := Vector2(shut.x, shut.y) - at
+				if e.length() < shut.z - 3.0:
+					continue
+				if e.length() < shut.z and v > 0.0 and d.dot(e) > 0.0:
+					q.dir = -q.dir
 			var to := atan2(-d.x, -d.y) if v > 0.0 else float(q.face)
 			q.x = at.x
 			q.z = at.y
