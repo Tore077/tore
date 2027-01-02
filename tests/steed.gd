@@ -43,7 +43,7 @@ func make(v: float, secs: float, rate := 0.0) -> Dictionary:
 	return m
 
 func _ready() -> void:
-	var o := {out = "", v = 4.2, rate = 0.0, tilt = 0.0, cam = "side"}
+	var o := {out = "", v = 4.2, rate = 0.0, tilt = 0.0, cam = "side", open = 0.0}
 	for a in OS.get_cmdline_user_args():
 		var s := a.trim_prefix("--").split("=")
 		if s.size() == 2 and o.has(s[0]): o[s[0]] = float(s[1]) if o[s[0]] is float else s[1]
@@ -71,8 +71,12 @@ func _ready() -> void:
 			b.position.y = g.height(b.position.x, b.position.z)
 			b.hoof.go(dt, o.v, o.rate); b.rig.flush(1.0)
 		var m := b.position + Vector3(0, 1.15, 0)
-		var at: Vector3 = {side = Vector3(-7.4, .5, 0), front = Vector3(-3.2, .6, -6.6), back = Vector3(2.2, 1.6, 7.2), head = Vector3(-2.3, 1.1, -3.6), rump = Vector3(-2.4, 1.3, 4.4)}[o.cam]
-		if o.cam == "head": m += b.basis * Vector3(0, .75, -1.1)
+		var at: Vector3 = {side = Vector3(-7.4, .5, 0), front = Vector3(-3.2, .6, -6.6), back = Vector3(2.2, 1.6, 7.2), head = Vector3(-2.3, 1.1, -3.6), rump = Vector3(-2.4, 1.3, 4.4), face = Vector3(-1.5, .15, -1.5), hoof = Vector3(-2.2, .2, -1.6), eye = Vector3(-1.1, .12, -.75), wing = Vector3(-2.3, .7, -2.0), hero = Vector3(4.4, -.1, -4.6), low = Vector3(3.6, -.35, -6.4)}[o.cam]
+		if o.cam in ["head", "face"]: m += b.basis * Vector3(0, .75, -1.1)
+		if o.open > 0.0: b.hoof.open = o.open; b.flap = .5; b.ph = 1.2; b._wings(.016); b.rig.flush(1.0); b._shut()
+		if o.cam == "wing": m += b.basis * Vector3(0, .15, -.3)
+		if o.cam == "eye": m += b.basis * Vector3(0, 1.08, -1.22)
+		if o.cam == "hoof": m += b.basis * Vector3(0, -.95, -.4)
 		c.position = m + b.basis * at; c.look_at(m)
 		for n in 2: await get_tree().process_frame
 		await RenderingServer.frame_post_draw

@@ -18,7 +18,7 @@ static func rock(p: Dictionary) -> ShaderMaterial:
 static func other(shader: String, p := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/%s.gdshader" % shader)
-	if not shader in ["feather", "hair"]:
+	if not shader in ["feather", "hair", "mane"]:
 		m.set_shader_parameter("skins", load("res://world/data/skins.webp"))
 	for k in p:
 		m.set_shader_parameter(k, p[k])
@@ -165,8 +165,8 @@ static func person(who: String) -> Dictionary:
 
 static func beast(k: String) -> Dictionary:
 	if k == "pyraq":
-		return {coat = skin({tone = Color(.72, .66, .58), under = Color(.085, .07, .075), accent = Color(.56, .48, .42), layer = 1.0, size_a = .55, size_b = .22, bump = .45, rough = .68, eye = Vector3(.088, 2.105, -1.29), eye_r = .030, iris = Vector3(.07, .035, .018)}),
-			feather = other("feather", {when = 0.0, tone = Color(.60, .55, .49), tip = Color(.20, .17, .22), bar = Color(.78, .72, .62)}), folded = other("feather", {when = 1.0, tone = Color(.60, .55, .49), tip = Color(.20, .17, .22), bar = Color(.78, .72, .62)}), mane = other("feather", {tone = Color(.30, .27, .26), bar = Color(.44, .40, .38), hair = 1.0})}
+		return {coat = other("coat", {tone = Color(.60, .58, .555), net = Color(.36, .35, .35), point = Color(.085, .078, .078), eye = Vector3(0.0942, 2.3164, -1.2558), eye_r = 0.0322}),
+			feather = other("feather", {when = 0.0, tone = Color(.50, .495, .49), tip = Color(.10, .098, .11), bar = Color(.74, .725, .70)}), folded = other("feather", {when = 1.0, tone = Color(.50, .495, .49), tip = Color(.10, .098, .11), bar = Color(.74, .725, .70)}), ruff = other("feather", {when = 2.0, tone = Color(.50, .485, .47), tip = Color(.42, .41, .40), bar = Color(.66, .64, .615)}), mane = other("mane", {pic = load("res://world/data/atjal.webp"), root = Color(.06, .057, .06), tint = Color(.22, .21, .212)})}
 	if k == "bird":
 		return {hide = skin({tone = Color(.17, .13, .10), under = Color(.17, .13, .10), accent = Color(.28, .20, .13), layer = 1.0, size_a = .5, size_b = .2, rough = .8, eye = Vector3(.088, .195, -.97), eye_r = .024}), beak = skin({tone = Color(.62, .46, .16), under = Color(.62, .46, .16), accent = Color(.22, .17, .12), layer = 3.0, size_a = .5, bump = .2, rough = .4}),
 			feather = other("feather", {tone = Color(.19, .14, .10), tip = Color(.06, .05, .045), bar = Color(.34, .25, .16)})}

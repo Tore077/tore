@@ -23,7 +23,7 @@ void fragment() {
 	}
 	else {
 	if (when > .5) {          // жиналған қанат: тегіс, жиегі ақшыл, түбі үстіндегі қауырсынның көлеңкесінде
-		float x = abs(UV.x * 2. - 1.), t = UV.y, w = sqrt(clamp(1. - pow(max(t - .80, 0.) / .20, 2.), 0., 1.)); if (x > w) discard;
+		float x = abs(UV.x * 2. - 1.), t = UV.y, w = sqrt(clamp(1. - pow(max(t - .58, 0.) / .42, 2.2), 0., 1.)) * sqrt(clamp(1. - pow(max(.16 - t, 0.) / .17, 2.), 0., 1.)); if (x > w) discard;
 		float ph = t * 95. - x * 22., s = mix(.5, sin(ph * 2.) * .5 + .5, clamp(1.3 - fwidth(ph) * 1.4, 0., 1.)), edge = smoothstep(.62, .96, x / max(w, .05)), lo = 1. - smoothstep(.15, .55, cc.g);
 		vec3 c = mix(tone * .80, bar, smoothstep(.25, .8, cc.g) * .75); c = mix(c, tip, lo * smoothstep(.25, .95, t) * .72); c *= .86 + .22 * cc.b + (s - .5) * .10;
 		c = mix(c, bar * 1.05, edge * (.42 - .22 * lo)); c *= mix(.62, 1.04, smoothstep(0., .75, t)); c *= mix(.88, 1., smoothstep(0., .05, x)); ALBEDO = c;
