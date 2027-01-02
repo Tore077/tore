@@ -20,7 +20,7 @@ C = lambda n: f"clothes/{n}/{n}.mhclo"
 H = lambda n: f"hair/{n}/{n}.mhclo"
 GREY = (.235, .23, .22)
 # терінің реңкі: суреттер экранға арналған, ойынның күнінде екі есе ақшыл көрінеді
-TAN = dict(eren=[.55, .51, .60], kid=[.58, .615, .70], qyrau=[.80, .82, .92], tuime=[.675, .74, .81], qaisar=[.487, .517, .566], bota=[.62, .66, .74], toqpaq=[.60, .62, .68], ana=[.60, .63, .70], ake=[.50, .52, .57], albasty=[.60, .72, .86], gulbala=[.70, .77, .92], narin=[.60, .66, .70], elf=[.52, .55, .58], qart0=[.60, .74, .98], qart1=[.54, .56, .58], saule0=[.62, .66, .74], saule1=[.60, .63, .70], saule2=[.58, .60, .66])
+TAN = dict(eren=[.55, .51, .60], kid=[.58, .615, .70], qyrau=[.80, .82, .92], tuime=[.675, .74, .81], qaisar=[.487, .517, .566], bota=[.62, .66, .74], toqpaq=[.60, .62, .68], ana=[.60, .63, .70], ake=[.50, .52, .57], albasty=[.60, .72, .86], gulbala=[.70, .77, .92], narin=[.60, .66, .70], elf=[.52, .55, .58], qart0=[.68, .82, 1.04], qart1=[.66, .74, .88], saule0=[.62, .66, .74], saule1=[.60, .63, .70], saule2=[.58, .60, .66])
 #  аты: дене өлшемі, терісі, көзі, бет ерекшелігі, заттары: материал -> (файл, реңк немесе None, күңгірттік, бедер)
 VIK = dict(tunic=(C("rehmanpolanski_viking_tunic"), None, .72, 2.2), pants=(C("rehmanpolanski_viking_pants"), (.115, .085, .062), .88, 2.0), boots=(C("rehmanpolanski_viking_boots"), (.13, .080, .045), .70, 2.4))
 ROBE = lambda c: dict(robe=(C("donitz_monk_robe"), c, .95, 1.5), pants=(C("rehmanpolanski_viking_pants"), (.030, .028, .030), .9, 2.), boots=(C("toigo_ankle_boots_male"), (.09, .06, .04), .65, 2.))

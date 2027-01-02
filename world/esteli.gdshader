@@ -14,7 +14,7 @@ void fragment() {
 	float thr = fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(.06711056, .00583715))));
 	if (keep < thr + .001) discard;
 	float s = (INV_VIEW_MATRIX * vec4(n, 0.)).y * .5 + .5; vec3 key = normalize(vec3(-.5, .55, .67)); float side = clamp(dot((INV_VIEW_MATRIX * vec4(n, 0.)).xyz, key) * .5 + .5, 0., 1.);
-	vec3 a = mix(vec3(.30, .11, .018), vec3(1.15, .74, .30), smoothstep(.0, .55, l)) * (.34 + .50 * s * s + .55 * side * side);
-	if (kind == 3) a = vec3(.10, .035, .008) + a * .5;
-	ALBEDO = a * (.92 + .16 * run) + f * vec3(1.25, .74, .25);
+	vec3 a = mix(vec3(.075, .022, .003), vec3(.60, .30, .075), smoothstep(.0, .60, l)) * (.22 + .40 * s * s + .75 * side * side);
+	if (kind == 3) a = vec3(.03, .010, .002) + a * .4;
+	ALBEDO = a * (.92 + .16 * run) + f * vec3(.85, .42, .10);
 }

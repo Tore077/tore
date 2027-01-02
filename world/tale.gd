@@ -5,7 +5,7 @@ const SAVE := "user://tale.cfg"
 # көріністің ауа райы (world.gd: front): бұлты, жаңбыры. Өткен күн жылы, қазіргі дүние суық, таң атқанда қайта жылынады
 const SKY := {past = Vector2(0, 0), home = Vector2(.18, 0), den = Vector2(.55, 0), hatch = Vector2(.5, 0), gorge = Vector2(.8, .10), pyraq = Vector2(.2, 0), storm = Vector2(.8, 0), shore = Vector2(1, .30), trail = Vector2(.9, .16), forge = Vector2(.4, 0), clock = Vector2(.4, 0), rise = Vector2(.45, 0), fog = Vector2(.6, 0), dream = Vector2(0, 0), wake = Vector2(.1, 0), gate = Vector2(.30, 0), saule = Vector2(.12, 0), root = Vector2(.25, 0), ride = Vector2(.62, 0), alan = Vector2(.22, 0)}
 const ORDER := ["past", "home", "den", "hatch", "gorge", "pyraq", "storm", "shore", "trail", "forge", "clock", "rise", "fog", "dream", "wake"]
-const SOON := ["gate", "saule"]              # жасалып жатыр: ойында әлі жоқ, тек --from=gate арқылы ашылады
+const SOON := ["gate", "saule", "root", "ride"]              # жасалып жатыр: ойында әлі жоқ, тек --from=gate арқылы ашылады
 const BAG := {Шоқ = "Шоқты", Көмбе = "Көмбені", Аждар = "Аждарды"}
 # Шатқал: tools/world/places.py ішіндегі shatqal() осымен бірдей
 const GORGE := Vector2(12480, -20)
@@ -25,6 +25,7 @@ var used := false
 var time := 0.0
 var scene := ""
 var name_ := "Балапан"
+var name2 := "Кіші балапан"            # екінші балапан (4-бөліктің соңында шығады)
 var calm := 0.0                     # дауылдың ортасындағы тыныштық
 var cine = null                     # {pos, look, fov, rate, play}: play болса, ойыншы ұшып жүр, жазу мен мақсат көрінеді
 var shot_t := 0.0                   # соңғы кадр қойылған сәт
@@ -118,6 +119,7 @@ func start(from := "") -> void:
 	var c := ConfigFile.new()
 	c.load(SAVE)
 	name_ = c.get_value("a", "name", "Балапан")
+	name2 = c.get_value("a", "name2", "Кіші балапан")
 	mem = c.get_value("a", "mem", []).duplicate()
 	lost = c.get_value("a", "lost", "")
 	if from == "":
@@ -197,6 +199,7 @@ func _store(at: String) -> void:
 	var c := ConfigFile.new()
 	c.set_value("a", "at", at)
 	c.set_value("a", "name", name_)
+	c.set_value("a", "name2", name2)
 	c.set_value("a", "mem", mem)
 	c.set_value("a", "lost", lost)
 	c.save(SAVE)
@@ -236,6 +239,7 @@ func tick(dt: float) -> void:
 	for f in foes:
 		f.step_foe(dt)
 	_baby(dt)
+	_kid(dt)
 	fight.tick(dt)
 	_ulan(dt)
 	_people(dt)
@@ -303,14 +307,17 @@ func wait(sec: float) -> void:
 func people() -> Array:
 	return get_tree().get_nodes_in_group("adam").filter(func(m): return not m.is_queued_for_deletion())
 
+func _named(s: String) -> String:
+	return s.replace("{ат2}", name2).replace("{ат}", name_)
+
 ## wide: әдейі алыстан көрсетілетін кадр, камера сөйлегенге жақындамайды
 func say(list: Array, wide := false) -> void:
 	lens.begin(wide)
 	for i in list.size():
 		var q: Array = list[i]
 		if not wide:
-			lens.line(q[0].replace("{ат}", name_), i, q[1])
-		ui.say(q[0].replace("{ат}", name_), q[1].replace("{ат}", name_), q[2] if q.size() > 2 else "")
+			lens.line(_named(q[0]), i, q[1])
+		ui.say(_named(q[0]), _named(q[1]), q[2] if q.size() > 2 else "")
 		sfx("tick", 1.0, -16)
 		await ui.done
 	ui.quiet()
@@ -335,7 +342,7 @@ func aim(id: String) -> void:
 
 ## Ойынды тоқтатпай айтылатын сөз: {ат} орнына балапанның аты
 func chat(list: Array) -> void:
-	ui.bark(list.map(func(q): return q.map(func(s): return s.replace("{ат}", name_))))
+	ui.bark(list.map(func(q): return q.map(_named)))
 
 func bark(id: String) -> void:
 	chat(Story1.B[id])
@@ -469,10 +476,14 @@ func _clear() -> void:
 	for a in arrows:
 		a.n.queue_free()
 	arrows.clear()
-	for n in [baby, ulan, pyraq, qyrau]:
+	for n in [baby, kid, ulan, pyraq, qyrau]:
 		if is_instance_valid(n):
 			n.queue_free()
 	baby = null
+	kid = null
+	kid_hold = Callable()
+	kid_doze = 0.0
+	kid_look = null
 	ulan = null
 	pyraq = null
 	qyrau = null
@@ -1042,6 +1053,50 @@ func _baby(dt: float) -> void:
 	else:
 		speech.beast(baby, dt)
 	baby.rig.flush(1.0 - exp(-dt * 9.0))
+
+# ---------------------------------------------------------------- екінші балапан: сабырлы, аз сөйлейді (world/agash.gd)
+var kid: WBeast
+var kid_at := ""                      # shoulder: Ереннің сол иығында, ground: kid_spot-та
+var kid_hold := Callable()
+var kid_spot := Vector3.ZERO
+var kid_look = null
+var kid_doze := 0.0
+func add_kid(where: String, big := .078) -> void:
+	kid = WBeast.new()
+	add_child(kid)
+	kid.setup(g, "bala", "ai", .060 if where == "shoulder" else big)
+	kid.ground = true
+	kid.goal = Vector3.ZERO
+	for b in ["head", "jaw"]:
+		kid.rig.sk.set_bone_pose_scale(kid.rig.id[b], Vector3.ONE * (WBeast.CUTE * 1.06 if b == "head" else 1.0))
+	kid_at = where
+
+func add_kid_to_shoulder() -> void:
+	if is_instance_valid(kid):
+		kid.queue_free()
+	kid_look = null
+	add_kid("shoulder")
+
+func _kid(dt: float) -> void:
+	if kid == null:
+		return
+	kid.t += dt * .8
+	kid.bank = 0.0
+	kid.doze = move_toward(maxf(kid.doze, 0.0), kid_doze, dt * .5)
+	if kid_hold.is_valid():
+		kid.global_transform = kid_hold.call()
+	elif kid_at == "shoulder":
+		var b := Basis(Vector3.UP, hero.global_rotation.y)
+		kid.global_transform = Transform3D(b, hero.rig.at("chest") * Vector3(-.20, .235, -.02) + Vector3(0, kid.foot * kid.size, 0))
+	else:
+		kid.position = Vector3(kid_spot.x, kid_spot.y + kid.foot * kid.size, kid_spot.z)
+		if kid_look != null:
+			var l: Vector3 = kid_look.global_position - kid.position if kid_look is Node3D else kid_look - kid.position
+			kid.rotation.y = lerp_angle(kid.rotation.y, atan2(-l.x, -l.z), 1.0 - exp(-dt * 2.4))
+	kid.perch = kid_hold.is_valid() or kid_at == "shoulder"
+	kid._pose_ground()
+	speech.beast(kid, dt)
+	kid.rig.flush(1.0 - exp(-dt * 7.0))
 
 const ULAN := 1.8                          # қарт Ұланның үлкендігі
 func add_ulan(z: float) -> void:
@@ -2513,3 +2568,9 @@ func _gate() -> void:
 
 func _saule() -> void:
 	await agash.saule()
+
+func _ride() -> void:
+	await agash.ride()
+
+func _root() -> void:
+	await agash.root()

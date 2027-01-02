@@ -50,7 +50,7 @@ void sky() {
 		vec4 c = vec4(0., 0., 0., 1.);
 		if (d.y > .012 && POSITION.y < CB) {
 			float t0 = (CB - POSITION.y) / d.y, t1 = (CT - POSITION.y) / d.y; float far = 34000.; if (t0 < far) {
-				t1 = min(t1, t0 + 9000.); float n = float(steps), dt = (t1 - t0) / n, t = t0 + dt * hash12(FRAGCOORD.xy + fract(wind.w) * 61.); vec3 L = sun.y > -.06 ? sun : moon; vec3 lc; air(L, L, lc); vec3 light = sun.y > -.06 ? lc * 17. : vec3(.05, .07, .11) * ml; float mu = dot(d, L); float ph = mix(.0796 * (1. - .64) / pow(1.64 - 1.6 * mu, 1.5), .0796 * (1. - .06) / pow(1.06 + .5 * mu, 1.5), .55); vec3 amb = mix(sc, vec3(dot(sc, vec3(.33))), .4) * .9 + night * 2. + vec3(.10, .13, .17) * dn;
+				t1 = min(t1, t0 + 9000.); float n = float(steps), dt = (t1 - t0) / n, t = t0 + dt * hash12(FRAGCOORD.xy + fract(wind.w) * 61.); vec3 L = sun.y > -.06 ? sun : moon; vec3 lc, lh = normalize(vec3(L.x, max(L.y, .002), L.z)); air(lh, lh, lc); vec3 light = (sun.y > -.06 ? lc * 17. * smoothstep(-.06, .09, sun.y) : vec3(0.)) + vec3(.05, .07, .11) * ml; float mu = dot(d, L); float ph = mix(.0796 * (1. - .64) / pow(1.64 - 1.6 * mu, 1.5), .0796 * (1. - .06) / pow(1.06 + .5 * mu, 1.5), .55); vec3 amb = mix(sc, vec3(dot(sc, vec3(.33))), .4) * .9 + night * 2. + vec3(.10, .13, .17) * dn;
 				for (int i = 0; i < steps && c.a > .02; i++) {
 					vec3 p = POSITION + d * t; float q = dens(p, true);
 					if (q > .001) {

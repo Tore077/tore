@@ -141,6 +141,15 @@ def tuiin():                                # тамырдың түйіні: ш�
 @part
 def tuiinjaryq(): k = Kit(533); p = knot_path(); k.tube(p + V(0, .95, .105), .020 * np.linspace(1, .6, len(p)), 6, "glow", (1.45, 1.05, .45)); return k          # сол өрнектің жанғаны
 @part
+def oshken():                               # ағаштың діңіндегі өшірілген ат: қабығы сыдырылған жері мен тырнақ іздері. Қарайтын жағы +Z, ортасы (0,0,0)
+    k = Kit(536); r = k.r; e = lambda a: 1 + .10 * math.sin(a * 3 + 1) + .07 * math.sin(a * 7 + 2) + .05 * math.sin(a * 13); R_ = lambda u, v: V(math.cos(u * 6.2832) * .86 * e(u * 6.2832) * v, math.sin(u * 6.2832) * .36 * e(u * 6.2832 + 2) * v, .050 * (1 - v ** 6) - .05 * v ** 8 - .012 + .006 * math.sin(v * 9 + u * 40)); k.sheet(R_, 60, 10, "wood", T(ROOT, 1.02), out=(0, 0, 1))
+    a = np.linspace(0, 6.2832, 41); k.tube([(math.cos(q) * .88 * e(q), math.sin(q) * .375 * e(q + 2), .020) for q in a], .034 + .010 * np.sin(a * 9), 7, "bark", ROOT * .9, cap=False)
+    for i in range(6):                      # әріптердің орны: терең қазылып тасталған
+        x = -.62 + i * .245
+        for j in range(5): x0 = x + r.uniform(-.06, .06); y0 = r.uniform(.05, .20); k.tube([(x0 + .07, y0, .045), (x0 + .01, 0, .030), (x0 - .07, -y0, .045)], [.006, r.uniform(.011, .018), .005], 5, "wood", (.20, .13, .08))
+    for i in range(7): y = r.uniform(-.22, .22); x = r.uniform(-.7, -.3); k.tube([(x, y, .046), (x + .45, y + r.uniform(-.05, .05), .032), (x + r.uniform(.8, 1.2), y + r.uniform(-.09, .09), .046)], [.004, r.uniform(.008, .013), .004], 5, "wood", (.16, .10, .06))
+    return k
+@part
 def qartoryn():                             # қарттың тамырдан өскен орны: отыратын жері .48, қарайтын жағы -Z
     k = Kit(534); r = k.r
     for i in range(9): a = i / 9 * 6.2832 + .2; root(k, (math.cos(a) * r.uniform(.9, 1.3), -.3, math.sin(a) * r.uniform(.9, 1.3)), (math.cos(a) * .30, .40, math.sin(a) * .30), .11, .085, .12, 9, .07, 9)

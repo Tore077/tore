@@ -33,6 +33,7 @@ const WYRM := {
 	fire = [Color(.16, .045, .03), Color(.40, .15, .06), Color(.03, .025, .025), Color(.28, .05, .02), Color(1.0, .30, .05), Color(1.0, .45, .05)],
 	wood = [Color(.10, .15, .07), Color(.28, .29, .15), Color(.20, .13, .06), Color(.13, .17, .07), Color(.65, .95, .25), Color(.9, .9, .3)],
 	steppe = [Color(.36, .25, .10), Color(.60, .47, .26), Color(.20, .12, .05), Color(.40, .24, .08), Color(1.0, .72, .25), Color(1.0, .8, .3)],
+	ai = [Color(.40, .47, .54), Color(.72, .76, .78), Color(.20, .30, .42), Color(.34, .44, .56), Color(.62, .82, 1.0), Color(.95, .80, .35)],
 	wyvern = [Color(.24, .10, .055), Color(.42, .25, .14), Color(.08, .05, .045), Color(.30, .10, .045), Color(1.0, .42, .15), Color(1.0, .7, .2)],
 }
 static func wyrm(k: String) -> Dictionary:
@@ -84,6 +85,11 @@ static func drake(k: String) -> Dictionary:
 			m.horn = horn(Color(.055, .042, .036), Color(.50, .36, .20), .42)
 			m.web = other("web", {tone = Color(.33, .135, .065), thru = Color(.80, .45, .22), vein = Color(.07, .05, .035), film = 1.0})
 			m.eye = other("eye", {iris = Color(.16, .78, .62), glow = .5})
+		"ai":                                 # екінші балапан: ай түстес інжу қабыршақ, ойығы түнгі көк, көзі алтын
+			m.skin = hide({tone = Color(.40, .46, .53), under = Color(.74, .74, .72), accent = Color(.15, .22, .36), worn = Color(.86, .88, .90), deep = Color(.02, .035, .075), grain = .80, wear = .6, rough = .34, gloss = .7, sheen = .45})
+			m.horn = horn(Color(.11, .12, .16), Color(.62, .62, .66), .40)
+			m.web = other("web", {tone = Color(.24, .31, .44), thru = Color(.58, .76, 1.0), vein = Color(.06, .08, .14), film = 1.0})
+			m.eye = other("eye", {iris = Color(.95, .66, .18), glow = .5})
 		"ulan":                               # қарт: көнерген нефрит түсті, жиегі күмістей мүжілген
 			m.skin = hide({tone = Color(.20, .30, .27), under = Color(.46, .46, .38), accent = Color(.09, .27, .25), worn = Color(.62, .68, .64), deep = Color(.018, .03, .028), grain = .95, wear = .7, rough = .52, sheen = .15})
 			m.horn = horn(Color(.10, .085, .07), Color(.52, .47, .38), .58)

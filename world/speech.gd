@@ -110,6 +110,8 @@ func _start(v: Array) -> void:
 
 ## Экрандағы ат бойынша денесін табады. Гоблиндер көп: сөз ауысқан сайын екіншісі сөйлейді
 func find(name_: String, n: int) -> Node3D:
+	if is_instance_valid(t.kid) and name_ == t.name2:
+		return t.kid
 	if is_instance_valid(t.baby) and name_ == t.name_:
 		return t.baby
 	if name_ == "Ұлан":
@@ -188,7 +190,7 @@ static func _head(n: Node3D) -> Vector3:
 func _near(m: Node3D) -> Node3D:
 	var best: Node3D = null
 	var all := people.duplicate()
-	for n in [t.baby, t.ulan]:
+	for n in [t.baby, t.kid, t.ulan]:
 		if is_instance_valid(n):
 			all.append(n)
 	for n in all:
@@ -354,7 +356,7 @@ func beast(b: WBeast, dt: float) -> void:
 		var a := atan2(-d.x, -d.z)
 		if absf(a) < 2.2:
 			w = 1.0
-			var far := .10 if to == t.hero and t.baby_at == "shoulder" and b == t.baby else 1.4          # иықта отырғанда тұмсығы Ереннің бетін жаппасын
+			var far := .10 if to == t.hero and (t.baby_at == "shoulder" and b == t.baby or t.kid_at == "shoulder" and b == t.kid) else 1.4          # иықта отырғанда тұмсығы Ереннің бетін жаппасын
 			y = lerpf(y, clampf(a, -far, far), 1.0 - exp(-dt * 5.0))
 			x = lerpf(x, clampf(atan2(d.y, Vector2(d.x, d.z).length()), -.60, .45), 1.0 - exp(-dt * 5.0))          # биік тұрса, басын төмен иіп қарайды
 	s = move_toward(s, w, dt * 2.0)

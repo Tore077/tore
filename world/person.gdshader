@@ -23,7 +23,7 @@ void fragment() {
 	}
 	ALBEDO = a * tint; NORMAL = n; ROUGHNESS = rough; SPECULAR = .35; AO = 1.;
 	if (kind == 0 || kind == 4) { ALBEDO *= COLOR.a; AO = mix(.12, 1., COLOR.a); AO_LIGHT_AFFECT = 1.; }          // ауыздың ішіне шам тікелей түспейді
-	if (kind == 0) { ROUGHNESS = clamp(rough + (.35 - l) * .35 - pore * .5, .3, .85); SPECULAR = .42; ALBEDO = mix(vec3(l), ALBEDO, 1.16) * (1. + pore * .22) * (1. + flush * vec3(.05, -.10, -.08)); SSS_STRENGTH = .22; BACKLIGHT = vec3(.040, .015, .010) * tint; }
+	if (kind == 0) { ROUGHNESS = clamp(rough + (.35 - l) * .35 - pore * .5, .3, .85); SPECULAR = .42; ALBEDO = mix(vec3(dot(ALBEDO, vec3(.3, .59, .11))), ALBEDO, 1.06) * (1. + pore * .22) * (1. + flush * vec3(.05, -.10, -.08)); SSS_STRENGTH = .22; BACKLIGHT = vec3(.040, .015, .010) * tint; }
 	else if (kind == 1) { ROUGHNESS = clamp(rough + (.18 - l) * .5, .35, 1.); BACKLIGHT = a * .06; }
 	else if (kind == 4) { SPECULAR = .5 * COLOR.a; ROUGHNESS = .42; NORMAL = normalize(n * .5 + VIEW); }          // тіске жарық тек ауыздың алдынан түседі: әйтпесе бастың артындағы шам оны алтын қылып жібереді
 	else { ALBEDO = mix(vec3(l), a, .62) * .62; SPECULAR = .6; ROUGHNESS = .12; }

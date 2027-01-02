@@ -103,9 +103,9 @@ static func front(m: Node3D) -> Vector3:
 
 ## Осы кадрда сөйлеген адамның беті анық көріне ме
 func _seen(c: Dictionary, m: Node3D, big: float, side_ := .10) -> bool:
-	if _perched() and m in [t.hero, t.baby]:          # екеуі бір кадрда: Ерен де бетімен тұрсын, балапанның басы оны жаппасын
+	if _duo(m):          # екеуі бір кадрда: Ерен де бетімен тұрсын, балапанның басы оны жаппасын
 		var v: Vector3 = (c.pos - face(t.hero)).normalized()
-		if front(t.hero).dot(v) < side_ or t.hero.global_basis.x.normalized().dot(v) > .50:
+		if front(t.hero).dot(v) < side_ or _edge(m, v) > .50:
 			return false
 	var f := face(m)
 	var d: Vector3 = f - c.pos
@@ -129,7 +129,7 @@ func why(m: Node3D) -> String:
 
 func _others(m: Node3D) -> Array:
 	var o: Array = t.people().filter(func(q): return q != m and q.is_visible_in_tree())
-	for b in [t.baby, t.ulan, t.pyraq]:
+	for b in [t.baby, t.kid, t.ulan, t.pyraq]:
 		if is_instance_valid(b) and b != m and b.is_visible_in_tree():
 			o.append(b)
 	return o
@@ -137,12 +137,23 @@ func _others(m: Node3D) -> Array:
 ## m кімге қарап сөйлейді
 func _to(m: Node3D) -> Node3D:
 	for q in [t.speech.who, t.speech.whom, t.speech._near(m)]:
-		if is_instance_valid(q) and q != m and not (_perched() and m in [t.hero, t.baby] and q in [t.hero, t.baby]):          # иықтағы балапанға бұрылса, камера Ереннің құлағын түсіреді
+		if is_instance_valid(q) and q != m and not (_duo(m) and _duo(q)):          # иықтағы балапанға бұрылса, камера Ереннің құлағын түсіреді
 			return q
 	return null
 
 func _perched() -> bool:
-	return t.baby != null and t.baby_at == "shoulder" and not t.baby_hold.is_valid()
+	return t.baby != null and t.baby_at == "shoulder" and not t.baby_hold.is_valid() or _left()
+
+func _duo(m: Node3D) -> bool:          # Ерен не дәл қазір оның иығында отырған балапан: екеуі бір кадрға түседі
+	return m == t.hero and _perched() or m == t.kid and _left() or m == t.baby and t.baby_at == "shoulder" and not t.baby_hold.is_valid()
+
+func _left() -> bool:          # екінші балапан сол иығында
+	return t.kid != null and t.kid_at == "shoulder" and not t.kid_hold.is_valid()
+
+## Камера иықтағы балапан жаққа қанша ауып кетті: бетті жауып қалмасын. Екі иығында екеуі отырса, екі жағы да жабық
+func _edge(m: Node3D, v: Vector3) -> float:
+	var x: float = t.hero.global_basis.x.normalized().dot(v)
+	return -x if m == t.kid else maxf(x, -x) if _left() and m == t.hero and t.baby_at == "shoulder" else x
 
 ## Ойыншы әңгімеге теріс қарап келіп қалса, Ерен кадр ауысқан сәтте сөйлескен адамына бұрылып тұрады
 func _turn(m: Node3D) -> void:
@@ -185,7 +196,7 @@ func _close(m: Node3D) -> Variant:
 		d = _gaze(m, l)
 		if l.dot(d) > -.35 and l.length() > .5:
 			d = (d * .35 + l * .65).normalized()
-	var pair := m == t.baby and _perched()
+	var pair := m == t.baby and t.baby_at == "shoulder" and _perched() or m == t.kid and _left()
 	if pair:          # балапан Ереннің иығында сөйлейді: екеуінің беті қатар тұрсын
 		d = front(t.hero)
 		f = f.lerp(face(t.hero), .45)
@@ -207,8 +218,8 @@ func _close(m: Node3D) -> Variant:
 				elif not t.w.inside:          # жартастың іші; ал үңгірде төбедегі тау кедергі емес
 					continue
 				c += _block(m, f, p, o) + _block(m, f, p + (p - f) * .10, o)          # кадр сәл алыстан басталып жақындайды (_cut): сол жерінде де ешкімнің ішінде тұрмасын
-				if _perched() and m in [t.hero, t.baby]:          # иығындағы балапан бетін жаппасын
-					c += maxf(t.hero.global_basis.x.normalized().dot(u) - (.10 if pair else 0.0), 0.0) * 4.0
+				if _duo(m):          # иығындағы балапан бетін жаппасын
+					c += maxf(_edge(m, u) - (.10 if pair else 0.0), 0.0) * 4.0
 				if c < 3.0:
 					all.append([c, p])
 	all.sort_custom(func(x, y): return x[0] < y[0])
@@ -261,7 +272,7 @@ func _block(m: Node3D, f: Vector3, p: Vector3, o: Array, strict := true) -> floa
 		var v := WTale.flat(p - f)
 		var h := clampf(WTale.flat(at - f).dot(v) / maxf(v.length_squared(), .001), 0.0, 1.0)
 		var n := f.lerp(p, h)
-		if q == t.baby and t.baby_at == "shoulder":
+		if q == t.baby and t.baby_at == "shoulder" or q == t.kid and t.kid_at == "shoulder":
 			continue
 		if h > .12 and n.y < top and WTale.flat(n - at).length() < big * (.72 if h < .98 else 1.15):
 			c += 5.0

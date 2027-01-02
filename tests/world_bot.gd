@@ -887,7 +887,7 @@ func _story() -> void:
 			if sick and not told_nan:
 				told_nan = true
 				ok(false, "сан бұзылды (NaN): %s, %s" % [t.last, sick])
-		me.auto = Vector4.ZERO
+		me.auto = t.bot.get("drive", Vector4.ZERO) if t.control else Vector4.ZERO
 		tap_ -= 1.0
 		if t.control and t.ui.hint.text.begins_with("E") and tap_ < 0.0 and (not w.args.has("skip") or t.ui.extra == "") and not (t.pose == "lie") and not (t.scene == "pyraq" and t.ui.extra == "" and t.flat(t.hero.global_position - t.pyraq.position).length() > 27.0):
 			key(KEY_E, true)
