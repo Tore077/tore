@@ -16,7 +16,8 @@ void fragment() {
 		if (metal < .5) { a = mix(a, steel, worn * .85); m = worn * .85; ro += worn * .15; } else a *= 1. + worn * (.30 + .9 * etched) + g.g * .18 * nr * (1. - .8 * etched);
 		a *= 1. - .78 * oi; ro += .30 * oi;
 		vec3 q1 = dFdx(VERTEX), q2 = dFdy(VERTEX); float h = (g.r * mix(.0016, .0006, etched) + g2.b * .00035) * nr; vec3 r1 = cross(q2, nn), r2 = cross(nn, q1); float dt = dot(q1, r1); vec3 gr = sign(dt) * (dFdx(h) * r1 + dFdy(h) * r2); nn = normalize(abs(dt) * nn - gr);          // қолмен соғылғаны білінеді
-		ALBEDO = a * (1. - .72 * clamp(cut, 0., 1.)) * mix(.35, 1., COLOR.g); METALLIC = m; ROUGHNESS = clamp(ro + cut * .3, .14, .9); SPECULAR = .5; NORMAL = nn; AO = COLOR.g; AO_LIGHT_AFFECT = .4;
+		ALBEDO = a * (1. - .72 * clamp(cut, 0., 1.)) * mix(.35, 1., COLOR.g); METALLIC = m; vec3 v1 = dFdx(NORMAL), v2 = dFdy(NORMAL); ro = clamp(ro + cut * .3, .14, .9); ROUGHNESS = sqrt(ro * ro + min(.30, dot(v1, v1) + dot(v2, v2)));          // алыста жиегі жыпылықтап, ақ нүктеге айналмасын
+		 SPECULAR = .5; NORMAL = nn; AO = COLOR.g; AO_LIGHT_AFFECT = .4;
 	} else {
 	vec4 c = texture(pic, kind == 3 ? UV + look * 20. : UV); vec3 n = normalize(NORMAL); vec3 a = c.rgb; float l = dot(a, vec3(.3, .59, .11)), near = 1. - smoothstep(3., 14., length(VERTEX)), pore = 0., flush = 0.;
 	if (bump > 0. || kind == 1) {          // бедері: тангенссіз, туындымен

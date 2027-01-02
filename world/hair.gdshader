@@ -6,7 +6,8 @@ render_mode cull_disabled;
 uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform float rough = .6; uniform vec3 tint = vec3(1.); uniform float hide = 0.; uniform float shine = 0.;          // shine: талды бойлаған жылтыр (суреті тал бойымен жатқан шашқа ғана); 2: тұтас мүсінделген тұтам (shash.solid), жылтыры айқынырақ
 uniform float sway = 0.; uniform float gust = 0.; uniform float top = 1.46;          // sway: бұрым шапанмен бірге қозғалады
 varying vec3 lock_;          // талдың бағыты
-void vertex() { if (sway > .5) VERTEX = drape(VERTEX, COLOR.r, gust, top); if (!still()) VERTEX += mimic(COLOR.rgb, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3); }          // кірпік, қас, сақал бетпен бірге қозғалады
+void vertex() { if (shine > 1.5 && PROJECTION_MATRIX[3][3] > .5) VERTEX -= NORMAL * .005;          // күннің көлеңкесіне тұтам жіңішкерек түседі: әйтпесе өзіне өзі көлеңке салып, шашта қара нүктелер шығады
+	if (sway > .5) VERTEX = drape(VERTEX, COLOR.r, gust, top); if (!still()) VERTEX += mimic(COLOR.rgb, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3); }          // кірпік, қас, сақал бетпен бірге қозғалады
 void fragment() {
 	float one = min(shine, 1.); vec4 c = texture(pic, UV); vec2 sz = vec2(textureSize(pic, 0)); vec2 dx = dFdx(UV) * sz, dy = dFdy(UV) * sz; float lod = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy))));
 	if (hide > .5) discard;
