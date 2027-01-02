@@ -307,6 +307,7 @@ func _ride_pics(me: WPlayer) -> void:
 				me.cam.global_position = m + Basis(Vector3.UP, s.rotation.y) * at
 				me.cam.look_at(m + Vector3(0, {face = .8, close = .7}.get(cam, 0.0), 0))
 				me.cam.fov = 48.0
+				w.ground.draw(me.cam)                  # жер осы камераға қайта таңдалсын: әйтпесе алыстағы төбе көрінбей, ағаш ауада тұрады
 			get_viewport().disable_3d = false
 			w.set_process(false)
 			await get_tree().process_frame

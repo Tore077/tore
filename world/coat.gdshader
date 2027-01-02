@@ -3,7 +3,7 @@ render_mode depth_draw_opaque;
 #include "res://world/common.gdshaderinc"
 // Аттың жүні. Бедері мен түсі бүйірінен түсірілген екі суретте (tools/world/at_teri.py): form ny, nz, көлеңке, тереңдік; dye түсі. COLOR.rgb бастапқы нормаль, CUSTOM0 бастапқы орны
 uniform sampler2D form : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D dye : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform vec3 eye = vec3(0.); uniform float eye_r = .03; uniform vec3 iris : source_color = vec3(.085, .036, .016); uniform float sheen = 1.; uniform float gain = 2.1;          // gain: түсі ойынның жарығында қап-қара дақ болып қалмасын
+uniform vec3 eye = vec3(0.); uniform float eye_r = .03; uniform vec3 iris : source_color = vec3(.085, .036, .016); uniform float sheen = 1.; uniform float gain = 3.1;          // gain: түсі ойынның жарығында қап-қара дақ болып қалмасын
 varying vec3 rp; varying vec3 rn; varying vec3 dir; varying float wet;
 void vertex() { rp = CUSTOM0.xyz; rn = COLOR.rgb * 2. - 1.; }
 void fragment() {
@@ -13,7 +13,8 @@ void fragment() {
 	// жүннің жатысы: денесінде артқа, аяғында төмен, басында тұмсыққа қарай
 	float head = smoothstep(2.02, 2.25, rp.y - .5 * (rp.z + 1.1)); vec3 f = mix(vec3(0., -.34, 1.), vec3(0., -1., .35), max(smoothstep(-.25, -.60, rp.z), smoothstep(1.25, 1.02, rp.y))); f = mix(f, vec3(0., -.81, -.59), head); f -= r0 * dot(f, r0);
 	// бастапқы кеңістіктегі бағытты сүйекпен бұрылған бетке көшіру
-	vec3 p1 = dFdx(rp), p2 = dFdy(rp), v1 = dFdx(VERTEX), v2 = dFdy(VERTEX); float a = dot(p1, p1), b = dot(p1, p2), c = dot(p2, p2), det = max(a * c - b * b, 1e-16);
+	vec3 p1 = dFdx(rp), p2 = dFdy(rp), v1 = dFdx(VERTEX), v2 = dFdy(VERTEX); p1 -= r0 * dot(p1, r0); p2 -= r0 * dot(p2, r0); v1 -= NORMAL * dot(v1, NORMAL); v2 -= NORMAL * dot(v2, NORMAL);          // ұсақ үшбұрыштың қисайғаны торға айналып көрінбесін
+	 float a = dot(p1, p1), b = dot(p1, p2), c = dot(p2, p2), det = max(a * c - b * b, 1e-16);
 	vec2 e1 = vec2(dot(d, p1), dot(d, p2)), e2 = vec2(dot(f, p1), dot(f, p2)); vec3 dv = (v1 * (e1.x * c - e1.y * b) + v2 * (e1.y * a - e1.x * b)) / det, fv = (v1 * (e2.x * c - e2.y * b) + v2 * (e2.y * a - e2.x * b)) / det;
 	float l = length(dv); dv *= min(l, 1.2) / max(l, 1e-5); NORMAL = normalize(NORMAL + dv); dir = normalize(fv + NORMAL * .0001); dir = normalize(dir - NORMAL * dot(dir, NORMAL));
 	float flat_ = smoothstep(.22, .62, abs(r0.x)); vec3 col = texture(dye, uv, mix(4.5, 0., flat_)).rgb; float ao = mix(mix(.35, 1., smoothstep(-.9, .5, r0.y)), q.b, smoothstep(-.1, .3, side) * deep);
@@ -28,7 +29,8 @@ void fragment() {
 	}
 }
 void light() {          // қысқа жүннің жылтыры: талға көлденең созылған жолақ
-	float nl = dot(NORMAL, LIGHT), nv = max(dot(NORMAL, VIEW), 0.); vec3 h = normalize(LIGHT + VIEW); DIFFUSE_LIGHT += ATTENUATION * LIGHT_COLOR * clamp((nl + .08) / 1.08, 0., 1.) / PI;
-	float x = dot(normalize(dir + NORMAL * .12), h), s = sqrt(max(1. - x * x, 0.)), nh = max(dot(NORMAL, h), 0.), k = smoothstep(-.05, .45, nl);
-	float fur = (pow(s, 44.) * pow(nh, 5.) * .020 + pow(s, 10.) * pow(nh, 3.) * .0085) * sheen + pow(1. - nv, 4.) * .010; SPECULAR_LIGHT += ATTENUATION * LIGHT_COLOR * k * mix(fur, pow(nh, 420.) * .9 + pow(nh, 60.) * .008, wet);
+	float at = LIGHT_IS_DIRECTIONAL ? smoothstep(.28, .74, ATTENUATION) : ATTENUATION;          // өз көлеңкесінің ұсақ торы тері бетінде нүкте болып шықпасын
+	float nl = dot(NORMAL, LIGHT), nv = max(dot(NORMAL, VIEW), 0.); vec3 h = normalize(LIGHT + VIEW); DIFFUSE_LIGHT += at * LIGHT_COLOR * max(nl, 0.) * smoothstep(-.02, .28, nl) / PI;          // жанап өткен жарықта көлеңкенің ұсақ торы білінбесін
+	float x = dot(normalize(dir + NORMAL * .12), h), s = sqrt(max(1. - x * x, 0.)), nh = max(dot(NORMAL, h), 0.), k = smoothstep(.02, .45, nl);
+	float fur = (pow(s, 44.) * pow(nh, 5.) * .020 + pow(s, 10.) * pow(nh, 3.) * .0085) * sheen + pow(1. - nv, 4.) * .010; SPECULAR_LIGHT += at * LIGHT_COLOR * k * mix(fur, pow(nh, 420.) * .9 + pow(nh, 60.) * .008, wet);
 }

@@ -174,7 +174,7 @@ static func beast(k: String) -> Dictionary:
 		var wing := {tone = Color(.13, .127, .135), tip = Color(.032, .031, .035), bar = Color(.62, .61, .60)}          # ұшы қара, иығы күміс: жерге түсетіні ақ қауырсын
 		return {coat = other("coat", {form = load("res://world/data/at_n.webp"), dye = load("res://world/data/at_c.webp"), eye = Vector3(0.0942, 2.3164, -1.2558), eye_r = 0.0322}),
 			feather = other("feather", wing.merged({when = 0.0})), folded = other("feather", wing.merged({when = 1.0})), ruff = other("feather", {when = 2.0, tone = Color(.34, .335, .335), tip = Color(.18, .176, .18), bar = Color(.62, .61, .60)}),
-			mane = hair.call(Color(.014, .0135, .014), Color(.060, .055, .055), Color(.42, .41, .41), .16), shash = hair.call(Color(.020, .019, .019), Color(.062, .057, .053), Color(.34, .33, .32), .10)}
+			mane = hair.call(Color(.018, .0175, .018), Color(.078, .073, .073), Color(.42, .41, .41), .16), shash = hair.call(Color(.020, .019, .019), Color(.062, .057, .053), Color(.34, .33, .32), .10)}
 	if k == "bird":
 		return {hide = skin({tone = Color(.17, .13, .10), under = Color(.17, .13, .10), accent = Color(.28, .20, .13), layer = 1.0, size_a = .5, size_b = .2, rough = .8, eye = Vector3(.088, .195, -.97), eye_r = .024}), beak = skin({tone = Color(.62, .46, .16), under = Color(.62, .46, .16), accent = Color(.22, .17, .12), layer = 3.0, size_a = .5, bump = .2, rough = .4}),
 			feather = other("feather", {tone = Color(.19, .14, .10), tip = Color(.06, .05, .045), bar = Color(.34, .25, .16)})}
