@@ -1,6 +1,11 @@
 extends Node
 ## Жаңа әлемді өзі ойнап тексеретін бот: ұшады, қонады, жүреді, үйге кіреді, айдаһарды шақырады, барлық орынды аралайды.
 ## godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto --windowed
+class Late extends Node:
+	var f: Callable
+	var y := 0.0
+	func _process(_dt: float) -> void:
+		f.call()
 var w
 var bad := 0
 var t0 := 0
@@ -155,6 +160,53 @@ func _ride(me: WPlayer) -> void:
 		await sec(1.2)
 		ok(me.on == "steed" and me.steed != s, "жабайы пыраққа мінді")
 
+## Пырақтың бейнесі, кадр-кадр: --auto=atkino --only=yan|art|sek --len=96 --out=ПАПКА (--fixed-fps 24)
+func _ride_film(me: WPlayer) -> void:
+	w.ui.set_.auto = false
+	w.ui.set_.q = 1
+	w._settings()
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	get_viewport().scaling_3d_scale = 1.0
+	get_viewport().disable_3d = true
+	w.to_steed()
+	w.ui.visible = false
+	w.day.hour = 9.4
+	await sec(.5)
+	var s := me.steed
+	var only: String = w.args.get("only", "yan")
+	key(KEY_W, true)
+	if only != "yan":
+		key(KEY_SHIFT, true)
+		await sec(4.0)
+	else:
+		await sec(1.0)
+	var eye := Late.new()                      # камераны әлем өз камерасын қойған соң ғана жылжытамыз
+	eye.process_priority = 1000
+	eye.y = s.position.y
+	eye.f = func():
+		if only == "art":
+			return
+		eye.y = lerpf(eye.y, s.position.y, .16)
+		var m := Vector3(s.position.x, eye.y + 1.35, s.position.z)
+		me.cam.global_position = m + Basis(Vector3.UP, s.rotation.y) * (Vector3(-6.6, .35, -1.0) if only == "yan" else Vector3(-5.4, .2, -5.2))
+		me.cam.look_at(m)
+		me.cam.fov = 50.0
+	add_child(eye)
+	get_viewport().disable_3d = false
+	for i in int(w.args.get("len", "96")):
+		if only == "yan" and i == 30:
+			key(KEY_SHIFT, true)
+		if only == "art" and i in [14, 60]:
+			key(KEY_D if i == 14 else KEY_A, true)
+		if only == "art" and i in [46, 90]:
+			key(KEY_D if i == 46 else KEY_A, false)
+		if only == "sek" and i == 10:
+			key(KEY_SPACE, true)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg("%s/%03d.jpg" % [w.args.out, i], .93)
+	print("дайын ", (Time.get_ticks_msec() - t0) / 1000)
+
 ## Пырақтың суреттері: --auto=atsuret --only=trot,run,turn,rear,jump,glide,stand[,side:run] --out=ПАПКА
 func _ride_pics(me: WPlayer) -> void:
 	w.ui.set_.auto = false
@@ -237,6 +289,10 @@ func run() -> void:
 		await sec(1)
 		print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad)
 		get_tree().quit(1 if bad else 0)
+		return
+	if only == "atkino":
+		await _ride_film(me)
+		get_tree().quit()
 		return
 	if only == "atsuret":
 		await _ride_pics(me)

@@ -99,6 +99,7 @@ godot --headless --fixed-fps 30 --path . res://world/world.tscn -- --auto=suiet 
 #   --pics --lines --near=60: айтылған әр сөзге бір сурет, алысты салмайды; --lines=сөз,сөз: тек осы сөзі бар репликаларға
 GODOT=godot tools/check/story.sh fog:--one "fog:--one --rough" dream:--one wake:--one      # бірнеше көріністі қатар тексереді
 godot --headless --fixed-fps 60 --path . -s tests/soar.gd      # айдаһардың жылдамдығы, қонуы, шақырғанда келуі: шын жерде өлшейді
+xvfb-run godot --path . res://world/world.tscn -- --auto=at --windowed      # пыраққа міну: жылдамдық, тоқтау, секіру, қалықтау, ысқырық
 godot --headless --path . --fixed-fps 30 res://main.tscn -- --bot=part1         # бот бірінші бөлікті таза өтеді
 godot --headless --path . --fixed-fps 30 res://main.tscn -- --bot=loud          # қателесіп ойнайды: өлім мен қайта тұруды тексереді
 godot --headless --path . --fixed-fps 60 res://main.tscn -- --bot=yard          # автопилот: ұшу, соғу, от, қону, жүру
