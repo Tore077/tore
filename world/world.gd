@@ -380,6 +380,24 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().get_texture().get_image().save_png(f)
 		ui.say("Сурет сақталды: " + f)
 
+## Қараңғыда (түн, үңгір, тау іші) кейіпкердің арқасы қап-қара дақ болып қалмайды: камера жақтан тек адамға түсетін әлсіз жарық
+var _fill: OmniLight3D
+func _back() -> void:
+	if _fill == null:
+		_fill = OmniLight3D.new()
+		_fill.light_cull_mask = 8
+		_fill.light_specular = .25
+		_fill.light_color = Color(.74, .84, 1.0)
+		add_child(_fill)
+	var p := me.eren.global_position + Vector3(0, 1.2, 0)
+	var c := Vector3(places.cave.x, places.cave.y, places.cave.z)
+	var dark := maxf(maxf(day.night(), day.grim * .6), 1.0 if inside else 1.0 - smoothstep(places.cave.w * .9, places.cave.w * 1.3, p.distance_to(c)))
+	_fill.global_position = cam.global_position + cam.global_basis.x * 1.3 + Vector3(0, .9, 0)
+	var d := _fill.global_position.distance_to(p)
+	_fill.omni_range = d * 2.4
+	_fill.light_energy = .0 if tale and tale.cine and not tale.cine.has("play") or d > 9.0 else .55 * dark * d
+	_fill.visible = _fill.light_energy > .01
+
 func _process(dt: float) -> void:
 	if not ready_:
 		return
@@ -420,6 +438,7 @@ func _process(dt: float) -> void:
 	places.follow(me.focus() if playing else p, dt, day.night())
 	for m in places.glows:
 		m.set_shader_parameter("murk", day.murk)
+	_back()
 	if not inside:
 		cover.follow(cam, land, 9.0 if shots else dt, day.night(), tale.press if tale and tale.press.w > 0.0 else Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.steed.position.x, me.steed.position.y, me.steed.position.z, 1.3) if me.on == "steed" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5), flora.around)
 		folk.lord = me.dragon.global_position if args.has("lord") or not shots and tale == null and not me.low() and me.up_of(me.dragon.global_position) < 170.0 else Vector3(1e6, 0, 0)

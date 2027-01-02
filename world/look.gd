@@ -31,6 +31,7 @@ const WYRM := {
 	ice = [Color(.42, .52, .60), Color(.72, .80, .85), Color(.18, .30, .42), Color(.30, .44, .55), Color(.55, .85, 1.0), Color(.5, .9, 1.0)],
 	stone = [Color(.23, .22, .20), Color(.36, .34, .30), Color(.16, .18, .12), Color(.20, .18, .16), Color(.8, .65, .45), Color(1.0, .75, .3)],
 	fire = [Color(.16, .045, .03), Color(.40, .15, .06), Color(.03, .025, .025), Color(.28, .05, .02), Color(1.0, .30, .05), Color(1.0, .45, .05)],
+	night = [Color(.05, .045, .055), Color(.19, .13, .12), Color(.03, .02, .035), Color(.09, .05, .065), Color(.62, .20, .42), Color(.80, .92, 1.0)],
 	wood = [Color(.10, .15, .07), Color(.28, .29, .15), Color(.20, .13, .06), Color(.13, .17, .07), Color(.65, .95, .25), Color(.9, .9, .3)],
 	steppe = [Color(.36, .25, .10), Color(.60, .47, .26), Color(.20, .12, .05), Color(.40, .24, .08), Color(1.0, .72, .25), Color(1.0, .8, .3)],
 	ai = [Color(.40, .47, .54), Color(.72, .76, .78), Color(.20, .30, .42), Color(.34, .44, .56), Color(.62, .82, 1.0), Color(.95, .80, .35)],
@@ -54,10 +55,10 @@ static func drake(k: String) -> Dictionary:
 	var c: Array = WYRM[k]
 	m.eye = other("eye", {iris = c[5], glow = .9})
 	match k:
-		"ice":                                # шыныдай жылтыр ұсақ қабыршақ, үстінде қырау
-			m.skin = hide({tone = Color(.17, .30, .42), under = Color(.62, .74, .80), accent = Color(.07, .17, .30), worn = Color(.72, .86, .94), deep = Color(.01, .04, .08), grain = .70, wear = .75, rough = .30, gloss = .7, sheen = .4, dust = Color(.78, .88, .95), dusty = .45})
-			m.horn = horn(Color(.20, .32, .42), Color(.75, .85, .92), .28)
-			m.web = other("web", {tone = Color(.26, .42, .54), thru = Color(.50, .82, 1.0), vein = Color(.05, .16, .28), film = 1.0})
+		"ice":                                # аппақ інжу қабыршақ, арасы мұздай көк, үстінде қырау
+			m.skin = hide({tone = Color(.50, .52, .53), under = Color(.74, .71, .66), accent = Color(.33, .42, .50), worn = Color(.92, .92, .90), deep = Color(.07, .12, .18), grain = .95, wear = .70, rough = .42, gloss = .6, sheen = .35, dust = Color(.90, .94, .97), dusty = .25})
+			m.horn = horn(Color(.36, .36, .36), Color(.86, .85, .81), .34)
+			m.web = other("web", {tone = Color(.50, .50, .50), thru = Color(.80, .90, 1.0), vein = Color(.20, .24, .30), film = 1.0})
 			m.gem = other("gem", {pale = Color(.34, .62, .80), deep = Color(.02, .10, .21), glow = .10})
 		"stone":                              # жарылған ірі тақта, үстінде мүк
 			m.web = other("web", {tone = Color(.30, .27, .22), thru = c[4], vein = Color(.12, .09, .07), film = 1.0, torn = .5})
@@ -69,6 +70,10 @@ static func drake(k: String) -> Dictionary:
 			m.skin = hide({tone = Color(.34, .030, .026), under = Color(.62, .40, .22), accent = Color(.15, .012, .014), worn = Color(.58, .13, .085), deep = Color(.035, .004, .004), grain = 1.05, wear = .45, rough = .52, gloss = .36, sheen = .06, hot = Vector3(1.5, .20, .02)})
 			m.horn = horn(Color(.030, .022, .020), Color(.20, .10, .07), .34)
 			m.web = other("web", {tone = Color(.36, .030, .022), thru = Color(1.0, .22, .07), vein = Color(.06, .008, .006), film = 1.0, torn = .35})
+		"night":                              # түн айдаһары: от айдаһарының денесі, бірақ көмірдей қара, арасы күлгін, қанаты қошқыл күрең
+			m.skin = hide({tone = Color(.034, .030, .038), under = Color(.19, .125, .115), accent = Color(.055, .022, .060), worn = Color(.16, .125, .145), deep = Color(.006, .004, .008), grain = 1.05, wear = .50, rough = .50, gloss = .35, sheen = .08, fold = .9})
+			m.horn = horn(Color(.055, .045, .045), Color(.50, .42, .33), .36)
+			m.web = other("web", {tone = Color(.085, .045, .062), thru = Color(.62, .20, .42), vein = Color(.020, .010, .018), film = 1.0, torn = .6})
 		"wood":                               # қабықтай ұзын қабыршақ, мүк пен жапырақ
 			m.web = other("web", {tone = Color(.20, .28, .08), thru = Color(.65, .95, .25), vein = Color(.09, .10, .03), film = 1.0})
 			m.skin = hide({tone = Color(.17, .125, .07), under = Color(.42, .36, .21), accent = Color(.10, .15, .05), worn = Color(.44, .37, .24), deep = Color(.02, .016, .008), grain = .9, fold = .7, fine = 5.0, wear = .5, rough = .85, gloss = .2, bump = 1.2, dust = Color(.085, .14, .035), dusty = .9})

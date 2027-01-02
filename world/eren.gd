@@ -54,6 +54,7 @@ func wear(who: String) -> void:
 		(m.tail as ShaderMaterial).set_shader_parameter("sway", 1.0)
 		(m.tail as ShaderMaterial).set_shader_parameter("top", info.mats.tail.sway)
 	rig.build("people", who, m)
+	rig.mesh.layers = 9                  # 8: камерадан түсетін әлсіз жарық тек адамдарға түседі (WWorld._back)
 	leg = Vector2(rig.rest.thighL.distance_to(rig.rest.shinL), rig.rest.shinL.distance_to(rig.rest.footL))
 
 func ride(dt: float, d: WDragon) -> void:

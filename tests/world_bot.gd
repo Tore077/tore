@@ -208,6 +208,64 @@ func _ride_film(me: WPlayer) -> void:
 	print("дайын ", (Time.get_ticks_msec() - t0) / 1000)
 
 ## Пырақтың суреттері: --auto=atsuret --only=trot,run,turn,rear,jump,glide,stand[,side:run] --out=ПАПКА
+## Жабайы айдаһар өз мекенінде, алдында Ерен: --auto=ajsuret --only=ice,fire,night@22 --out=қалта [--hour=17] [--by=ice: бәрі сол түрдің мекенінде] (айқайдан кейінгі сан: сағат)
+func _drake_pics(me: WPlayer) -> void:
+	w.ui.set_.auto = false
+	w.ui.set_.q = int(w.args.get("q", "1"))
+	w._settings()
+	w._play()
+	w.life.hide_looks = w.life.TEMPER.keys()
+	get_viewport().disable_3d = true
+	for q: String in String(w.args.get("only", "ice,fire,night")).split(","):
+		var n := q.get_slice("@", 0)
+		w.day.hour = float(q.get_slice("@", 1)) if "@" in q else float(w.args.get("hour", "16.8"))
+		var best := Vector3.ZERO
+		var low := 9.0
+		for s in w.life.spots:                    # осы түрдің мекенінен ең тегіс жер
+			if s.look == w.args.get("by", n) and s.kind == "drake":
+				for i in 60:
+					var p: Vector3 = s.home + Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * i * 4.0
+					var k := 0.0
+					for j in 8:
+						k = maxf(k, absf(w.ground.height(p.x + cos(j * .785) * 13.0, p.z + sin(j * .785) * 13.0) - w.ground.height(p.x, p.z)))
+					if k < low and w.ground.height(p.x, p.z) > 3.0:
+						low = k
+						best = Vector3(p.x, w.ground.height(p.x, p.z), p.z)
+		var size: float = (w.life.TEMPER[n].size[0] + w.life.TEMPER[n].size[1]) * .5
+		var yaw: float = w.day.sun.rotation.y + PI - .7 if w.args.get("yaw", "") == "" else float(w.args.yaw)
+		var b := WBeast.new()
+		w.add_child(b)
+		b.setup(w.ground, "drake", n, size)
+		b.ground = true
+		b.t = 2.0
+		b.position = best + Vector3(0, b.foot * size, 0)
+		b.rotation.y = yaw
+		var fw := Basis(Vector3.UP, yaw) * Vector3(0, 0, -1)
+		var rt := Basis(Vector3.UP, yaw) * Vector3(1, 0, 0)
+		var h := best + fw * 8.6 * size + rt * 5.0 * size
+		me.walk_at(h, atan2(-(best - h).x, -(best - h).z))
+		await sec(1.6)
+		me.dragon.visible = false
+		b._pose_ground()
+		b.rig.flush(1.0)
+		w.ui.visible = false
+		var c := best + fw * 13.0 * size + rt * 8.0 * size
+		c.y = maxf(w.ground.height(c.x, c.z) + 1.6, best.y + 1.2)
+		me.cam.global_position = c
+		me.cam.look_at(best + Vector3(0, 3.4 * size, 0) + fw * 1.0 * size)
+		me.cam.fov = 46.0
+		w.cover.follow(me.cam, w.land, 9.0, w.day.night(), Vector4(h.x, h.y, h.z, .75))
+		get_viewport().disable_3d = false
+		w.set_process(false)
+		for i in 3:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [w.args.out, n])
+		print("сурет ", n, ", еңісі ", snappedf(low, .1), ", ", (Time.get_ticks_msec() - t0) / 1000, " с")
+		w.set_process(true)
+		get_viewport().disable_3d = true
+		b.queue_free()
+
 func _ride_pics(me: WPlayer) -> void:
 	w.ui.set_.auto = false
 	w.ui.set_.q = int(w.args.get("q", "1"))
@@ -292,6 +350,10 @@ func run() -> void:
 		return
 	if only == "atkino":
 		await _ride_film(me)
+		get_tree().quit()
+		return
+	if only == "ajsuret":
+		await _drake_pics(me)
 		get_tree().quit()
 		return
 	if only == "atsuret":

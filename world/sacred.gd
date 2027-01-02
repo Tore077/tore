@@ -316,7 +316,7 @@ func _pass(dt: float, hero: Vector3, foot: bool) -> void:
 			return
 		_wait -= dt
 		if _wait < 0.0:
-			send(["fire", "ice", "steppe", "stone"].pick_random(), hero)
+			send(["fire", "ice", "steppe", "stone", "night"].pick_random(), hero)
 		return
 	_way[2] += dt
 	var a: Vector3 = _way[0]

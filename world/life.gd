@@ -15,6 +15,7 @@ const TEMPER := {
 	ice = {size = [1.5, 2.0], rad = [260, 460], up = [120, 230], v = [24, 30], ground = 0.0},          # түнде ұшады, күндіз ұйықтайды
 	stone = {size = [2.1, 2.8], rad = [18, 30], up = [60, 90], v = [16, 18], ground = 1.0},            # баяу, көбіне қозғалмай жатады
 	fire = {size = [1.6, 2.2], rad = [220, 380], up = [90, 190], v = [32, 40], ground = .25},          # жылдам, ашуланшақ
+	night = {size = [1.9, 2.3], rad = [240, 420], up = [140, 260], v = [28, 35], ground = 0.0},        # күндіз жанартаудың етегінде ұйықтайды, түнде ұшады
 	wood = {size = [.50, .72], rad = [50, 90], up = [30, 50], v = [16, 20], ground = 1.0},             # ұсақ, қорқақ: адамнан қашады
 	steppe = {size = [1.2, 1.6], rad = [420, 700], up = [210, 330], v = [17, 21], ground = 0.0},       # биікте қалықтайды
 }
@@ -47,6 +48,9 @@ func setup(ground: WGround, d: Dictionary, flora: WFlora) -> void:
 					var m: Dictionary = TEMPER[k]
 					for i in 3 if k == "wood" else 1:
 						_spot("drake", k, h + Vector3(i * 14.0, 0, i * 9.0), r.randf_range(m.rad[0], m.rad[1]), r.randf_range(m.up[0], m.up[1]), r.randf_range(m.v[0], m.v[1]), r.randf() < m.ground, r.randf_range(m.size[0], m.size[1]))
+					if k == "fire":                    # от айдаһарымен бір жерде түн айдаһары да тұрады
+						var q_: Dictionary = TEMPER.night
+						_spot("drake", "night", h + Vector3(-70, 0, 55), r.randf_range(q_.rad[0], q_.rad[1]), r.randf_range(q_.up[0], q_.up[1]), r.randf_range(q_.v[0], q_.v[1]), false, r.randf_range(q_.size[0], q_.size[1]))
 				"kraken":
 					_kraken(h, r)
 				"snake":
@@ -107,7 +111,7 @@ func follow(p: Vector3, dt: float, hero := Vector3(1e6, 0, 0), dark := 0.0) -> v
 			b.rad = s.rad
 			b.up = s.up
 			b.v = s.v
-			b.ground = s.ground or s.look == "ice" and dark < .5
+			b.ground = s.ground or s.look in ["ice", "night"] and dark < .5
 			b.sleep = s.sleep
 			add_child(b)
 			b.setup(g, s.kind, s.look, s.size)
@@ -127,7 +131,7 @@ func follow(p: Vector3, dt: float, hero := Vector3(1e6, 0, 0), dark := 0.0) -> v
 ## Әр түрдің мінезі
 func _mind(b: WBeast, s: Dictionary, dt: float, hero: Vector3, l: float) -> void:
 	match s.look:
-		"ice":                                    # күндіз қардың астында ұйықтайды
+		"ice", "night":                           # күндіз ұйықтайды, түнде ұшады
 			if b.ground:
 				b.doze = move_toward(maxf(b.doze, 0.0), 0.0 if l < 60.0 else 1.0, dt * .3)
 				b.sleep = true
@@ -151,7 +155,7 @@ func _mind(b: WBeast, s: Dictionary, dt: float, hero: Vector3, l: float) -> void
 			b.rad = lerpf(b.rad, s.rad, 1.0 - exp(-dt * .3))
 	if _call < 0.0 and l < 700.0 and b.doze < .5 and heard.is_valid():
 		_call = randf_range(14.0, 32.0)
-		heard.call(s.look, l * 1.3, .5, 1.25 / sqrt(maxf(s.size, .4)))
+		heard.call(WBeast.BODY.get(s.look, s.look), l * 1.3, .5, 1.25 / sqrt(maxf(s.size, .4)))
 
 var heard := Callable()                # даусын естіртеді (sacred._voice)
 

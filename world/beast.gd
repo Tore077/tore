@@ -43,10 +43,11 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 		fold = WDragon.folded(rig, false)
 		_plan(look, true)
 	elif k == "drake":                     # бес түрдің әрқайсысының өз денесі
-		rig.build("drake", look + "_0", WLook.drake(look), look + "_1", clampf(60.0 * s, 60.0, 220.0))          # толық денесі 200 мыңнан аса үшбұрыш: тек жақыннан
-		foot = WMesh.info("drake")[look + "_0"].foot
-		paw = WMesh.info("drake")[look + "_0"].paw
-		belly = WMesh.info("drake")[look + "_0"].belly
+		var d: String = BODY.get(look, look)
+		rig.build("drake", d + "_0", WLook.drake(look), d + "_1", clampf(60.0 * s, 60.0, 220.0))          # толық денесі 200 мыңнан аса үшбұрыш: тек жақыннан
+		foot = WMesh.info("drake")[d + "_0"].foot
+		paw = WMesh.info("drake")[d + "_0"].paw
+		belly = WMesh.info("drake")[d + "_0"].belly
 		fold = WDragon.folded(rig)
 		_plan(look)
 	elif look in ["wyvern", "boss"]:       # жау виверн: екі аяқты (tools/world/jau.py)
@@ -81,12 +82,14 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 const STAND := {
 	"": [15, 21, [46, 60, 62, 46, 24], -4, Vector2(2.0, 2.5)],
 	"fire": [9, 15, [44, 62, 64, 42, 10], -12],
-	"ice": [8, 14, [46, 66, 68, 46, 12], -12],
+	"ice": [9, 14, [46, 66, 66, 42, 8], -14],
+	"night": [8, 14, [42, 62, 66, 46, 14], -12],
 	"ulan": [8, 14, [46, 64, 66, 44, 12], -10],
 	"wood": [8, 14, [50, 68, 72, 52, 18], -12],
 	"steppe": [8, 14, [44, 62, 64, 44, 14], -12],
 	"stone": [4, 7, [30, 42, 40, 24, 6], -8],
 	"bala": [6, 12, [46, 64, 66, 44, 18], 0]}
+const BODY := {"night": "fire"}      # денесі басқа түрдікі, тек түсі мен мінезі бөлек
 const CROUCH := .36                  # тұрғанда аяғын осынша бүгеді (бастапқы өлшемде)
 const DROOP := [.42, .62, .62, .40, .12, .0, .0]          # құйрығы қанша төмен қарайды: түбінен жерге түсіп, ұшы жер бойымен жатады
 const CUTE := 1.5                   # балапанның басы қанша есе үлкен
