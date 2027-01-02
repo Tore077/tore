@@ -38,7 +38,7 @@ func setup(ground: WGround, kind := "hero") -> void:
 	_flames()
 
 ## Қанатты жинау: иық артқа, білек алға, саусақтар дене бойымен артқа қарайды
-static func folded(r: WRig) -> Dictionary:
+static func folded(r: WRig, high := true) -> Dictionary:
 	var w := {}
 	for k in ["L", "R"]:
 		var e := 1.0 if k == "L" else -1.0
@@ -61,10 +61,16 @@ static func folded(r: WRig) -> Dictionary:
 		if r.id.has("f_thigh" + k):              # төрт аяқты: қанаты қол емес, арқасында биік жиылады
 			w["arm" + k] = [Vector3(e * .46, .62, .64), out]
 			w["fore" + k] = [Vector3(e * .12, .30, -.95), out]
+			if high:                             # ересегі: білезігі жотасынан биік, саусақтары желпуіштей артқа, төмен түседі
+				w["arm" + k] = [Vector3(e * .58, .72, .38), out]
+				w["fore" + k] = [Vector3(e * .30, .62, -.72), out]
 			for i in 4:
 				var n: String = ["fa", "fb", "fc", "fd"][i]
 				w[n + k] = [Vector3(e * (.12 - i * .04), -.02 - i * .13, .98 - i * .02), out]
 				w[n + "2" + k] = [Vector3(e * (.02 - i * .05), -.10 - i * .15, .98 - i * .05), out]
+				if high:
+					w[n + k] = [Vector3(e * (.34 - i * .09), -.20 - i * .17, .92 - i * .09), out]
+					w[n + "2" + k] = [Vector3(e * (.10 - i * .07), -.46 - i * .15, .86 - i * .10), out]
 	return r.aim(w)
 
 func _flames() -> void:

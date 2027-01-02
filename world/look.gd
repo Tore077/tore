@@ -65,10 +65,10 @@ static func drake(k: String) -> Dictionary:
 			m.horn = horn(Color(.12, .11, .10), Color(.42, .39, .33), .75)
 			m.rock = rock({tone = Color(.20, .19, .175), under = Color(.42, .40, .35), accent = Color(.17, .23, .08), size_a = 2.4, size_b = .7, bump = 1.3, rough = .95, gloss = .15, horn = 1.0})
 			m.moss = other("feather", {tone = Color(.13, .22, .05), bar = Color(.30, .36, .10), hair = 1.0})
-		"fire":                               # қара қож қабыршақ, арасынан от көрінеді
-			m.skin = hide({tone = Color(.085, .030, .024), under = Color(.30, .085, .03), accent = Color(.030, .016, .016), worn = Color(.34, .10, .055), deep = Color(.012, .004, .003), grain = 1.05, wear = .55, rough = .42, gloss = .6, sheen = .15, hot = Vector3(3.8, .60, .05)})
-			m.horn = horn(Color(.030, .022, .020), Color(.26, .085, .035), .34)
-			m.web = other("web", {tone = Color(.24, .045, .022), thru = Color(1.0, .30, .06), vein = Color(.035, .008, .006), film = 1.0, torn = .35})
+		"fire":                               # қан қызыл қабыршақ, бауыры ақшыл, мүйізі мен тікені қара, арасынан от көрінеді
+			m.skin = hide({tone = Color(.34, .030, .026), under = Color(.62, .40, .22), accent = Color(.15, .012, .014), worn = Color(.58, .13, .085), deep = Color(.035, .004, .004), grain = 1.05, wear = .45, rough = .52, gloss = .36, sheen = .06, hot = Vector3(1.5, .20, .02)})
+			m.horn = horn(Color(.030, .022, .020), Color(.20, .10, .07), .34)
+			m.web = other("web", {tone = Color(.36, .030, .022), thru = Color(1.0, .22, .07), vein = Color(.06, .008, .006), film = 1.0, torn = .35})
 		"wood":                               # қабықтай ұзын қабыршақ, мүк пен жапырақ
 			m.web = other("web", {tone = Color(.20, .28, .08), thru = Color(.65, .95, .25), vein = Color(.09, .10, .03), film = 1.0})
 			m.skin = hide({tone = Color(.17, .125, .07), under = Color(.42, .36, .21), accent = Color(.10, .15, .05), worn = Color(.44, .37, .24), deep = Color(.02, .016, .008), grain = .9, fold = .7, fine = 5.0, wear = .5, rough = .85, gloss = .2, bump = 1.2, dust = Color(.085, .14, .035), dusty = .9})

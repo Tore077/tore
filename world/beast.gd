@@ -40,7 +40,7 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 		foot = WMesh.info("drake").bala_0.foot
 		paw = WMesh.info("drake").bala_0.paw
 		belly = WMesh.info("drake").bala_0.belly
-		fold = WDragon.folded(rig)
+		fold = WDragon.folded(rig, false)
 		_plan(look, true)
 	elif k == "drake":                     # бес түрдің әрқайсысының өз денесі
 		rig.build("drake", look + "_0", WLook.drake(look), look + "_1", clampf(60.0 * s, 60.0, 220.0))          # толық денесі 200 мыңнан аса үшбұрыш: тек жақыннан
@@ -80,13 +80,15 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 #            денесі, кеудесі, мойнының бес буыны, басы: көкжиектен градус; виверннің қолы (бүйіріне, алдына, метр)
 const STAND := {
 	"": [15, 21, [46, 60, 62, 46, 24], -4, Vector2(2.0, 2.5)],
-	"fire": [5, 11, [48, 66, 68, 50, 24], -6],
-	"ice": [4, 10, [50, 70, 74, 58, 26], -8],
-	"ulan": [5, 11, [50, 68, 70, 50, 20], -6],
-	"wood": [6, 13, [56, 74, 78, 62, 30], -8],
-	"steppe": [5, 11, [48, 66, 68, 52, 26], -8],
-	"stone": [2, 5, [32, 44, 42, 28, 12], -6],
+	"fire": [9, 15, [44, 62, 64, 42, 10], -12],
+	"ice": [8, 14, [46, 66, 68, 46, 12], -12],
+	"ulan": [8, 14, [46, 64, 66, 44, 12], -10],
+	"wood": [8, 14, [50, 68, 72, 52, 18], -12],
+	"steppe": [8, 14, [44, 62, 64, 44, 14], -12],
+	"stone": [4, 7, [30, 42, 40, 24, 6], -8],
 	"bala": [6, 12, [46, 64, 66, 44, 18], 0]}
+const CROUCH := .36                  # тұрғанда аяғын осынша бүгеді (бастапқы өлшемде)
+const DROOP := [.42, .62, .62, .40, .12, .0, .0]          # құйрығы қанша төмен қарайды: түбінен жерге түсіп, ұшы жер бойымен жатады
 const CUTE := 1.5                   # балапанның басы қанша есе үлкен
 const NECKS := ["neck0", "neck1", "neck2", "neck3", "neck4", "head"]
 const STRIDE := .74                  # қадамының жартысы, метр: step осымен бөлінеді, сондықтан табаны жерде сырғымайды
@@ -100,6 +102,8 @@ var legs4 := false                   # алдыңғы аяғы бар
 var paw := 2.82                      # алдыңғы табаны ортасынан қанша төмен (бастапқы қалпында)
 var nap_ := {}                       # ұйықтағанда қанатының қалпы
 var lean_ := 0.0
+var sink_ := 0.0                     # тізесін бүгіп тұрғанда денесі осынша төмен
+var droop_ := 0.0                    # құйрығы жерге дәл жететіндей, DROOP осыған көбейтіледі
 var belly := 1.24                    # ортасынан бауырына дейін: жатқанда жерге осы тиеді
 var _tor := Transform3D()            # тұрған кездегі кеудесі (rig ішінде)
 
@@ -116,6 +120,20 @@ func _plan(look: String, baby := false) -> void:
 		var d: Vector3 = rig.tip[n] - rig.rest[n]
 		up_[n] = deg_to_rad(p[2][i] if i < 5 else p[3]) - atan2(d.y, -d.z)
 	_tor = _chest(lean, ch)
+	if legs4 and wyrm:
+		sink_ = CROUCH * (.45 if baby else 1.0)
+		var need: float = foot - sink_ - .26 - sin(lean) * (rig.rest.tail0 - rig.rest.root).z
+		var lo := 0.0
+		var hi := 1.35
+		for n in 14:                         # неше есе бүксе, ұшы жерге жетеді
+			droop_ = (lo + hi) * .5
+			var y := 0.0
+			for i in 7:
+				y += sin(DROOP[i] * droop_) * (rig.tip["tail%d" % i] - rig.rest["tail%d" % i]).length()
+			if y < need:
+				lo = droop_
+			else:
+				hi = droop_
 	if legs4:                                # ұйықтағанда қанаты арқасына жатады
 		var w := {}
 		for k in ["L", "R"]:
@@ -156,7 +174,7 @@ func _paw(front: bool, k: String, go: float, lift: float, m: float, z: float) ->
 	var wr: Vector3 = rig.rest[b[2] + k]
 	var la: float = (rig.rest[b[1] + k] - rig.rest[b[0] + k]).length()
 	var lb: float = (wr - rig.rest[b[1] + k]).length()
-	var low := lerpf(-foot, -belly * .82, z)
+	var low := lerpf(-foot + sink_, -belly * .82, z)
 	var heel := maxf(0.0, -go) ** 2 * (1.0 - lift) * m          # қадамның соңында өкшесі көтеріледі, саусағы жерде қалады
 	var at := Vector3(wr.x, low + (paw if front else foot) + wr.y + lift * (.62 if front else .75) * m + heel * .14, wr.z - go * STRIDE * m)
 	var rest_at := Vector3(wr.x * 1.12, low + .24, sh.z - (la + lb) * .62) if front else Vector3(wr.x * 1.22, low + .26, sh.z + .25)
@@ -390,7 +408,7 @@ func _pose_ground() -> void:
 	var br := sin(t * 1.2 + home.x)
 	for b in fold:
 		rig.pose[b] = fold[b] if nap_.is_empty() else (fold[b] as Quaternion).slerp(nap_[b], low)
-	rig.position.y = br * .012 * size - (foot - belly * .82) * size * z
+	rig.position.y = br * .012 * size - lerpf(sink_, foot - belly * .82, z) * size
 	var st := smoothstep(0.0, 1.0, 1.0 - z)          # 1: тік тұр, 0: жатыр
 	if wyrm:
 		var was := 0.0
@@ -423,7 +441,9 @@ func _pose_ground() -> void:
 			nod("neck%d" % i, lerpf(lerpf(.10 - i * .05, 0.0, st) + br * .012, [-.55, -.30, -.12, .05, .10][i] + br * .02, low), lerpf(sin(t * .21 + i * .2) * .07, .26, low))
 		nod("head", lerpf(lerpf(-.15, 0.0, st), .32, low), lerpf(sin(t * .23) * .2, .1, low))
 		for i in 7:
-			rig.turn("tail%d" % i, -.03 - lean_ * [.42, .34, .22, .08, 0, 0, 0][i] * st, lerpf(sin(t * .5 - i * .45) * .09, .30, low))
+			var down := droop_ * st * (1.0 - .7 * m)
+			var dip: float = DROOP[i] * down - (DROOP[i - 1] * down if i > 0 else lean_ * st)
+			rig.turn("tail%d" % i, dip if legs4 else -.03 - lean_ * [.42, .34, .22, .08, 0, 0, 0][i] * st, lerpf(sin(t * .5 - i * .45) * .09 + (signf(home.x + .01) * [0, 0, .06, .16, .24, .28, .30][i] * (1.0 - m) if legs4 else 0.0), .30, low))
 		rig.turn("jaw", 0)
 	else:
 		var eat := smoothstep(.0, .4, sin(t * .21 + home.z)) * (1.0 - m)

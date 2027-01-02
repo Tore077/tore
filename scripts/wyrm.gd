@@ -4,7 +4,7 @@ class_name Wyrm extends RigidBody3D
 
 const MASS := 1900.0
 const AREA := 46.0            # қанат ауданы, м²
-const STAND := 2.65           # тұрғандағы кеуде биіктігі
+const STAND := 2.48           # тұрғандағы кеуде биіктігі
 const NECK := 8
 const TAIL := 13
 const SEG_N := 0.40
@@ -514,7 +514,7 @@ func _spine(dt: float, pose: Dictionary) -> void:
 	ld = Vector3(sin(yaw) * cos(pit), sin(pit), cos(yaw) * cos(pit))
 	var p0: Vector3 = pose.chest * Vector3(0, 0, 1.2)
 	var idle := Vector3(sin(wind_t * 0.7) * 0.10, sin(wind_t * 1.1) * 0.06, 0) * on_ground
-	var goal := p0 + Vector3(0, 0.25, 1.55).lerp(Vector3(0, 2.05, 0.40), on_ground) + ld * lerpf(1.40, 1.15, on_ground) + idle
+	var goal := p0 + Vector3(0, 0.25, 1.55).lerp(Vector3(0, 1.80, 0.85), on_ground) + ld * lerpf(1.40, 1.15, on_ground) + idle
 	goal.y -= crouch * 0.5 + minf(hard, 8.0) * 0.06
 	var gw := vis * goal
 	var bv := linear_velocity + angular_velocity.cross(gw - vis.origin) if not freeze else Vector3.ZERO
@@ -556,7 +556,7 @@ func _spine(dt: float, pose: Dictionary) -> void:
 		for i in range(1, TAIL + 1):
 			var pd: Vector3 = (tail_p[i - 1] - tail_p[i - 2]).normalized() if i > 1 else back
 			var sway := vis.basis.x * sin(wind_t * 1.5 - i * 0.45) * 0.10 * (0.4 + on_ground * 0.6)
-			var curl := vis.basis.y * lerpf(0.02, -0.035 if i < 5 else 0.05, on_ground)
+			var curl := vis.basis.y * lerpf(0.02, -0.13 if i < 6 else 0.0 if i < 9 else 0.06, on_ground)          # жерде құйрығы түбінен төмен түсіп, ұшы жер бойымен жатады
 			var ideal: Vector3 = tail_p[i - 1] + (pd + sway + curl).normalized() * SEG_T
 			var stiff := lerpf(0.30, 0.055, float(i) / TAIL)
 			tail_p[i] = (tail_p[i] as Vector3).lerp(ideal, stiff)
@@ -666,9 +666,9 @@ func _wings(pose: Dictionary) -> void:
 		var a1: float = arm_a[1]
 		var a2: float = arm_a[2]
 		var twist: float = roll_in * s
-		var ad := Vector3(s * cos(a0), sin(a0), -0.25 + flare * 0.25).normalized().lerp(Vector3(s * 0.42, 0.42, -0.80).lerp(Vector3(s * 0.50, 0.50, -0.70), gk), fold).normalized()
+		var ad := Vector3(s * cos(a0), sin(a0), -0.25 + flare * 0.25).normalized().lerp(Vector3(s * 0.42, 0.42, -0.80).lerp(Vector3(s * 0.60, 0.72, -0.40), gk), fold).normalized()
 		var el := sh + ad * ARM
-		var fd := Vector3(s * cos(a1), sin(a1), 0.35 + flare * 0.3).normalized().lerp(Vector3(s * 0.55, -0.25, 0.70).lerp(Vector3(s * 0.13, 0.16, 0.98), gk), fold).normalized()          # жерде қанаты арқасына жиылады
+		var fd := Vector3(s * cos(a1), sin(a1), 0.35 + flare * 0.3).normalized().lerp(Vector3(s * 0.55, -0.25, 0.70).lerp(Vector3(s * 0.30, 0.60, 0.74), gk), fold).normalized()          # жерде білезігі жотасынан биік тұрады, саусақтары желпуіштей артқа, төмен түседі
 		var wr := el + fd * FORE
 		pose["arm" + k] = fr(sh, el - sh, Vector3.UP)
 		pose["fore" + k] = fr(el, wr - el, Vector3.UP)
@@ -680,11 +680,11 @@ func _wings(pose: Dictionary) -> void:
 			var out := Vector3(s * d0.x * cos(a2), d0.x * sin(a2) - d0.z * (twist + flare * 0.30) - 0.05 * i * (1.0 - fold), d0.z + flare * 0.18).normalized()
 			# Жиналғанда саусақтар артқа жатады
 			var shut := Vector3(s * (0.16 + 0.03 * i), 0.10 + 0.14 * i - 0.10, -1.0).normalized()
-			var stow := (Vector3(s * (0.10 - 0.035 * i), 0.02 - 0.12 * i, -0.98)).normalized()
+			var stow := (Vector3(s * (0.34 - 0.09 * i), -0.20 - 0.17 * i, -0.92 + 0.09 * i)).normalized()
 			shut = shut.lerp(stow, gk).normalized()
 			var c := out.lerp(shut, smoothstep(0.0, 1.0, fold)).normalized()
 			# Ұшы жүк түскенде жоғары иіледі
-			var bend: float = (load_g * 0.085 + (arm_a[1] - arm_a[2]) * 0.5) * (1.0 - fold) - 0.10
+			var bend: float = (load_g * 0.085 + (arm_a[1] - arm_a[2]) * 0.5) * (1.0 - fold) - 0.10 - 0.22 * gk * fold
 			var c2 := (c + Vector3(0, bend, -0.10 * (1.0 - fold))).normalized()
 			var m := wr + c * l * 0.5
 			pose["f%da%s" % [i, k]] = fr(wr, c, Vector3.UP)
@@ -735,7 +735,7 @@ func _membranes(pose: Dictionary) -> void:
 				for q in VN:
 					var v := q / float(VN - 1)
 					# Артқы жиегі ішке ойысады, ортасы ауамен керіледі
-					var vv := v * (1.0 - 0.15 * bow)
+					var vv := v * 0.90 * (1.0 - 0.15 * bow)
 					var fi := vv * (VN - 1)
 					var i0 := mini(int(fi), VN - 2)
 					var a: Vector3 = (lines[p][i0] as Vector3).lerp(lines[p][i0 + 1], fi - i0)

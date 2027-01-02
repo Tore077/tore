@@ -31,28 +31,29 @@ def ell(P, c, r, rot=0.):
     d = P - c
     if rot: co, si = math.cos(rot), math.sin(rot); d = np.stack([d[..., 0], d[..., 1] * co - d[..., 2] * si, d[..., 1] * si + d[..., 2] * co], -1)
     r = np.asarray(r); k0 = np.linalg.norm(d / r, axis=-1); k1 = np.linalg.norm(d / r ** 2, axis=-1); return k0 * (k0 - 1) / np.maximum(k1, 1e-6)
-NK = [V(0, .16, -1.30), V(0, .48, -2.2), V(0, .84, -2.8), V(0, 1.18, -3.42), V(0, 1.42, -4.05), V(0, 1.50, -4.68)]; NR = [.84, .665, .555, .475, .405, .325]          # мойны кеудеден басталып, басына дейін біртіндеп жіңішкереді
+NK = [V(0, .16, -1.30), V(0, .48, -2.2), V(0, .84, -2.8), V(0, 1.18, -3.42), V(0, 1.42, -4.05), V(0, 1.50, -4.68)]; NR = [.90, .70, .565, .46, .385, .32] if FOUR else [.84, .665, .555, .475, .405, .325]          # мойны кеудеден басталып, басына дейін біртіндеп жіңішкереді
 def trunk(P):
     """Аяқ пен қанатсыз дене: терең кеуде, тартылған бел, жуан мойын. Қабыршақ осының бетіне қойылады."""
-    x = np.abs(P[..., 0]); Q = np.stack([x, P[..., 1], P[..., 2]], -1); f = ell(Q, V(0, .04, -.66), (.90, 1.08, 1.32)); f = smin(f, ell(Q, V(0, -.02, .55), (.58, .62, 1.3)), .35); f = smin(f, ell(Q, V(0, .02, 1.40), (.62, .66, .98)), .3); f = smin(f, ell(Q, *((V(0, -.48, -.86), (.42, .62, 1.10)) if FOUR else (V(0, -.58, -.98), (.42, .66, .96)))), .32)
+    x = np.abs(P[..., 0]); Q = np.stack([x, P[..., 1], P[..., 2]], -1); f = ell(Q, V(0, .04, -.66), (.90, 1.08, 1.32)); f = smin(f, ell(Q, V(0, .03, .55), (.56, .57, 1.3)) if FOUR else ell(Q, V(0, -.02, .55), (.58, .62, 1.3)), .35); f = smin(f, ell(Q, V(0, .02, 1.40), (.66, .70, 1.06) if FOUR else (.62, .66, .98)), .3); f = smin(f, ell(Q, *((V(0, -.48, -.86), (.42, .62, 1.10)) if FOUR else (V(0, -.58, -.98), (.42, .66, .96)))), .32)
     if FOUR: f = smin(f, ell(Q, V(.40, .62, -.46), (.42, .44, .84), .1), .25); f = smin(f, ell(Q, V(.50, -.10, -1.10), (.45, .80, .60), -.15), .22)          # қанаттың түбі жотада, жауырыны алдыңғы аяққа түседі
     else: f = smin(f, ell(Q, V(.52, .44, -.66), (.48, .46, .80), .2), .25); f = smin(f, ell(Q, V(.47, -.28, -1.12), (.45, .68, .70)), .20)
     for i in range(5): f = smin(f, rcone(Q, NK[i], NK[i + 1], NR[i], NR[i + 1], (.84, 1.06)), .20)
-    tl = [V(0, -.02, 1.9)] + [BONES[f"tail{i}"][2] for i in range(7)]; tr = [.57, .45, .35, .262, .19, .13, .078, .020]
+    tl = [V(0, -.02, 1.9)] + [BONES[f"tail{i}"][2] for i in range(7)]; tr = [.66, .575, .475, .37, .27, .185, .11, .022] if FOUR else [.57, .45, .35, .262, .19, .13, .078, .020]          # төрт аяқтының құйрығы түбінде бөксесіндей жуан
     for i in range(7): f = smin(f, rcone(Q, tl[i], tl[i + 1], tr[i], tr[i + 1], (.88, 1.05)), .12)
     return f
-TOES4 = ((-.33, -.58, .115), (-.12, -.80, .130), (.12, -.80, .130), (.34, -.58, .115), (-.24, .26, .085))          # алдыңғы табаны: төрт саусақ, артында бір кішкентайы
+TOES4 = ((-.42, -.64, .135), (-.15, -.92, .152), (.15, -.92, .152), (.43, -.64, .135), (-.28, .32, .100))          # алдыңғы табаны: төрт саусақ, артында бір кішкентайы
+HTOE = ((-.36, -.84, .150), (.02, -1.04, .168), (.40, -.82, .150), (.02, .58, .125)) if FOUR else ((-.26, -.72, .125), (.02, -.88, .140), (.30, -.70, .125), (.02, .50, .105))          # артқы табаны
 def body(P):
     Q = np.stack([np.abs(P[..., 0]), P[..., 1], P[..., 2]], -1); f = trunk(P)
-    u = 1.22 if FOUR else 1.          # төрт аяқтының артқы аяғы құстікіндей жіңішке емес
-    a, b, c, d = HIP_, KNEE, ANK, FOOT_; f = smin(f, ell(Q, a * .62 + b * .38 + V(-.02, .02, .10), (.38, .82, .62), -.45), .22); f = smin(f, rcone(Q, a, b, .50, .275 * u), .16); f = smin(f, rcone(Q, b, c, .265 * u, .150 * u), .09); f = smin(f, ell(Q, b * .68 + c * .32 + V(.02, 0, .08), (.20 * u, .46, .25 * u), -.75), .10); f = smin(f, ell(Q, b, (.23 * u, .22 * u, .22 * u)), .08); f = smin(f, rcone(Q, c, d, .150 * u, .160 * u), .06)          # саны ірі, балтыры етті, тобығы сом
-    for dx, dz, l in ((-.26, -.72, .125), (.02, -.88, .140), (.30, -.70, .125), (.02, .50, .105)): t = d + V(dx, -.11, dz); f = smin(f, rcone(Q, d, (d + t) / 2 + V(0, .03, 0), .155, l), .07); f = smin(f, rcone(Q, (d + t) / 2 + V(0, .03, 0), t, l, l * .72), .04)
+    u = 1.42 if FOUR else 1.          # төрт аяқтының артқы аяғы құстікіндей жіңішке емес
+    a, b, c, d = HIP_, KNEE, ANK, FOOT_; f = smin(f, ell(Q, a * .62 + b * .38 + V(-.02, .02, .10), (.50, 1.02, .92) if FOUR else (.38, .82, .62), -.45), .22); f = smin(f, rcone(Q, a, b, (.62) if FOUR else .50, .290 * u), .16); f = smin(f, rcone(Q, b, c, .265 * u, .150 * u), .09); f = smin(f, ell(Q, b * .68 + c * .32 + V(.02, 0, .08), (.20 * u, .46 * u ** .4, .25 * u), -.75), .10); f = smin(f, ell(Q, b, (.23 * u, .22 * u, .22 * u)), .08); f = smin(f, rcone(Q, c, d, .150 * u, .160 * u), .06)          # саны ірі, балтыры етті, тобығы сом
+    for dx, dz, l in HTOE: t = d + V(dx, -.11, dz); f = smin(f, rcone(Q, d, (d + t) / 2 + V(0, .05 if FOUR else .03, 0), .19 if FOUR else .155, l), .07); f = smin(f, rcone(Q, (d + t) / 2 + V(0, .03, 0), t, l, l * .72), .04)
     if FOUR:
-        a, b, c, d = FSH, FEL, FWR, FPA; f = smin(f, ell(Q, a * .66 + b * .34 + V(-.02, .02, .02), (.36, .74, .50), .42), .20); f = smin(f, rcone(Q, a, b, .44, .315), .14); f = smin(f, ell(Q, a * .30 + b * .70 + V(.02, 0, .16), (.25, .46, .30), .35), .12); f = smin(f, ell(Q, b + V(0, .02, .06), (.27, .27, .27)), .10)          # иығы етті, шынтағы артқа қарайды
-        f = smin(f, rcone(Q, b, c, .295, .185), .10); f = smin(f, ell(Q, b * .72 + c * .28 + V(.02, 0, -.06), (.28, .48, .31), .40), .11); f = smin(f, ell(Q, c, (.21, .20, .215)), .07); f = smin(f, rcone(Q, c, d, .185, .195), .06)
-        for dx, dz, l in TOES4: t = d + V(dx, -.11, dz); m = (d + t) / 2 + V(0, .05, 0); f = smin(f, rcone(Q, d, m, .165, l), .07); f = smin(f, rcone(Q, m, t, l, l * .74), .04)
+        a, b, c, d = FSH, FEL, FWR, FPA; f = smin(f, ell(Q, a * .66 + b * .34 + V(-.02, .02, .02), (.42, .86, .62), .42), .20); f = smin(f, rcone(Q, a, b, .48, .34), .14); f = smin(f, ell(Q, a * .30 + b * .70 + V(.02, 0, .16), (.25, .46, .30), .35), .12); f = smin(f, ell(Q, b + V(0, .02, .06), (.27, .27, .27)), .10)          # иығы етті, шынтағы артқа қарайды
+        f = smin(f, rcone(Q, b, c, .32, .205), .10); f = smin(f, ell(Q, b * .72 + c * .28 + V(.02, 0, -.06), (.31, .52, .35), .40), .11); f = smin(f, ell(Q, c, (.235, .22, .24)), .07); f = smin(f, rcone(Q, c, d, .205, .22), .06)
+        for dx, dz, l in TOES4: t = d + V(dx, -.11, dz); m = (d + t) / 2 + V(0, .05, 0); f = smin(f, rcone(Q, d, m, .20, l), .07); f = smin(f, rcone(Q, m, t, l, l * .74), .04)
     s, e, w = SHO, ELB, WRI; f = smin(f, rcone(Q, s, e, *((.36, .200) if FOUR else (.46, .235))), .24); f = smin(f, ell(Q, s * .60 + e * .40 + V(0, .05, .02), (.62, .25, .29) if FOUR else (.68, .31, .36)), .14); f = smin(f, rcone(Q, e, w, .225, .150), .08); f = smin(f, ell(Q, e * .70 + w * .30 + V(0, .04, 0), (.80, .215, .26)), .10); f = smin(f, ell(Q, e, (.25, .24, .25)), .07); f = smin(f, ell(Q, w, (.23, .19, .25)), .07)          # иығы мен білегі дененің салмағын көтеретіндей
-    for n, r0, r1 in (("fa", .118, .076), ("fb", .098, .064), ("fc", .088, .056), ("fd", .082, .052)): f = smin(f, rcone(Q, BONES[n + "L"][1], BONES[n + "L"][2], r0, r1), .04); f = smin(f, rcone(Q, BONES[n + "2L"][1], BONES[n + "2L"][2], r1 * 1.12, .016), .02)
+    for n, r0, r1 in (("fa", .118, .076), ("fb", .098, .064), ("fc", .088, .056), ("fd", .082, .052)): f = smin(f, rcone(Q, BONES[n + "L"][1], BONES[n + "L"][2], r0, r1), .04); f = smin(f, rcone(Q, BONES[n + "2L"][1], BONES[n + "2L"][2], r1 * 1.12, .050 if FOUR else .016), .02)
     return smin(f, rcone(Q, w, BONES["thumbL"][2], .115, .045), .05)
 def skull(P):
     x = np.abs(P[..., 0]); Q = np.stack([x, P[..., 1], P[..., 2]], -1); f = ell(Q, V(0, 1.56, -4.92), (.335, .30, .52)); f = smin(f, rcone(Q, V(0, 1.53, -5.15), V(0, 1.42, -6.08), .27, .135, (1.0, .82)), .14); f = smin(f, rcone(Q, V(.17, 1.66, -5.62), V(.30, 1.795, -4.74), .035, .10), .12); f = smin(f, ell(Q, V(.27, 1.45, -4.82), (.15, .20, .34)), .10); f = smin(f, rcone(Q, V(.085, 1.60, -5.45), V(.05, 1.545, -6.02), .045, .040), .06); f = smin(f, ell(Q, V(.095, 1.515, -6.06), (.062, .055, .085)), .05); f = smin(f, rcone(Q, V(.21, 1.40, -5.0), V(.125, 1.33, -6.05), .07, .045), .06)
@@ -100,9 +101,12 @@ def claws():
     S = []; X = V(1, 0, 0)
     for s in (1, -1):
         m = lambda x, y, z: V(s * x, y, z); k = "L" if s > 0 else "R"
-        for q, pre, L in ((FOOT_, "", ((-.26, -.72), (.02, -.88), (.30, -.70), (.02, .50))),) + (((FPA, "f_", [t[:2] for t in TOES4]),) if FOUR else ()):
-            for dx, dz in L: S.append(spike(m(q[0] + dx, q[1] - .085, q[2] + dz * .97), m(0, -.12, 1 if dz > 0 else -1), X, .34 if abs(dz) > .3 else .22, .080 if abs(dz) > .3 else .055, V(0, -.13, 0), f"{pre}toe{k}" if dz < 0 else f"{pre}foot{k}", 4, 6, .8))
-        S.append(spike(m(*(WRI + V(.14, .12, -.55))), m(.12, .35, -1), X, .46, .078, V(0, -.20, 0), f"thumb{k}", 4, 6, .8)); S.append(spike(m(*(ELB + V(0, .08, .16))), m(.1, .3, 1), X, .40, .085, V(0, 0, 0), f"fore{k}", 3, 6, .8))
+        for q, pre, L in ((FOOT_, "", [t[:2] for t in HTOE]),) + (((FPA, "f_", [t[:2] for t in TOES4]),) if FOUR else ()):
+            for dx, dz in L: S.append(spike(m(q[0] + dx, q[1] - .085, q[2] + dz * .97), m(0, -.12, 1 if dz > 0 else -1), X, (.34 if abs(dz) > .33 else .22) * (1.45 if FOUR else 1), (.080 if abs(dz) > .33 else .055) * (1.25 if FOUR else 1), V(0, -.16 if FOUR else -.13, 0), f"{pre}toe{k}" if dz < 0 else f"{pre}foot{k}", 4, 6, .8))
+        S.append(spike(m(*(WRI + V(.14, .12, -.55))), m(.12, .35, -1), X, .46, .078, V(0, -.20, 0), f"thumb{k}", 4, 6, .8))
+        if FOUR:          # саусақтарының ұшы жарғақтан шығып тұрады: иілген қара тырнақ
+            for f in FING: a, b = BONES[f + "2" + k][1:]; d = (b - a) / np.linalg.norm(b - a); S.append(spike(b - d * .30, d, V(0, 1, 0), .95, .085, V(-s * .10, -.22, .04), f + "2" + k, 5, 6, .8))
+        S.append(spike(m(*(ELB + V(0, .08, .16))), m(.1, .3, 1), X, .40, .085, V(0, 0, 0), f"fore{k}", 3, 6, .8))
     return S
 def horns():
     S = claws(); X = V(1, 0, 0); ln = ridge([("head", V(0, 1.84, -4.75)), ("neck4", V(0, 1.86, -4.35)), ("neck3", V(0, 1.72, -3.75)), ("neck2", V(0, 1.42, -3.1)), ("neck1", V(0, 1.10, -2.5)), ("neck0", V(0, .82, -1.9)), ("chest", V(0, .96, -1.1)), ("spine", V(0, .92, -.2)), ("root", V(0, .66, .8)), ("root", V(0, .50, 1.7)), ("tail0", V(0, .36, 2.5)), ("tail1", V(0, .20, 3.6)), ("tail2", V(0, .10, 4.7)), ("tail3", V(0, .04, 5.8)), ("tail4", V(0, .02, 6.9)), ("tail5", V(0, .01, 8.0)), ("tail6", V(0, .02, 9.1))]); P = np.array([p for _, p in ln])
@@ -122,11 +126,12 @@ def wing(s, k):
     fl = (lambda t: flank(t) if t > 0 else flank(0)); arm = lambda t: b("arm", t) if t <= 1 else 0
     edges = [(ln("fa"), bw("fa"), 0.), (ln("fb"), bw("fb"), .33), (ln("fc"), bw("fc"), .62), (ln("fd"), bw("fd"), .84)]
     def patch(ea, wa, eb, wb, ua, ub, dip, sag, nu=9, nv=16):
-        o = len(P)
+        o = len(P); reach = 1.; rag = np.zeros(nu + 1)
+        if FOUR and nu == 9: nu, reach = 22, .90; rag = np.random.default_rng(int(ua * 100) + 3).uniform(0, 1, nu + 1) ** 1.6 * np.sin(np.linspace(0, np.pi, nu + 1)) ** .5 * .085          # шеті жыртық, саусақтың ұшы ашық
         for i in range(nu + 1):
             u = i / nu
             for j in range(nv + 1):
-                v = j / nv; vv = v * (1 - dip * math.sin(math.pi * u) * v ** 2.2); p = ea(vv) * (1 - u) + eb(vv) * u; p = p + V(0, sag * math.sin(math.pi * u) * math.sin(math.pi * min(v * 1.02, 1) * .9 + .1), 0); P.append(p); U.append((ua + (ub - ua) * u, v)); w = {}
+                v = j / nv; vv = v * reach * (1 - dip * math.sin(math.pi * u) * v ** 2.2 - rag[i] * v ** 3); p = ea(vv) * (1 - u) + eb(vv) * u; p = p + V(0, sag * math.sin(math.pi * u) * math.sin(math.pi * min(v * 1.02, 1) * .9 + .1), 0); P.append(p); U.append((ua + (ub - ua) * u, v)); w = {}
                 for q, m in ((wa(vv), 1 - u), (wb(vv), u)):
                     for a, c in q.items(): w[a] = w.get(a, 0) + c * m
                 W_.append(w); C.append((abs(u - .5) * 2, v, 0, 1))
