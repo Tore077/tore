@@ -159,7 +159,12 @@ static func person(who: String) -> Dictionary:
 		if q.has("m"):
 			p.metal = q.m
 		if q.has("g"):
-			p.shine = 1.0
+			p.shine = float(q.g)
+		if q.has("e"):
+			p.etch = load("res://world/data/people/%s.webp" % q.e)
+			p.etched = 1.0
+		if q.has("v"):
+			p.vivid = q.v
 		if q.has("c"):
 			p.tint = Vector3(q.c[0], q.c[1], q.c[2])
 		if q.has("n"):
