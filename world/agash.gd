@@ -1186,7 +1186,13 @@ func root() -> void:
 	t.deep.add_tuime(_flat(-14156.5, -421), e)
 	boy = t.mist.person("qaisar", _flat(-14154.5, -420.6), e)
 	_carry_rod(boy)
-	t.deep.prop("tamyrua", e, 20.0, "zat", true)
+	var nest: MeshInstance3D = t.deep.prop("tamyrua", e, -6.8, "zat")          # ашық жағы (+X) адамдарға қарайды
+	var wall := StaticBody3D.new()
+	var ring := CollisionShape3D.new()
+	ring.shape = CylinderShape3D.new()
+	ring.shape.radius = 1.05
+	wall.add_child(ring)
+	nest.add_child(wall)
 	for i in 3:
 		_vein(i)
 	eggn = Node3D.new()
@@ -1421,6 +1427,7 @@ func _born() -> void:
 	t.kid_spot = e + Vector3(0, .36, 0)
 	t.kid.rotation.y = atan2(-d.x, -d.z)
 	t.kid_look = t.hero
+	t.things.append(t.light(t, Color(.92, .95, 1.0), 1.5, 2.4, e + d * 1.0 - r * .9 + Vector3(0, 1.5, 0)))          # балапанның беті мен көзі көрінсін
 	t.mark("екінші балапан")
 	t.sfx("chirp", 1.0, -6)
 	t.shot(e + d * 1.10 - r * .44 + Vector3(0, 1.30, 0), e + d * .06 + Vector3(0, .66, 0), 40)          # тамырлардың ашық жағы

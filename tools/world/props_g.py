@@ -128,10 +128,32 @@ def agashoryn():                            # атсыз ағаштың түбі
         with k.at(0, .10, z, yaw=r.uniform(-20, 20)): k.lump(.24, "rock", (.85, .88, .80), int(z * 9 + 20), .2, 14, (1.1, .75, .8), cut=5)
     moss(k, [(.18, .44, -.7), (-.2, .43, .5), (.1, .46, .85), (.2, .2, -.55), (-.18, .2, .62)], .11, 24, .045); return k
 @part
-def tamyrua():                              # Мәңгі ағаштың тамыр ұясы: жұмыртқаның орны (0, .46, 0)
-    k = Kit(531); r = k.r
-    for i in range(11): a = i / 11 * 6.2832 + r.uniform(-.1, .1); b = a + r.uniform(.5, .9); R_ = r.uniform(1.8, 2.5); t = np.linspace(0, 1, 11); q = a + (b - a) * t; d = R_ * (1 - t) ** 1.1 + .74 * t ** .7 * (1 - .42 * t ** 4); y = -.35 + .55 * np.sin(t * np.pi * .62) + r.uniform(.45, .95) * t ** 3; k.tube(np.stack([np.cos(q) * d, y, np.sin(q) * d], 1), r.uniform(.13, .20) * (1 - .78 * t), 10, "bark", ROOT * r.uniform(.88, 1.05))
-    k.lathe([(0, .16), (.35, .18), (.58, .27), (.72, .38)], 24, "forest", MOSS * .8, cap=False); moss(k, [(math.cos(a) * d, .17 + .33 * (d / .72) ** 2, math.sin(a) * d) for a, d in zip(r.uniform(0, 6.28, 34), .70 * np.sqrt(r.random(34)))], .13, 26, .06); a = r.uniform(0, 6.28, 90); d = r.uniform(.25, .72, 90); leafs(k, np.stack([np.cos(a) * d, .22 + .3 * (d / .72) ** 2, np.sin(a) * d], 1), r.normal(0, .8, (90, 3)) + V(0, .5, 0), .12, .032, V(1.1, .80, .22)); return k
+def tamyrua():                              # Мәңгі ағаштың тамыр ұясы: алды +X жаққа ашық, түбінің биіктігі .34
+    k = Kit(531); r = k.r; S = lambda t, a=.25: np.sin(np.clip(t, .0, 1) * np.pi) ** a; DARK = V(*ROOT) * (.78, .76, .78)
+    floor = lambda d: .325 + .05 * (d / .5) ** 2 + .20 * np.clip((d - .5) / .36, 0, 1) ** 2
+    # Өрілген қабырғасы: ұзын жіңішке тамырлар айнала оралған, екі ұшы да үшкір
+    for i in range(64):
+        h = (i + r.random()) / 64; a0 = r.uniform(0, 6.2832); t = np.linspace(0, 1, 26); a = a0 + t * r.uniform(1.3, 3.1) * (1 if i % 3 else -1); o = r.uniform(0, 9, 3)
+        R_ = .66 + .30 * math.sin(math.pi * (.22 + .66 * (1 - h))) + .035 * np.sin(t * 9 + o[0]) + r.uniform(-.03, .04); y = (.02 + .56 * h) * (1 - .17 * np.cos(a)) + .030 * np.sin(t * 7 + o[1]) + .018 * np.sin(t * 17 + o[2])
+        k.tube(np.stack([np.cos(a) * R_, y, np.sin(a) * R_], 1), np.maximum(r.uniform(.013, .036) * S(t, .55), .0025), 7, "bark", DARK * r.uniform(.72, 1.18))
+    for i in range(46):                     # жиегінен шығып тұрған шыбықтар
+        a = r.uniform(0, 6.2832); R_ = r.uniform(.72, .90); y = r.uniform(.30, .58) * (1 - .17 * math.cos(a)); d = V(math.cos(a + r.normal(0, .9)), r.uniform(.0, .7), math.sin(a + r.normal(0, .9))); L = r.uniform(.12, .30); t = np.linspace(0, 1, 6)[:, None]; k.tube(V(math.cos(a) * R_, y, math.sin(a) * R_) + d * L * t + V(0, -.10, 0) * L * t ** 2, .008 * (1 - .8 * t[:, 0]), 5, "bark", DARK * r.uniform(.7, 1.2))
+    # Арт жағынан иіліп, ұяны саусақтай жауып тұрған тірі тамырлар
+    for i in range(9):
+        a = math.pi + (i - 4) * .36 + r.uniform(-.06, .06); c = V(math.cos(a), 0, math.sin(a)); s = V(-c[2], 0, c[0]); H = r.uniform(1.15, 1.62) - .10 * abs(i - 4); t = np.linspace(0, 1, 26); o = r.uniform(0, 6, 2)
+        d = np.interp(t, [0, .25, .5, .68, .84, 1], [r.uniform(2.3, 2.9), 1.72, 1.16, .95, .74, r.uniform(.30, .46)]); y = np.interp(t, [0, .25, .5, .68, .84, 1], [-.35, .06, .55 * H, .92 * H, H, .90 * H])
+        for _ in range(3): d[1:-1] = (d[:-2] + d[1:-1] * 2 + d[2:]) / 4; y[1:-1] = (y[:-2] + y[1:-1] * 2 + y[2:]) / 4
+        p = c * d[:, None] + V(0, 1, 0) * y[:, None] + s * (.10 * np.sin(t * 6 + o[0]) * S(t, 1) + .04 * np.sin(t * 15 + o[1]))[:, None]; q = r.uniform(.10, .15); w = q * (1 - t) ** .75 + .006; w *= 1 + .07 * np.sin(t * 31 + o[1]); k.tube(p, w, 12, "bark", DARK * r.uniform(.85, 1.1))
+        for u in r.uniform(.42, .97, 7):    # жіңішке тармақтары салбырап тұрады
+            j = int(u * 25); L = r.uniform(.14, .42); e = np.linspace(0, 1, 8)[:, None]; n = V(*r.normal(0, 1, 3)) * (1, .3, 1); n = n / np.linalg.norm(n); k.tube(p[j] + n * L * .45 * e + V(0, -1, 0) * L * e ** 1.6, .009 * (1 - .8 * e[:, 0]), 5, "bark", DARK * r.uniform(.8, 1.15))
+        m = 46; u = r.uniform(.06, .74, m); B = np.stack([np.interp(u, t, p[:, j]) for j in range(3)], 1); B[:, 1] += np.interp(u, t, w) * .9; blades(k, B + r.normal(0, .02, (m, 3)) * (1, 0, 1), r.normal(0, .45, (m, 3)) + V(0, 1, 0), r.normal(0, 1, (m, 3)) * .0045, r.uniform(.03, .075, m), r.normal(0, .3, (m, 3)), "grass", V(*MOSS) * r.uniform(.7, 1.4, (m, 1)), .02, 2)
+    # Екі жағынан жермен айналып келетін тамырлар
+    for i in range(10):
+        s = 1 if i % 2 else -1; t = np.linspace(0, 1, 24); a = math.pi - s * (.55 + t * r.uniform(1.25, 2.05)); d = np.interp(t, [0, .45, 1], [r.uniform(2.3, 3.0), r.uniform(1.10, 1.30), r.uniform(1.15, 1.75)]) + .05 * np.sin(t * 8 + i); q = r.uniform(.055, .105); k.tube(np.stack([np.cos(a) * d, -.25 + .33 * S(t, .6) - .06 * t, np.sin(a) * d], 1), q * (1 - t) ** .7 + .005, 9, "bark", DARK * r.uniform(.8, 1.1))
+    # Іші: қалың жұмсақ мүк, арасында былтырғы ұсақ жапырақ
+    k.lathe([(0, .315), (.25, .325), (.50, .362), (.66, .425), (.78, .50)], 36, "forest", V(*MOSS) * .62, cap=False); n = 5200; a, d = r.uniform(0, 6.2832, n), .80 * np.sqrt(r.random(n)); B = np.stack([np.cos(a) * d, floor(d) - .012 + .016 * np.sin(a * 5 + d * 19) * np.sin(d * 23), np.sin(a) * d], 1); D_ = r.normal(0, .42, (n, 3)) + V(0, 1, 0)
+    blades(k, B, D_ / np.linalg.norm(D_, axis=1, keepdims=True), np.stack([np.cos(a * 7), a * 0, np.sin(a * 7)], 1) * .0042, r.uniform(.022, .060, n), r.normal(0, .35, (n, 3)), "grass", V(*MOSS) * r.uniform(.65, 1.5, (n, 1)), .02, 2)
+    n = 210; a, d = r.uniform(0, 6.2832, n), .76 * np.sqrt(r.random(n)); D_ = r.normal(0, 1, (n, 3)) * (1, .22, 1); leafs(k, np.stack([np.cos(a) * d, floor(d) + .030, np.sin(a) * d], 1), D_, .058, .016, V(.95, .66, .20)); return k
 def knot_path(n=90): t = np.linspace(0, 1, n); a = t * 6.2832 * 2.35; R_ = .62 * (1 - .80 * t); return np.stack([np.cos(a) * R_, np.sin(a) * R_, .20 * (1 - (R_ / .72) ** 2)], 1)
 @part
 def tuiin():                                # тамырдың түйіні: шиыршық өрнегі +Z жаққа қарайды, ортасы y=.95
