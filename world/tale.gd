@@ -2384,11 +2384,11 @@ func _shore() -> void:
 	foes[0].prey = hero
 	var boss := false
 	var sparked := false
-	var stage: String = w.args.get("stage", "")      # сынақ: --stage=boss не meet, шайқастың басын аттап өтеді
+	var stage: String = w.args.get("stage", "")      # сынақ: --stage=boss не meet, шайқастың басын аттап өтеді; ot: бірден кешкі от басы
 	if stage != "":
 		for f in foes:
 			f.state = "dead"
-		boss = stage == "meet"
+		boss = stage in ["meet", "ot"]
 	while true:
 		if not foes.any(func(f): return f.alive()):
 			if boss:
@@ -2466,26 +2466,27 @@ func _shore() -> void:
 	shot(c + Vector3(-.2, 1.5, 4.4), c + Vector3(0, 1.15, 0), 46)
 	mark("meet")
 	press = Vector4(c.x, c.y, c.z, 14.0)
-	fade(0.0, .6)
-	await wait(2.4)
-	shot(baby_spot + Vector3(.25, .75, -1.75), baby_spot + Vector3(0, .42, 0), 40)
-	sfx("chirp", 1.3)
-	await wait(2.4)
-	baby_look = hero
-	shot(c + Vector3(-2.3, 1.7, 1.9), b + Vector3(0, 1.45, 0), 40)
-	await say(Story1.T.after)
-	# Бұл сөзді ол кеше ғана естіген: бірінші рет бұрылып қарайды
-	shot(a + Vector3(1.5, 1.75, 1.0), a + Vector3(0, 1.62, 0), 38)
-	hero.yaw += 2.0
-	await wait(1.0)
-	var y0 := hero.yaw
-	var t := 0.0
-	while t < 1.0:
-		await frame
-		t += get_process_delta_time() / 1.3
-		hero.yaw = y0 - 2.0 * smoothstep(0.0, 1.0, t)
-	await wait(.6)
-	await say(Story1.T.same)
+	if stage != "ot":
+		fade(0.0, .6)
+		await wait(2.4)
+		shot(baby_spot + Vector3(.25, .75, -1.75), baby_spot + Vector3(0, .42, 0), 40)
+		sfx("chirp", 1.3)
+		await wait(2.4)
+		baby_look = hero
+		shot(c + Vector3(-2.3, 1.7, 1.9), b + Vector3(0, 1.45, 0), 40)
+		await say(Story1.T.after)
+		# Бұл сөзді ол кеше ғана естіген: бірінші рет бұрылып қарайды
+		shot(a + Vector3(1.5, 1.75, 1.0), a + Vector3(0, 1.62, 0), 38)
+		hero.yaw += 2.0
+		await wait(1.0)
+		var y0 := hero.yaw
+		var t := 0.0
+		while t < 1.0:
+			await frame
+			t += get_process_delta_time() / 1.3
+			hero.yaw = y0 - 2.0 * smoothstep(0.0, 1.0, t)
+		await wait(.6)
+		await say(Story1.T.same)
 	await fade(1.0, 1.0)
 	# Кешкі от
 	w.day.hour = 20.2
