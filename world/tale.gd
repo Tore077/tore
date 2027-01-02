@@ -124,6 +124,9 @@ func start(from := "") -> void:
 	if from == "past":
 		mem = []
 	w.me.alone = true
+	if w.me.steed:                       # сюжетте өз Пырағы бар
+		w.me.steed.queue_free()
+		w.me.steed = null
 	w.me.on = "foot"
 	w.me.dragon.visible = false
 	w.me.dragon.put(Vector3(0, 1300, -7000), 0.0, 0.0)
@@ -232,6 +235,7 @@ func tick(dt: float) -> void:
 	fight.tick(dt)
 	_ulan(dt)
 	_people(dt)
+	_idle_pyraq(dt)
 	deep.tick(dt)
 	mist.tick(dt)
 	_flames(dt)
@@ -1780,13 +1784,16 @@ func _pyraq() -> void:
 		var d := to.length()
 		var sp := flat(hero.vel).length()
 		var go := 0.0
+		var turn := 0.0
+		pyraq.hoof.gaze = pyraq.hoof.gaze.lerp(Vector2(clampf(wrapf(atan2(-to.x, -to.z) - pyraq.rotation.y, -PI, PI), -.9, .9) * smoothstep(40.0, 22.0, d), 0), 1.0 - exp(-dt * 2.0))          # сен жаққа басын бұрып, құлағын тігеді
+		pyraq.hoof.graze = lerpf(pyraq.hoof.graze, float(d > 30.0 and pose != "lie"), 1.0 - exp(-dt * 1.5))
 		way = pyraq.position + to.normalized() * 24.0
 		pyraq.t += dt
 		if pose == "lie":
 			trust += dt
 			if fmod(trust, 5.2) < 3.4 and d > 2.6:
 				go = 1.5
-			pyraq.rotation.y = lerp_angle(pyraq.rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-dt * 2.0))
+			turn = clampf(wrapf(atan2(-to.x, -to.z) - pyraq.rotation.y, -PI, PI) * 2.0, -1.1, 1.1)
 			if d < 10.0 and not quiet:
 				quiet = true
 				control = false
@@ -1810,12 +1817,7 @@ func _pyraq() -> void:
 					bark("flee")
 					toast("Ақырын жақында да, E басып шөпке жат", 5.0)
 				continue
-		pyraq.position += Vector3(-sin(pyraq.rotation.y), 0, -cos(pyraq.rotation.y)) * go * dt
-		pyraq.position.y = g.height(pyraq.position.x, pyraq.position.z)
-		pyraq.step += go * dt * 2.1
-		pyraq.bank = lerpf(pyraq.bank, go, 1.0 - exp(-dt * 4.0))
-		pyraq._pose_ground()
-		pyraq.rig.flush(1.0 - exp(-dt * 8.0))
+		_trot(pyraq, dt, go, turn)
 		var can := d < 36.0
 		if used and can:
 			pose = "" if pose == "lie" else "lie"
@@ -1842,6 +1844,27 @@ func _pyraq() -> void:
 	touch = null
 	await fade(1.0, .9)
 
+## Ешкім қозғамай тұрса да тірі: тыныс алады, құлағын қозғайды, саған бұрылып қарайды
+func _idle_pyraq(dt: float) -> void:
+	if pyraq == null or scene == "storm" or pyraq.hoof.frame >= Engine.get_process_frames() - 1:
+		return
+	var to := flat(hero.global_position - pyraq.global_position)
+	var a := wrapf(atan2(-to.x, -to.z) - pyraq.rotation.y, -PI, PI)
+	pyraq.t += dt
+	pyraq.bank = lerpf(pyraq.bank, 0.0, 1.0 - exp(-dt * 5.0))
+	pyraq.hoof.open = move_toward(pyraq.hoof.open, 0.0, dt * 3.0)
+	pyraq.hoof.gaze = pyraq.hoof.gaze.lerp(Vector2(clampf(a, -.8, .8) * float(absf(a) < 2.2), 0), 1.0 - exp(-dt * 1.4))
+	pyraq.gait(dt, pyraq.bank)
+
+## Пырақ жаяу жүреді: go м/с, turn рад/с
+func _trot(b: WBeast, dt: float, go: float, turn := 0.0) -> void:
+	b.bank = lerpf(b.bank, go, 1.0 - exp(-dt * 4.0))
+	b.rotation.y = wrapf(b.rotation.y + turn * dt, -PI, PI)
+	b.position += Vector3(-sin(b.rotation.y), 0, -cos(b.rotation.y)) * b.bank * dt
+	b.position.y = g.height(b.position.x, b.position.z)
+	b.hoof.open = move_toward(b.hoof.open, 0.0, dt * 3.0)
+	b.gait(dt, b.bank, turn)
+
 func _flee(m: Vector3, n: int) -> void:
 	sfx("neigh")
 	mark("үркті")
@@ -1851,27 +1874,42 @@ func _flee(m: Vector3, n: int) -> void:
 	if flat(to - hero.global_position).length() < 34.0:
 		var q := m - flat(hero.global_position - m).normalized() * 42.0
 		to = on(q.x, q.z)
+	pyraq.hoof.graze = 0.0
+	pyraq.hoof.gaze = Vector2.ZERO
+	# шошып бұрылады, екпін алады, секіріп қалықтайды, жерге түсіп, шауып барып тоқтайды
+	var d := flat(to - from)
+	var L := d.length()
+	var dir := d / maxf(L, .01)
+	var v := 0.0
+	var gone := 0.0
+	var high := 0.0
 	var t := 0.0
-	var long := maxf(from.distance_to(to) / 11.0, 2.6)
-	while t < 1.0:
+	while gone < L - .3 and t < 14.0:
 		await frame
-		var dt := get_process_delta_time()
-		t += dt / long
-		pyraq.t += dt
-		pyraq.ph += dt * TAU * 1.6
-		pyraq.flap = 1.0
-		var q := from.lerp(to, smoothstep(0.0, 1.0, t))
-		q.y = lerpf(from.y, to.y, t) + sin(minf(t, 1.0) * PI) * 9.0
+		var dt := minf(get_process_delta_time(), .05)
+		t += dt
+		var was := pyraq.rotation.y
+		var face := wrapf(atan2(-dir.x, -dir.z) - was, -PI, PI)
+		pyraq.rotation.y = wrapf(was + clampf(face * 4.0, -3.0, 3.0) * dt, -PI, PI)
+		v = move_toward(v, 11.0 * clampf(1.2 - absf(face), .1, 1.0) if gone < L - 11.0 else 1.2, dt * (7.0 if gone < L - 11.0 else 6.0))
+		gone += v * dt
+		var q := from + dir * minf(gone, L)
+		var k := clampf((gone - L * .28) / (L * .42), 0.0, 1.0)
+		high = sin(PI * k) * 4.2
+		q.y = g.height(q.x, q.z) + high
 		pyraq.position = q
-		var d := to - from
-		pyraq.rotation.y = lerp_angle(pyraq.rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-dt * 5.0))
-		if t > .06 and t < .94:
-			pyraq._pose_air()
-		else:
-			pyraq._pose_ground()
-		pyraq.rig.flush(1.0 - exp(-dt * 8.0))
+		pyraq.ph += dt * TAU * 1.5
+		pyraq.flap = 1.0
+		pyraq.hoof.air = move_toward(pyraq.hoof.air, float(high > .25), dt * 6.0)
+		pyraq.hoof.open = move_toward(pyraq.hoof.open, float(k > 0.0 and k < .96), dt * 4.0)
+		pyraq.lean_x = lerpf(pyraq.lean_x, cos(PI * k) * .22 * float(high > .05), 1.0 - exp(-dt * 6.0))
+		pyraq.hoof.go(dt, v, wrapf(pyraq.rotation.y - was, -PI, PI) / dt)
+		pyraq._wings(dt)
+		pyraq.rig.flush(1.0)
+	pyraq.bank = v
+	pyraq.lean_x = 0.0
+	to = on(pyraq.position.x, pyraq.position.z)
 	pyraq.position = to
-	pyraq.rig.position.y = 0.0
 
 # ================================================================ 6. Дауыл
 func drift(s: float) -> Vector2:              # жарық ағынның жолдан ауытқуы
@@ -1996,9 +2034,7 @@ func _storm() -> void:
 			sfx("beat", .62 + randf() * .1, -9)
 		pyraq._pose_air()
 		pyraq.rig.flush(1.0 - exp(-dt * 12.0))
-		var bk := pyraq.rig.at("hips")
-		var b_ := pyraq.global_basis.orthonormalized()
-		hero.astride(dt, Transform3D(b_, bk.origin + b_ * Vector3(0, .24, -.62) - b_.y * .90), .55, 0.0, 0.0, 0.0, .9)
+		hero.horse(dt, pyraq, 11.0)
 		cine = {pos = pos - fwd * 9.0 + f.basis.y * 2.7 - f.basis.x * v.x * .09, look = pos + fwd * 14.0 + f.basis.y * .6, fov = lerpf(74.0 if flow else 66.0, 60.0, still), rate = 99.0, play = true}
 		w.me.shake = 0.0
 		ui.meter = {t = "Пырақтың күші", k = power, bad = power < .35} if still < .3 and sea < .5 else {}

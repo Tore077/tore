@@ -14,6 +14,8 @@ var ground := false
 var size := 1.0
 var bank := 0.0
 var fold := {}
+var hoof: WHoof                      # пырақтың жүрісі (world/hoof.gd)
+var lean_x := 0.0                    # денесінің қосымша еңісі (секіргенде)
 var last := Vector3.ZERO
 var wyrm := false
 var step := 0.0
@@ -58,7 +60,7 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 		fold = WDragon.folded(rig)
 		_plan("")
 	else:
-		rig.build("beings", k, WLook.beast(k))
+		rig.build("beings", k, WLook.beast(k), "pyraq_far" if k == "pyraq" else "", 42.0)
 		var w := {}
 		for q in ["L", "R"]:
 			var e := 1.0 if q == "L" else -1.0
@@ -67,6 +69,9 @@ func setup(ground_: WGround, k: String, look := "", s := 1.0) -> void:
 			w["hand" + q] = [Vector3(e * -.03, -.93, .34), Vector3(e, 0, 0)]
 		fold = rig.aim(w)
 	rig.scale = Vector3.ONE * s
+	if kind == "pyraq":
+		hoof = WHoof.new()
+		hoof.setup(self)
 	t = randf() * 60.0
 	ang_ = t * v / rad
 
@@ -190,13 +195,46 @@ func bent(b: String, x := 0.0, y := 0.0, z := 0.0) -> Quaternion:
 	var p := Quaternion(Vector3.RIGHT, float(_par.get(b, 0.0)))
 	return p.inverse() * Quaternion(Vector3.UP, y) * p * (base.get(b, Quaternion.IDENTITY) as Quaternion) * Quaternion.from_euler(Vector3(x, 0, z))
 
+## Пырақтың бір кадры: аяғы (world/hoof.gd), қанаты. sp: м/с, rate: бұрылуы, рад/с
+func gait(dt: float, sp: float, rate := 0.0) -> void:
+	hoof.air = move_toward(hoof.air, 0.0, dt * 5.0)
+	hoof.go(dt, sp, rate)
+	_wings(dt)
+	rig.flush(1.0)
+
+## Ердің орны: белінің үсті. Шабандоз дененің тербелісін толық емес, жартылай сезеді
+func seat() -> Transform3D:
+	var b_ := global_basis.orthonormalized()
+	var q := b_.get_rotation_quaternion().slerp(rig.global_basis.orthonormalized().get_rotation_quaternion(), .65)
+	return Transform3D(Basis(q), rig.global_transform * Vector3(0, 1.79, -.02))
+
+## Қанаты: hoof.open 0 бүйірінде жиюлы, 1 жайылған. flap: қағысы
+func _wings(dt: float) -> void:
+	var a := maxf(flap, .06)
+	var s := sin(ph)
+	var c := cos(ph)
+	var o := smoothstep(0.0, 1.0, hoof.open)
+	for k in ["L", "R"]:
+		var e := 1.0 if k == "L" else -1.0
+		var w := {arm = Vector3(a * .16 * c, e * a * .14 * c, e * (a * .58 * s + .10)), fore = Vector3(0, e * -a * .22 * maxf(0.0, c), e * (a * .40 * sin(ph - .7) - .04)), hand = Vector3(0, 0, e * a * .36 * sin(ph - 1.35))}
+		for b in w:
+			rig.pose[b + k] = (fold[b + k] as Quaternion).slerp(Quaternion.from_euler(w[b]), o)
+	_shut()
+
+var _yaw0 := 0.0
 func tick(dt: float, detail: bool) -> void:
 	t += dt
+	_yaw0 = rotation.y
 	if ground:
 		_walk(dt)
 	else:
 		_soar(dt)
 	if detail:
+		if hoof and ground:
+			hoof.graze = lerpf(hoof.graze, smoothstep(.0, .4, sin(t * .21 + home.z)) * float(bank < .3), 1.0 - exp(-dt * 2.0))
+			hoof.gaze = Vector2(sin(t * .31) * .30 + sin(t * .13) * .25, 0) * (1.0 - hoof.graze)
+			gait(dt, bank, wrapf(rotation.y - _yaw0, -PI, PI) / maxf(dt, .001))
+			return
 		if ground:
 			_pose_ground()
 		else:
@@ -227,10 +265,19 @@ func _shut() -> void:
 		return
 	var on := rig.sk.get_bone_pose_rotation(rig.id.armL).angle_to(fold.armL) < .45
 	rig.mesh.set_instance_shader_parameter("closed", float(on))
+	if rig.far:
+		rig.far.set_instance_shader_parameter("closed", float(on))
 	for k in ["L", "R"]:
-		rig.sk.set_bone_pose_scale(rig.id["arm" + k], Vector3.ONE * (.22 if on else 1.0))
+		rig.sk.set_bone_pose_scale(rig.id["arm" + k], Vector3.ONE * (.05 if on and hoof else .22 if on else 1.0))
 
 func _pose_air() -> void:
+	if hoof:                                     # пырақ ауада да аяғын қозғап, шауып бара жатқандай ұшады
+		hoof.air = 1.0
+		hoof.open = move_toward(hoof.open, 1.0, .06)
+		hoof.go(1.0 / 60.0, 9.0, bank * .6)
+		rig.position.y += -maxf(flap, .06) * .12 * sin(ph - .3)
+		_wings(0.0)
+		return
 	_shut()
 	var a := maxf(flap, .06)
 	var s := sin(ph)
@@ -272,13 +319,6 @@ func _pose_air() -> void:
 				rig.turn("paw" + k, -.5)
 				rig.turn("fleg" + k, 1.05)
 				rig.turn("claw" + k, -1.5)
-			else:
-				var q := t * 5.0 + (0.0 if k == "L" else 1.1)
-				rig.turn("thigh" + k, -.35 + sin(q) * .45)
-				rig.turn("shin" + k, -.35 - maxf(0.0, cos(q)) * .5)
-				rig.turn("paw" + k, -.2)
-				rig.turn("fleg" + k, .45 + sin(q + 2.4) * .5)
-				rig.turn("claw" + k, -.8 - maxf(0.0, cos(q + 2.4)) * .7)
 	if wyrm:
 		for i in 5:
 			rig.turn("neck%d" % i, [.18, .10, -.04, -.10, -.10][i] - a * .02 * sin(ph - i * .3), -bank * .10 + sin(t * .37 + i * .3) * .03)
@@ -297,6 +337,10 @@ var _shy := 0.0
 func scare(p: Vector3, r: float) -> void:
 	_foe = p
 	_shy = r
+
+## Тұяқ басатын жер
+func floor_y(p: Vector3) -> float:
+	return g.height(p.x, p.z)
 
 func _walk(dt: float) -> void:
 	var run := Vector2(position.x - _foe.x, position.z - _foe.z)
@@ -326,7 +370,7 @@ func _walk(dt: float) -> void:
 			sp = 1.6 * sqrt(size) * fast
 			rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-dt * 1.6))
 	var f := Vector3(-sin(rotation.y), 0, -cos(rotation.y))
-	position += f * sp * dt
+	position += f * (bank if hoof else sp) * dt          # пырақ бірден емес, біртіндеп қозғалады
 	step += sp * dt * (1.0 / STRIDE if wyrm else 2.1) / size
 	bank = lerpf(bank, sp, 1.0 - exp(-dt * 4.0))
 	position.y = g.height(position.x, position.z) + (foot * size if wyrm else 0.0)
@@ -334,6 +378,10 @@ func _walk(dt: float) -> void:
 	rotation.x = lerpf(rotation.x, asin(clampf(-n.dot(f), -1, 1)) * .7, 1.0 - exp(-dt * 3.0))
 
 func _pose_ground() -> void:
+	if hoof:
+		hoof.open = 0.0
+		gait(1.0 / 60.0, bank)
+		return
 	_shut()
 	var z := doze if doze >= 0.0 else float(sleep)
 	var m := clampf(bank / 1.4, 0, 1)

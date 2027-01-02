@@ -41,6 +41,174 @@ func hold(k: Key, s: float) -> void:
 func ground(p: Vector3) -> float:
 	return w.ground.height(p.x, p.z)
 
+## Пырақ: желіс, шабыс, тоқтау, тік тұру, секіру, қалықтау, түсіп қайта міну, ысқырып шақыру, беткей
+func _ride(me: WPlayer) -> void:
+	w.to_steed()
+	await sec(1)
+	var s := me.steed
+	ok(me.on == "steed" and s != null, "Пыраққа мінді")
+	var a := s.position
+	key(KEY_W, true)
+	await sec(4)
+	ok(absf(s.sp - 4.4) < .8 and s.hoof.gait == 1.0, "W: желіс, %.1f м/с, жүріс %.1f" % [s.sp, s.hoof.gait])
+	key(KEY_SHIFT, true)
+	var n := 0
+	var worst := 0.0
+	var gaits := {}
+	while s.sp < 13.0 and n < 360:
+		await get_tree().process_frame
+		n += 1
+		worst = maxf(worst, s.hoof.slip)
+		gaits[roundi(s.hoof.gait)] = true
+	ok(n < 330, "Shift: шабысқа %.1f с ішінде жетті (%.1f м/с)" % [n / 30.0, s.sp])
+	ok(gaits.has(2), "желістен шабысқа шоқырақ арқылы өтті")
+	ok(worst < .25, "тұяғы орнынан ең көп %.2f м ауытқыды" % worst)
+	ok(s.position.distance_to(a) > 30.0, "%.0f м жол жүрді" % s.position.distance_to(a))
+	var y := s.position.y
+	await tap(KEY_SPACE)
+	n = 0
+	while not s.on_ground and n < 200:
+		await get_tree().process_frame
+		n += 1
+	var short := n / 30.0
+	ok(n > 10 and n < 90, "секірді, %.1f с ауада болды" % short)
+	await sec(1.5)
+	key(KEY_SPACE, true)
+	await sec(.1)
+	n = 0
+	while not s.on_ground and n < 300:
+		await get_tree().process_frame
+		n += 1
+	key(KEY_SPACE, false)
+	ok(n / 30.0 > short, "бос орынды басып тұрса, ұзақ қалықтайды: %.1f с" % (n / 30.0))
+	key(KEY_SHIFT, false)
+	key(KEY_W, false)
+	n = 0
+	a = s.position
+	while s.sp > .2 and n < 200:
+		await get_tree().process_frame
+		n += 1
+	ok(n > 20 and n < 130, "%.1f с, %.0f м ішінде тоқтады" % [n / 30.0, s.position.distance_to(a)])
+	await sec(.5)
+	await tap(KEY_SPACE)
+	await sec(1.0)
+	ok(s.hoof.rear > .8, "тік тұрды (%.2f)" % s.hoof.rear)
+	await sec(2.4)
+	ok(s.hoof.rear < .05 and not s.busy(), "қайта түсті")
+	await tap(KEY_E)
+	await sec(.5)
+	ok(me.on == "foot" and me.eren.global_position.distance_to(s.position) < 2.5, "түсті")
+	key(KEY_W, true)
+	key(KEY_SHIFT, true)
+	await sec(6)
+	key(KEY_SHIFT, false)
+	key(KEY_W, false)
+	var d := me.eren.global_position.distance_to(s.position)
+	await tap(KEY_R)
+	await sec(8)
+	ok(d > 15.0 and me.eren.global_position.distance_to(s.position) < 5.5, "ысқырғанда келді: %.0f м жерден %.1f м-ге дейін" % [d, me.eren.global_position.distance_to(s.position)])
+	me.eren.global_position = s.position + s.global_basis.x * -1.6
+	await sec(.3)
+	await tap(KEY_E)
+	await sec(1.2)
+	ok(me.on == "steed", "қайта мінді")
+	# тік беткей: ең тік жерді іздеп, соның етегінен өрге шабады
+	var best := Vector3.ZERO
+	var low := 1.0
+	for i in 400:
+		var p := s.position + Vector3(randf_range(-700, 700), 0, randf_range(-700, 700))
+		var g: Vector3 = w.ground.normal(p.x, p.z, 4.0)
+		if ground(p) > 3.0 and g.y < low:
+			low = g.y
+			best = p
+	var nn: Vector3 = w.ground.normal(best.x, best.z, 4.0)
+	me.ride_at(best, atan2(nn.x, nn.z))
+	key(KEY_W, true)
+	key(KEY_SHIFT, true)
+	worst = 0.0
+	y = ground(best)
+	var top := y
+	for i in 150:
+		await get_tree().process_frame
+		worst = maxf(worst, s.hoof.slip)
+		top = maxf(top, s.position.y)
+	key(KEY_SHIFT, false)
+	key(KEY_W, false)
+	ok(s.position.is_finite() and absf(s.position.y - ground(s.position)) < 1.6, "тік беткей (еңісі %.0f°): %.0f м көтерілді, жерден ажырамады, ауытқуы %.2f м" % [rad_to_deg(acos(low)), top - y, worst])
+	# жабайы пырақ
+	for q in w.life.spots:
+		if q.kind == "pyraq" and q.ground:
+			me.walk_at(q.home + Vector3(3, 0, 3), 0.0)
+			break
+	await sec(2)
+	var b = null
+	for q in w.life.spots:
+		if q.kind == "pyraq" and q.node and q.node.ground:
+			b = q.node
+	ok(b != null, "жабайы пырақ көрінді")
+	if b:
+		me.eren.global_position = b.position + Vector3(1.5, 0, 0)
+		me.eren.global_position.y = ground(me.eren.global_position)
+		await sec(.1)
+		ok(me.prompt().contains("Пыраққа"), "жазуы: " + me.prompt())
+		await tap(KEY_E)
+		await sec(1.2)
+		ok(me.on == "steed" and me.steed != s, "жабайы пыраққа мінді")
+
+## Пырақтың суреттері: --auto=atsuret --only=trot,run,turn,rear,jump,glide,stand[,side:run] --out=ПАПКА
+func _ride_pics(me: WPlayer) -> void:
+	w.ui.set_.auto = false
+	w.ui.set_.q = int(w.args.get("q", "1"))
+	w._settings()
+	get_viewport().disable_3d = true
+	for n: String in String(w.args.get("only", "trot,run,turn,rear,glide")).split(","):
+		var cam := ""
+		if ":" in n:
+			cam = n.get_slice(":", 0)
+			n = n.get_slice(":", 1)
+		w.to_steed()
+		w.ui._toast_t = 0.0
+		w.ui._hint_t = 0.0
+		if w.args.has("hour"):
+			w.day.hour = float(w.args.hour)
+		await sec(.6)
+		var s := me.steed
+		if n != "stand" and n != "rear":
+			key(KEY_W, true)
+			if n != "trot":
+				key(KEY_SHIFT, true)
+			await sec(2.6 if n == "trot" else 5.2)
+			if n == "turn":
+				key(KEY_D, true)
+				await sec(.9)
+			if n in ["jump", "glide"]:
+				key(KEY_SPACE, true)
+				await sec(.30 if n == "jump" else .75)
+		elif n == "rear":
+			await tap(KEY_SPACE)
+			await sec(.9)
+		for k in int(w.args.get("seq", "1")):
+			w.ui.visible = cam == ""
+			if cam != "":                          # сынақ камерасы: бүйірінен, алдынан
+				var m := s.position + Vector3(0, 1.5, 0)
+				var at: Vector3 = {side = Vector3(-6.2, .5, -.6), front = Vector3(-2.6, .5, -5.4), face = Vector3(-1.5, 1.0, -3.6), close = Vector3(-3.0, 1.0, -.6)}[cam]
+				me.cam.global_position = m + Basis(Vector3.UP, s.rotation.y) * at
+				me.cam.look_at(m + Vector3(0, {face = .8, close = .7}.get(cam, 0.0), 0))
+				me.cam.fov = 48.0
+			get_viewport().disable_3d = false
+			w.set_process(false)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s%s%d.png" % [w.args.out, cam, n, k])
+			print("сурет ", cam, n, k, ", ", (Time.get_ticks_msec() - t0) / 1000, " с")
+			w.set_process(true)
+			get_viewport().disable_3d = true
+			await sec(.1)
+		for q in [KEY_W, KEY_SHIFT, KEY_D, KEY_SPACE]:
+			key(q, false)
+		await sec(.1)
+
 func run() -> void:
 	var me: WPlayer = w.me
 	var only: String = w.args.get("auto", "1")
@@ -67,6 +235,15 @@ func run() -> void:
 		ok(w.tale.scene == "den", "сюжет тоқтаған көріністен жалғасты")
 		w.end_tale()
 		await sec(1)
+		print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad)
+		get_tree().quit(1 if bad else 0)
+		return
+	if only == "atsuret":
+		await _ride_pics(me)
+		get_tree().quit()
+		return
+	if only == "at":
+		await _ride(me)
 		print("НӘТИЖЕ: ", "бәрі дұрыс" if bad == 0 else "%d қате" % bad)
 		get_tree().quit(1 if bad else 0)
 		return

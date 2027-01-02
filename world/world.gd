@@ -170,6 +170,17 @@ func _build() -> void:
 	me.lake = _lake
 	me.shrine = sacred.bow
 	me.can_bow = sacred.can_bow
+	me.wild = _wild_horse
+	me.tame = _tame
+	me.hoof.connect(func(at: Vector3, k: float):
+		sound.hoof(at, k, ground.height(at.x, at.z))
+		if k > .7 and fx.on.dust:
+			fx.puff(at, .5 * k))
+	me.voice.connect(func(n: String):
+		if n == "flap":
+			sound.hit("res://world/data/flap.wav", -6.0, 1.25)
+		else:
+			sound.hit("res://sounds/neigh.wav", -6.0, randf_range(.9, 1.05)))
 	add_child(sound)
 	if not shots:
 		sound.setup()
@@ -245,6 +256,36 @@ func to_story() -> void:
 	_save()
 	WQuality.reset(self)
 	get_tree().change_scene_to_file.call_deferred("res://main.tscn")
+
+## Пыраққа мініп, көгалда шабу
+func to_steed() -> void:
+	end_tale()
+	var p := WTale.MEADOW
+	me.ride_at(Vector3(p.x - 30.0, 0, p.y + 26.0), -.9)
+	day.hour = 9.4
+	land = "?"
+	_play()
+	ui.say("W: желіс, Shift: шабыс, бос орын: секіру (басып тұрсаң қалықтайды). Тұрғанда бос орын: тік тұру")
+
+## Қасындағы жабайы пырақ
+func _wild_horse() -> WBeast:
+	if tale:
+		return null
+	for s in life.spots:
+		if s.kind == "pyraq" and s.node and s.node.ground and (s.node as WBeast).position.distance_to(me.eren.global_position) < 3.4:
+			return s.node
+	return null
+
+func _tame(b: WBeast) -> void:
+	for s in life.spots:
+		if s.node == b:
+			s.node = null
+			life.spots.erase(s)
+			break
+	me.bring(b.position, b.rotation.y, b.size)
+	b.queue_free()
+	sound.hit("res://sounds/neigh.wav", -6.0)
+	ui.say("Пырақ енді сенікі. Түссең, R басып шақыр")
 
 ## Сюжет: ашық әлемнің өзінде өтеді
 func to_tale(from := "") -> void:
@@ -380,8 +421,8 @@ func _process(dt: float) -> void:
 	for m in places.glows:
 		m.set_shader_parameter("murk", day.murk)
 	if not inside:
-		cover.follow(cam, land, 9.0 if shots else dt, day.night(), tale.press if tale and tale.press.w > 0.0 else Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5), flora.around)
-		folk.lord = me.dragon.global_position if args.has("lord") or not shots and tale == null and me.on != "foot" and me.up_of(me.dragon.global_position) < 170.0 else Vector3(1e6, 0, 0)
+		cover.follow(cam, land, 9.0 if shots else dt, day.night(), tale.press if tale and tale.press.w > 0.0 else Vector4(me.eren.global_position.x, me.eren.global_position.y, me.eren.global_position.z, .75) if me.on == "foot" else Vector4(me.steed.position.x, me.steed.position.y, me.steed.position.z, 1.3) if me.on == "steed" else Vector4(me.dragon.global_position.x, me.dragon.global_position.y - 2.4, me.dragon.global_position.z, 4.5), flora.around)
+		folk.lord = me.dragon.global_position if args.has("lord") or not shots and tale == null and not me.low() and me.up_of(me.dragon.global_position) < 170.0 else Vector3(1e6, 0, 0)
 		folk.follow(p, dt, day.night())
 	if not shots:
 		if not inside:
@@ -390,7 +431,7 @@ func _process(dt: float) -> void:
 			sacred.off = tale != null
 			sacred.follow(p, dt, me.focus(), me.on == "foot")
 			wild.tame = tale != null
-			wild.follow(p, dt, me.focus(), me.on != "foot")
+			wild.follow(p, dt, me.focus(), not me.low())
 		sound.tick(self, dt)
 		_where(dt)
 		_pace(dt)

@@ -190,6 +190,7 @@ func _menu() -> void:
 	button(v, "Сюжет: Терең Таудан бастау", w.to_tale.bind("trail"), 24)
 	button(v, "Сюжет: Тұманнан бастау", w.to_tale.bind("fog"), 24)
 	button(v, "Ұрыс алаңы", w.to_tale.bind("alan"), 24)
+	button(v, "Пырақпен шабу", w.to_steed, 24)
 	menu.set_meta("first", button(v, "Ұшу", func(): play.emit(), 24))
 	menu.set_meta("more", button(v, "Қойшының үйінен бастау", func(): go.emit(9920.0, -550.0, "home"), 24))
 	button(v, "Әлем картасы", open_map, 24)
@@ -379,6 +380,10 @@ func _draw_hud() -> void:
 			t = "%s  %d м" % [best.n, int(best.l / 10) * 10]
 		hud.draw_string_outline(txt, Vector2(c.x - 300, c.y + 36), t, HORIZONTAL_ALIGNMENT_CENTER, 600, 19, 5, Color(0, 0, 0, .4))
 		hud.draw_string(txt, Vector2(c.x - 300, c.y + 36), t, HORIZONTAL_ALIGNMENT_CENTER, 600, 19, INK)
+	if w.me.on == "steed" and w.me.steed.sp > .5:
+		var v := "%s   %d км/сағ" % [["адым", "желіс", "шоқырақ", "шабыс"][roundi(w.me.steed.hoof.gait)], int(w.me.steed.sp * 3.6)]
+		hud.draw_string_outline(txt, Vector2(s.x - 320, s.y - 40), v, HORIZONTAL_ALIGNMENT_RIGHT, 266, 22, 5, Color(0, 0, 0, .4))
+		hud.draw_string(txt, Vector2(s.x - 320, s.y - 40), v, HORIZONTAL_ALIGNMENT_RIGHT, 266, 22, INK)
 	if w.me.on == "fly" or w.me.on == "land":
 		var t := "%d км/сағ" % int(w.me.dragon.speed * 3.6)
 		var h := "%d м" % int(maxf(w.me.up_of(w.me.dragon.global_position), 0.0))

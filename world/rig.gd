@@ -3,6 +3,7 @@ class_name WRig extends Node3D
 var sk := Skeleton3D.new()
 var id := {}
 var mesh: MeshInstance3D
+var far: MeshInstance3D               # алыстан көрінетін жеңіл көшірмесі (болса)
 var pose := {}                      # сүйек -> Vector3 (радиан, x еңіс, y бұрылыс, z қисаю)
 var rest := {}
 var tip := {}
@@ -42,7 +43,7 @@ func build(pack: String, name_: String, materials: Dictionary, lod_name := "", n
 	mesh = _part(pack, name_, materials)
 	if lod_name != "":
 		mesh.visibility_range_end = near
-		var far := _part(pack, lod_name, materials)
+		far = _part(pack, lod_name, materials)
 		far.visibility_range_begin = near
 
 func _part(pack: String, n: String, m: Dictionary) -> MeshInstance3D:

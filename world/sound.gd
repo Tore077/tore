@@ -41,6 +41,23 @@ func hit(path: String, vol := 0.0, pitch := 1.0) -> void:
 	p.pitch_scale = pitch
 	p.play()
 
+## Тұяқ дыбысы: өз ойнатқыштары бар, басқа дыбысты үзбейді
+var _hoofs: Array[AudioStreamPlayer] = []
+var _h := 0
+func hoof(at: Vector3, k: float, land: float) -> void:
+	if _hoofs.is_empty():
+		for i in 6:
+			var q := AudioStreamPlayer.new()
+			add_child(q)
+			_hoofs.append(q)
+	var p := _hoofs[_h]
+	_h = (_h + 1) % 6
+	var hard := at.y > land + .3          # тақтай не тас: шыңылдап естіледі
+	p.stream = load("res://world/data/%s%d.wav" % ["klok" if hard else "hoof", randi() % 3])
+	p.volume_db = lerpf(-22.0, -5.0, sqrt(k))
+	p.pitch_scale = randf_range(.90, 1.10)
+	p.play()
+
 func _to(n: String, v: float, dt: float) -> void:
 	var p: AudioStreamPlayer = loops[n]
 	p.volume_db = linear_to_db(maxf(.0001, lerpf(db_to_linear(p.volume_db), v, 1.0 - exp(-dt * 2.2))))
@@ -67,7 +84,7 @@ func tick(w, dt: float) -> void:
 	_to("flame", me.dragon.hot * .8, dt)
 	_to("calm", .16 if w.ui.state != "play" else mood * still, dt)
 	for e in me.dragon.heard():                    # физикалық айдаһар: қанаты мен аяғы қашан соқса, дыбысы сонда
-		if e[0] == "gust" and me.on != "foot":
+		if e[0] == "gust" and not me.low():
 			hit("res://world/data/flap.wav", linear_to_db(.25 + .55 * me.dragon.flap), e[1] * randf_range(1.1, 1.35))
 		elif e[0] == "thud":
 			hit("res://sounds/thud.wav", -5.0 if e[1] <= 1.0 else -17.0, e[1])
@@ -83,7 +100,7 @@ func tick(w, dt: float) -> void:
 		if k > _step:
 			hit("res://sounds/step.wav", -16, randf_range(.8, 1.15))
 		_step = k
-	else:
+	elif me.on != "steed":
 		var k := floorf(me.dragon.step / PI)
 		if k > _step and me.dragon.walk > .3:
 			hit("res://world/data/flap.wav", -9, .55)

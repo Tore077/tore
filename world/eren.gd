@@ -80,6 +80,46 @@ func astride(dt: float, at: Transform3D, v: float, bob: float, bank: float, turn
 	finish(dt, 12.0)
 	_blow(gust)
 
+## Пырақтың үстінде: желісте үзеңгісіз-ақ бір көтеріліп, бір отырады; шапқанда жалға еңкейіп, жамбасын көтереді; қолы жалда
+func horse(dt: float, s: WBeast, v: float, mount := 1.0, from := Transform3D()) -> void:
+	_t += dt
+	var h := s.hoof
+	var k := clampf(v / WSteed.TOP, 0, 1)
+	var run := clampf(h.gait - 1.0, 0, 2) * .5 * h.w
+	var post := clampf(1.0 - absf(h.gait - 1.0), 0, 1) * h.w * maxf(0.0, sin(TAU * h.ph)) * .055
+	var at := s.seat()
+	var up := at.basis.y
+	var air := h.air
+	var lift := post + run * .055 + air * .05 - h.dip * .5
+	var rear := smoothstep(0.0, 1.0, h.rear)
+	at.basis = at.basis * Basis(Vector3.RIGHT, -rear * .30)
+	at.origin += up * (lift + .115) - at.basis.y * rig.rest.hips.y
+	if mount < 1.0:
+		var e := smoothstep(0.0, 1.0, mount)
+		at = from.interpolate_with(at, e)
+		at.origin.y += sin(PI * e) * .30
+	global_transform = at
+	rig.sk.position = Vector3.ZERO
+	var back: float = h._body.x + h._body.z * .5                     # дененің тербелісін белімен жұтады
+	var bow := .10 + run * .44 + k * .10 + air * .12 + rear * .30
+	rig.turn("hips", -bow * .45 - back * .5)
+	rig.turn("spine", -bow * .35 - back * .25, h.turn * .05, -s.rotation.z * .25)
+	rig.turn("chest", -bow * .30 - back * .15 + sin(_t * 1.5) * .010, h.turn * .06, -s.rotation.z * .20)
+	rig.turn("neck", bow * .55 + back * .4, h.turn * .06)
+	rig.turn("head", bow * .42 + back * .3 + sin(_t * .4) * .03, h.turn * .12 + sin(_t * .31) * .10 * (1.0 - k))
+	for q in ["L", "R"]:
+		var e := 1.0 if q == "L" else -1.0
+		rig.turn("thigh" + q, .98 + bow * .45 - lift * 1.6 + back * .5, e * -.30, e * .52)
+		rig.turn("shin" + q, -1.10 - run * .22 + lift * 2.4, 0, e * -.20)
+		rig.turn("foot" + q, .16 - lift * .8)
+		var nk: Transform3D = s.rig.at("neck")
+		var crest: Vector3 = nk * (Vector3(e * .075, 2.02, -.62) - s.rig.rest.neck)
+		var ch: Transform3D = rig.sk.global_transform * rig.sk.get_bone_global_pose(rig.id.chest) * Transform3D(Basis(), rig.rest.chest).affine_inverse()
+		rig.reach(q, ch.affine_inverse() * crest, 0.0, Vector3(.55, -1, .55))
+		rig.curl(q, .9)
+	finish(dt, 34.0)
+	_blow(clampf(.05 + k * .9 + air * .2, .05, 1.0))
+
 ## Қалып дайын болған соң: сөйлеуі, көзі, беті
 func finish(dt: float, rate: float) -> void:
 	if talk.is_valid():
