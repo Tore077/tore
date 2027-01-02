@@ -139,6 +139,17 @@ func _load(c: int) -> PackedFloat32Array:
 			data[c] = b
 	return data[c]
 
+## open өзгерсе: осы шеңберлерге тиетін шаршылар қайта оқылады
+func reload(list: Array) -> void:
+	for c: int in data.keys() + live.keys():
+		var m := Vector2((c % CW + .5) * CELL - 16500.0, (c / CW + .5) * CELL - 8000.0)
+		if list.any(func(q): return m.distance_to(q[0]) < float(q[1]) + CELL * .75):
+			data.erase(c)
+			if live.has(c):
+				live[c].queue_free()
+				live.erase(c)
+	_at = Vector3(1e9, 0, 0)
+
 ## Ойын жабылғанда ағаш санап отырған ағынды күтеміз: күтпесе, код өшіп қалған соң да жүріп, қате береді
 func _exit_tree() -> void:
 	if _job >= 0:

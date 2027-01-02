@@ -152,7 +152,7 @@ static func person(who: String) -> Dictionary:
 		if q.has("c"):
 			p.tint = Vector3(q.c[0], q.c[1], q.c[2])
 		if q.has("n"):
-			p.relief = load("res://world/data/people/%s_n.webp" % q.t)
+			p.relief = load("res://world/data/people/%s.webp" % q.get("nf", q.t + "_n"))
 			p.bump = 1.0
 		o[k] = other("hair" if q.k == "hair" else "person", p)
 	return o

@@ -31,9 +31,9 @@ def picture(path, col, seed=5, ends=None):
     import cv2; from PIL import Image; o = []
     for i, (n, fat) in enumerate(((44, 3.6), (32, 3.2), (20, 2.8), (8, 2.0)) if ends is None else ((110, 2.3), (84, 2.1), (54, 1.9), (20, 1.5))): f = f"/tmp/_shash{seed}{i}.png"; strands(f, col, (1024, 256), n=n, seed=seed + i, var=.26 if ends is None else .17, fat=fat); o.append(np.asarray(Image.open(f).convert("RGBA")))
     im = np.concatenate(o, 1); Image.fromarray(im if ends is None else ombre(im, ends)).save(path, quality=92, method=6)
-def hair(S, B, NI, solid, tail_to=1.02, loose=False):
+def hair(S, B, NI, solid, tail_to=1.02, loose=False, seed=21):
     """solid: шаш ішіне кірмейтін бөліктер (сауыт). Қайтарады: шаштың бөліктері, байлайтын жердің ортасы мен бағыты"""
-    r = np.random.default_rng(21); S[:] = [q for q in S if q[0] != "hair"]; sk = next(q for q in S if q[0] == "skin"); w = np.zeros((len(sk[1]), len(NI)), "f4"); np.put_along_axis(w, sk[6], sk[7], 1); ey = float(next(q for q in S if q[0] == "eye")[1][:, 1].mean()); yn = B["neck"]["a"][1]; p = sk[1].astype("f8"); g = Skull(p[(w[:, NI["head"]] > .7) & (p[:, 1] > ey - .10)], A(0, ey + .035, -.050), ey)
+    r = np.random.default_rng(seed); S[:] = [q for q in S if q[0] != "hair"]; sk = next(q for q in S if q[0] == "skin"); w = np.zeros((len(sk[1]), len(NI)), "f4"); np.put_along_axis(w, sk[6], sk[7], 1); ey = float(next(q for q in S if q[0] == "eye")[1][:, 1].mean()); yn = B["neck"]["a"][1]; p = sk[1].astype("f8"); g = Skull(p[(w[:, NI["head"]] > .7) & (p[:, 1] > ey - .10)], A(0, ey + .035, -.050), ey)
     line = lambda az: np.interp(np.abs((np.asarray(az, "f8") + 180) % 360 - 180), [0, 22, 42, 56, 68, 80, 95, 115, 145, 180], [39, 38, 33, 22, 4, -12, -14, -38, -52, -54])          # шаш шығатын шек (биіктік бұрышы)
     if loose: line0 = line; line = lambda az: np.minimum(line0(az), np.interp(np.abs((np.asarray(az, "f8") + 180) % 360 - 180), [0, 16, 34, 52, 66, 80, 95, 180], [29, 28, 25, 17, 2, -12, -14, 90]))          # жайылған шашта маңдай төменірек
     PART = -17. if not loose else -8.; dT = dirn(176, -30); cap, lock, tail = Bag(), Bag(), Bag(); U = r.uniform
@@ -74,6 +74,13 @@ def hair(S, B, NI, solid, tail_to=1.02, loose=False):
     def on_head(q): b = np.zeros((len(q), 4), "i4"); z = np.zeros((len(q), 4), "f4"); h = SM(yn - .02, yn + .06, q[:, 1]); b[:, 0], b[:, 1] = NI["head"], NI["chest"]; z[:, 0], z[:, 1] = h, 1 - h; return b, z
     def hang(q): b = np.zeros((len(q), 4), "i4"); z = np.zeros((len(q), 4), "f4"); h = SM(yn - .08, T[1] - .01, q[:, 1]); b[:, 0], b[:, 1] = NI["head"], NI["chest"]; z[:, 0], z[:, 1] = h, 1 - h; return b, z
     return [cap.item("cap", on_head), lock.item("lock", on_head), tail.item("tail", hang)], (c, tg, X, Z, R, tt, T)
+def elfears(hr, skin, ey, cape=None):
+    """Элф құлағы шаштың астында қалмасын: құлақтың тұсындағы тұтам бас терісіне жабысып, құлақтың артына қысылады. Шапан болса, желкедегі шаш жағасының ішіне кіреді"""
+    g = Skull(skin[skin[:, 1] > ey - .10], A(0, ey + .035, -.050), ey); d = skin - g.c; far = np.linalg.norm(d, axis=1) - g.r(UN(d)); ear = skin[(far > .004) & (np.abs(skin[:, 0]) > .060) & (skin[:, 1] > ey - .075) & (skin[:, 1] < ey + .14) & (skin[:, 2] > -.10) & (skin[:, 2] < .08)]; tr = cKDTree(ear)
+    for q in hr:
+        V = q[1].astype("f8"); e = tr.query(V)[0]; k = SM(.032, .011, e)[:, None]; u = UN(V - g.c); q[1] = (V + (g.at(u, .0015) - V) * k).astype("f4")
+        if cape is not None and q[0] == "tail": top = cape[np.abs(cape[:, 0]) < .05][:, 1].max(); b = (q[1][:, 1] < top - .035) & (q[1][:, 2] > -.005); q[5] = q[5][~b[q[5]].any(1)]
+    print("  элф құлағы:", len(ear), "нүкте, ұзындығы %.3f" % (ear[:, 1].max() - ear[:, 1].min()) if len(ear) else ""); return hr
 def loosen(g, r, line, PART, cap, lock, tail, off_plate, yn, ey, NI, lay, t, s, bump):
     """Жайылған ұзын шаш: жолынан екі жаққа түсіп, самайдан бетті жиектейді, арқасы мен иығына төгіледі."""
     U = r.uniform; K = 26; x = np.linspace(0, 1, K)

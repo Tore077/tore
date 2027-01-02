@@ -3,8 +3,9 @@ class_name WTale extends Node3D
 signal frame
 const SAVE := "user://tale.cfg"
 # көріністің ауа райы (world.gd: front): бұлты, жаңбыры. Өткен күн жылы, қазіргі дүние суық, таң атқанда қайта жылынады
-const SKY := {past = Vector2(0, 0), home = Vector2(.18, 0), den = Vector2(.55, 0), hatch = Vector2(.5, 0), gorge = Vector2(.8, .10), pyraq = Vector2(.2, 0), storm = Vector2(.8, 0), shore = Vector2(1, .30), trail = Vector2(.9, .16), forge = Vector2(.4, 0), clock = Vector2(.4, 0), rise = Vector2(.45, 0), fog = Vector2(.6, 0), dream = Vector2(0, 0), wake = Vector2(.1, 0), alan = Vector2(.22, 0)}
+const SKY := {past = Vector2(0, 0), home = Vector2(.18, 0), den = Vector2(.55, 0), hatch = Vector2(.5, 0), gorge = Vector2(.8, .10), pyraq = Vector2(.2, 0), storm = Vector2(.8, 0), shore = Vector2(1, .30), trail = Vector2(.9, .16), forge = Vector2(.4, 0), clock = Vector2(.4, 0), rise = Vector2(.45, 0), fog = Vector2(.6, 0), dream = Vector2(0, 0), wake = Vector2(.1, 0), gate = Vector2(.30, 0), saule = Vector2(.12, 0), root = Vector2(.25, 0), ride = Vector2(.62, 0), alan = Vector2(.22, 0)}
 const ORDER := ["past", "home", "den", "hatch", "gorge", "pyraq", "storm", "shore", "trail", "forge", "clock", "rise", "fog", "dream", "wake"]
+const SOON := ["gate"]              # жасалып жатыр: ойында әлі жоқ, тек --from=gate арқылы ашылады
 const BAG := {Шоқ = "Шоқты", Көмбе = "Көмбені", Аждар = "Аждарды"}
 # Шатқал: tools/world/places.py ішіндегі shatqal() осымен бірдей
 const GORGE := Vector2(12480, -20)
@@ -84,6 +85,7 @@ var hammer_k := 1.0                 # балға сермеу: 1 көтеріл�
 var deep: WDeep                     # 1-тараудың екінші бөлігі: world/deep.gd
 var fight: WFight                    # қылыш, от, нысанаға алу: world/fight.gd
 var mist: WMist                     # 1-тараудың үшінші бөлігі: world/mist.gd
+var agash: WAgash                   # 1-тараудың төртінші бөлігі: world/agash.gd
 var speech: WSpeech                 # сөйлеген адамның беті, тыңдағанның көзі: world/speech.gd
 var lens: WLens                     # әңгіменің камерасы: world/lens.gd
 var baby_run := 0.0                 # балапан жерде қанша жылдам жүреді (0: көрініске қарай)
@@ -106,6 +108,7 @@ func _init(world) -> void:
 	ui = WTalk.new(w.ui)
 	deep = WDeep.new(self)
 	mist = WMist.new(self)
+	agash = WAgash.new(self)
 	fight = WFight.new(self)
 	speech = WSpeech.new(self)
 	lens = WLens.new(self)
@@ -119,7 +122,7 @@ func start(from := "") -> void:
 	lost = c.get_value("a", "lost", "")
 	if from == "":
 		from = c.get_value("a", "at", "past")
-	if not from in ORDER and from != "alan":
+	if not from in ORDER + SOON and from != "alan":
 		from = "past"
 	if from == "past":
 		mem = []
@@ -176,11 +179,12 @@ func close() -> void:
 			n.queue_free()
 
 func _run(from: String) -> void:
-	for i in range(ORDER.find(from), ORDER.size()):
-		scene = ORDER[i]
+	var list: Array = ORDER if from in ORDER else SOON
+	for i in range(list.find(from), list.size()):
+		scene = list[i]
 		_store(scene)
 		_clear()
-		_nest(i < ORDER.find("hatch"))
+		_nest(ORDER.find(scene) < ORDER.find("hatch") and scene in ORDER)
 		mark(scene)
 		await call("_" + scene)
 	_store("")
@@ -238,6 +242,7 @@ func tick(dt: float) -> void:
 	_idle_pyraq(dt)
 	deep.tick(dt)
 	mist.tick(dt)
+	agash.tick(dt)
 	_flames(dt)
 	if cine:
 		# Ойыншының камерасы әр кадрда орнын қайта қояды (me.tick), сондықтан кадрдың өз орны _cin ішінде жүреді
@@ -325,7 +330,7 @@ func hint(t: String) -> void:
 	ui.base = t
 
 func aim(id: String) -> void:
-	ui.goal.text = "Мақсат: " + Story3.GOAL.get(id, Story1.GOAL.get(id, Story2.GOAL.get(id, ""))) if id != "" else ""
+	ui.goal.text = "Мақсат: " + Story3.GOAL.get(id, Story1.GOAL.get(id, Story2.GOAL.get(id, Story4.GOAL.get(id, "")))) if id != "" else ""
 
 ## Ойынды тоқтатпай айтылатын сөз: {ат} орнына балапанның аты
 func chat(list: Array) -> void:
@@ -445,6 +450,7 @@ func gorge_z(p: Vector3) -> float:
 	return (p.x - GORGE.x) * sin(a) + (p.z - GORGE.y) * cos(a)
 
 func _clear() -> void:
+	agash.clear()
 	deep.clear()
 	mist.clear()
 	fight.clear()
@@ -2500,3 +2506,6 @@ func _dream() -> void:
 
 func _wake() -> void:
 	await mist.wake()
+
+func _gate() -> void:
+	await agash.gate()

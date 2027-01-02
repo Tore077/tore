@@ -9,7 +9,7 @@ def one(m):
 def main():
     pk = Pack(True); meta = {}
     with mp.Pool(4) as p:
-        for L in p.imap(one, ["props_d", "props_b", "props_c", "props_a", "props_e", "props_f"]):
+        for L in p.imap(one, ["props_d", "props_b", "props_c", "props_a", "props_e", "props_f", "props_g"]):
             for n, b, idx, mt in L:
                 off = len(pk.b); pk.b.extend(b); meta[n] = mt
                 for nm, d in idx.items(): pk.idx[nm] = dict(s=[{k: (v + off if k in ("p", "n", "u", "c", "i", "e", "b", "w") else v) for k, v in s.items()} for s in d["s"]], r=round(float(np.abs([mt["lo"], mt["hi"]]).max()), 1)) if nm != n else dict(s=[{k: (v + off if k in ("p", "n", "u", "c", "i", "e", "b", "w") else v) for k, v in s.items()} for s in d["s"]], r=round(float(np.abs([mt["lo"], mt["hi"]]).max()), 1), lo=mt["lo"], hi=mt["hi"])

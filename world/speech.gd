@@ -6,7 +6,8 @@ class_name WSpeech extends RefCounted
 
 # Экрандағы ат -> денесі (people.json)
 const BODY := {"Ерен": ["eren", "kid"], "Гүлімай": ["qyrau", "gulbala"], "Түйме": ["tuime"], "Қайсар": ["qaisar"], "Бала": ["qaisar"],
-	"Тоқпақ": ["toqpaq", "gob1"], "Албасты": ["albasty"], "Бота": ["bota"], "Гоблин": ["gob0", "gob2", "gob1"]}
+	"Тоқпақ": ["toqpaq", "gob1"], "Албасты": ["albasty"], "Бота": ["bota"], "Гоблин": ["gob0", "gob2", "gob1"],
+	"Нәрін": ["narin"], "Күзетші": ["elf"], "Қарт": ["qart0", "qart1"], "Сәуле": ["saule0", "saule1", "saule2"]}
 const SLOW := {"Ұлан": 1.25, "Албасты": 1.3, "Тоқпақ": 1.12}          # байсалды сөйлейді
 ## x күлкі, y мұң, z қабағы (+ түюлі, - таңданған)
 const MOOD := {
