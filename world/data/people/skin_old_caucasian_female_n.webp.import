@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wsrooq5hvthx"
-path.bptc="res://.godot/imported/skin_old_caucasian_female_n.webp-cb8716b2607e2efbf7c3fcae8f81480c.bptc.ctex"
+path.s3tc="res://.godot/imported/skin_old_caucasian_female_n.webp-cb8716b2607e2efbf7c3fcae8f81480c.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,15 +12,15 @@ metadata={
 [deps]
 
 source_file="res://world/data/people/skin_old_caucasian_female_n.webp"
-dest_files=["res://.godot/imported/skin_old_caucasian_female_n.webp-cb8716b2607e2efbf7c3fcae8f81480c.bptc.ctex"]
+dest_files=["res://.godot/imported/skin_old_caucasian_female_n.webp-cb8716b2607e2efbf7c3fcae8f81480c.s3tc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
