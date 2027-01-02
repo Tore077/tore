@@ -1170,6 +1170,7 @@ func _armed(p: Vector3, look: Vector3, lean := 0.0) -> WEren:
 	return m
 
 func root() -> void:
+	t.name2 = "Кіші балапан"          # қайта ойнағанда да аты қойылғанша аты жоқ
 	t.w.day.hour = 17.3
 	t.w.folk.shut = Vector3(-14152, -420, 40.0)
 	var e := _v2(NEST)
