@@ -1,0 +1,913 @@
+diff --git a/tools/make_world.py b/tools/make_world.py
+index 1ea5c1c..8ea7a7b 100644
+--- a/tools/make_world.py
++++ b/tools/make_world.py
+@@ -1,7 +1,8 @@
+ """Unreal картасының деректерін есептейді: жер бедері, жол, өзен, орман, тас, шөп.
+     python3 tools/make_world.py
+ Координат Godot-тағыдай: x оңға, y жоғары, z оңтүстікке қарай, өлшемі метр."""
+-import json, math, pathlib, struct
++import json, math, multiprocessing, os, pathlib, struct, sys, time
++os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
+ import numpy as np
+ from PIL import Image
+ OUT = pathlib.Path(__file__).parent.parent / "unreal/SongyAidahar/WorldData"
+@@ -9,6 +10,16 @@ S = 3.2                       # ойындағы аңғардан неше ес
+ RX, RZ, CZ = 108 * S, 142 * S, -8 * S
+ rng = np.random.default_rng(7)
+ 
++_job = None
++def _run(i): f, x, z, n = _job; return f(x[i:i + n], z[i:i + n]).astype("f4")
++def par(f, x, z, n=96):
++    """Үлкен торды процессор ядроларына бөліп есептейді."""
++    global _job
++    _job = (f, x, z, n)
++    with multiprocessing.get_context("fork").Pool(os.cpu_count()) as p: r = np.concatenate(p.map(_run, range(0, len(x), n), 1))
++    return r
++_t0 = time.time()
++def note(t): print(f"[{time.time() - _t0:5.1f} с] {t}", flush=True)
+ # ---------------------------------------------------------------- шу
+ def perlin(x, y, seed):
+     r = np.random.default_rng(seed); p = r.permutation(256); p = np.concatenate([p, p]); g = r.uniform(0, 2 * np.pi, 256)
+@@ -40,6 +51,13 @@ FLAT = [("start", 16, 7), ("ambush", 16, 5), ("cross", 14, 4), ("camp", 24, 10),
+ W = lambda *a: np.array(a, float) * S
+ TRAILS = [("start", "ambush"), ("ambush", "cross"), ("cross", W(-28, 44)), (W(-28, 44), "camp"), ("cross", W(34, 32)), (W(34, 32), "lake"), ("cross", W(2, 8)), (W(2, 8), "fire2"), ("fire2", "stones"), (W(2, 8), W(-34, -14)), (W(-34, -14), "hand"), ("fire2", "fire3"), ("fire3", "gate"), ("gate", "arena"), ("ambush", "auyl"), ("auyl", W(34, 32)), ("fire3", "grove"), ("fire3", "smith"), ("smith", "stones"), ("stones", "nest_ice"), (W(-34, -14), "nest_stone"), ("camp", "nest_wood")]
+ at = lambda q: P[q] if isinstance(q, str) else q
++# ---- Кәдімгі әлем: асудың оңтүстік жағы. Сиқыр жоқ, бірақ алуан түрлі өлкелер.
++P.update({k: np.array(v, float) for k, v in dict(pass_=(-60, 1080), village=(1010, 2520), castle=(735, 3050), elf=(-1330, 2700), dwarf=(-1490, 4660), gob=(1010, 4330), volcano=(1720, 4760), port=(-330, 6010), bones=(-560, 4330)).items()})
++ELF_R = 430.
++PASS = np.array([(0, 345), (-40, 600), (-130, 850), (-60, 1080), (40, 1350), (-60, 1700)], float)
++TRAILS += [(PASS[i], PASS[i + 1]) for i in range(5)]
++V2 = np.array
++ROADS = [(PASS[5], V2([520., 2030.])), (V2([520., 2030.]), "village"), ("village", V2([930., 2800.])), (V2([930., 2800.]), "castle"), (PASS[5], V2([-600., 2150.])), (V2([-600., 2150.]), V2([-960., 2560.])), (V2([-960., 2560.]), V2([-700., 3500.])), (V2([-700., 3500.]), "bones"), ("bones", V2([-1100., 4600.])), (V2([-1100., 4600.]), "dwarf"), ("bones", V2([-380., 5200.])), (V2([-380., 5200.]), "port"), (V2([930., 2800.]), V2([1060., 3600.])), (V2([1060., 3600.]), "gob")]
+ # Өзен: көлден шығып, тауға ҚАРАЙ ағады
+ RIVER = np.array([P["lake"] + (30, -44), P["lake"] + (58, -88), P["lake"] + (52, -150), P["lake"] + (86, -215), P["lake"] + (150, -270), P["lake"] + (205, -345), P["lake"] + (290, -400), P["lake"] + (372, -470)])
+ def smooth_line(pts, n):
+@@ -60,16 +78,57 @@ def river_dist(x, z):
+     return d
+ edge = lambda x, z: np.hypot(x / RX, (z - CZ) / RZ)
+ dist = lambda x, z, k: np.hypot(x - P[k][0], z - P[k][1])
++RIVER2 = smooth_line(np.array([(1250, 1650), (860, 1790), (520, 1900), (230, 2120), (150, 2330)], float), 90)
++RIVER3 = smooth_line(np.array([(130, 3880), (30, 4260), (120, 4750), (10, 5300), (110, 5850), (60, 6330), (60, 6600)], float), 120)
++FJORD = [((150, 2330), 120), ((40, 2620), 250), ((180, 3050), 350), ((70, 3480), 300), ((130, 3860), 130)]
++LV = 14.                       # фьорд суының деңгейі
++def fjord(x, z):
++    """Жағаға дейінгі қашықтық: теріс болса, судың ішінде."""
++    wx, wz = x + fbm(x, z, .0042, 3, 161) * 95, z + fbm(x, z, .0042, 3, 171) * 95; d = np.full(np.shape(x), 1e4)
++    for (a, ra), (b, rb) in zip(FJORD[:-1], FJORD[1:]):
++        a, b = np.array(a, float), np.array(b, float); v = b - a; t = np.clip(((wx - a[0]) * v[0] + (wz - a[1]) * v[1]) / (v @ v), 0, 1); d = np.minimum(d, np.hypot(wx - a[0] - v[0] * t, wz - a[1] - v[1] * t) - mix(ra, rb, t))
++    return d
++coast = lambda x: 6230 + perlin(x * .0016, x * 0 + 3.3, 181) * 330
++steppe = lambda x, z: ss(1000, 1850, z) * (1 - ss(2300, 3300, np.abs(x)))
++def road(x, z):
++    wx = x + fbm(x, z, .006, 2, 63) * 34; wz = z + fbm(x, z, .006, 2, 73) * 34; k = np.minimum(1, dist(x, z, "village") / 300); d = np.full(np.shape(x), 1e4)
++    for a, b in ROADS: d = np.minimum(d, seg_dist(mix(x, wx, k), mix(z, wz, k), at(a), at(b)))
++    return d
++FLAT2 = [("village", 95, 40, 110), ("castle", 62, 78, 46), ("dwarf", 62, 66, 50), ("gob", 75, 58, 80), ("port", 60, 9, 70), ("bones", 45, 52, 90)]
+ def raw(x, z):
+     e = edge(x, z); h = 9 + fbm(x, z, .0042, 4, 21) * 30 + fbm(x, z, .021, 3, 31) * 4.5
+     # Аңғар -> орманды етек -> биік таулар: алысырақ әрі биігірек, көз тоятын көлем
+     foot = ss(.9, 2.2, e) * (fbm(x, z, .0024, 5, 45) * 70 + 75)
+     peak = np.clip(eroded(x, z, .00052, 9, 41) * 1.55 - .10, 0, None) ** 1.15 * 1250
+-    return h + foot + ss(1.25, 4.4, e) * peak
++    st = steppe(x, z); pd = np.full(np.shape(x), 1e4)
++    for a, b in zip(PASS[:-1], PASS[1:]): pd = np.minimum(pd, seg_dist(x, z, a, b))
++    gorge = 1 - ss(35, 330, pd)                       # асу: тау арасындағы тар жол
++    low = 44 + np.clip(fbm(x, z, .00125, 5, 121) + .16, 0, 1) * 210 + fbm(x, z, .0055, 4, 131) * 15
++    r = np.hypot(x - P["dwarf"][0] + 560, z - P["dwarf"][1]); low = low + np.exp(-(r / 540) ** 2) * (430 + 620 * np.clip(eroded(x, z, .0011, 7, 191), 0, 1))
++    r = dist(x, z, "volcano"); rim = np.minimum(r, 118 + (118 - np.minimum(r, 118)) * .9); low = mix(low, 60., 1 - ss(700, 1250, r)) + 610 * np.clip(1 - rim / 1000, 0, 1) ** 2.1 * (1 + fbm(x, z, .008, 4, 201) * .16)
++    return mix(h + foot * (1 - gorge * .75) + ss(1.25, 4.4, e) * peak * (1 - gorge * .97), low, st)
++_lev = None
++def river2(x, z):
++    """Қашықтық пен су деңгейі. Кәдімгі өзен: басынан аяғына дейін төмен ағады."""
++    global _lev
++    if _lev is None: a = np.minimum.accumulate(raw(RIVER2[:, 0], RIVER2[:, 1]) - 5); _lev = (LV + (a - a[-1]) * np.linspace(1, 0, len(a)) + np.linspace(6, 0, len(a)), np.linspace(LV, 0, len(RIVER3)))
++    d = np.full(np.shape(x), 1e4); y = np.zeros(np.shape(x))
++    for R, l in ((RIVER2, _lev[0]), (RIVER3, _lev[1])):
++      for i in range(0, len(R) - 4, 4):
++        a, b = R[i], R[i + 4]; v = b - a; t = np.clip(((x - a[0]) * v[0] + (z - a[1]) * v[1]) / (v @ v), 0, 1); q = np.hypot(x - a[0] - v[0] * t, z - a[1] - v[1] * t); m = q < d
++        d = np.where(m, q, d); y = np.where(m, mix(l[i], l[i + 4], t), y)
++    return d, y
+ def height(x, z):
+     x, z = np.asarray(x, float), np.asarray(z, float); h = raw(x, z)
+     for k, r, y in FLAT:
+         d = dist(x, z, k); h = mix(y + fbm(x, z, .12, 2, 51) * .18, h, ss(r, r + 46, d))
++    if np.max(z) > 900:
++        d, y = river2(x, z); h = mix(np.minimum(h, y + 1.6 + d * .07), h, ss(24, 170, d)) - (1 - ss(8, 19, d)) * 4.2
++        f = fjord(x, z)                               # фьорд: тайыз жағалау, содан кейін терең
++        out = np.minimum(h, LV + 1.2 + np.clip(f, 0, None) * .13 + np.clip(f - 60, 0, None) * .35); h = np.where(f > 0, mix(out, h, ss(90, 330, f)), LV + 1.2 - ss(-4, 46, -f) * 6.5 - ss(40, 170, -f) * 62)
++        for k, r, y, e in FLAT2:
++            d = dist(x, z, k); h = mix(y + fbm(x, z, .03, 2, 53) * .4, h, ss(r, r + e, d))
++        c = coast(x); h = mix(h, np.minimum(h, 4 + np.clip(c - z, 0, None) * .11), ss(c - 330, c - 60, z)); h = mix(h, -34., ss(c - 30, c + 330, z))
+     a = dist(x, z, "arena"); door = np.where(z > P["arena"][1], 1 - ss(3.5, 9, np.abs(x - P["arena"][0])), 0)
+     h = h + ss(18, 26, a) * (1 - ss(30, 58, a)) * 13 * (1 - door)
+     h = h - (1 - ss(LAKE_R - 10, LAKE_R + 2, dist(x, z, "lake"))) * 3.0
+@@ -177,29 +236,43 @@ for i in range(3): s = Soup(); add_grid(s, "rock", lump(1, .55, 40 + i * 3, 26))
+ s = Soup(); [s.tri("rock", *f) for f in [np.array(q, float) for q in (((8, 19, 29), (12, 19, 29), (8, 21, 29)), ((12, 21, 31), (8, 21, 31), (12, 19, 31)), ((8, 19, 29), (8, 21, 31), (12, 19, 31)))]]; s.save(OUT / "calibration.glb")
+ 
+ # ---------------------------------------------------------------- жер торы
+-def axis(lo, hi, end0, end1, step=2.5, grow=1.04):
++def axis(lo, hi, end0, end1, far, step=2.5, grow=1.04):
+     mid = np.arange(lo, hi + .1, step); out = []
+     for sgn, start, end in ((-1, mid[0], end0), (1, mid[-1], end1)):
+         d, p, q = step, start, []
+-        while (p > end if sgn < 0 else p < end): d = min(d * grow, 34); p += sgn * d; q.append(p)
++        while (p > end if sgn < 0 else p < end): d = min(d * grow, 34 if abs(p) > far[sgn > 0] else 10); p += sgn * d; q.append(p)
+         out.append(q)
+-    a = np.array(out[0][::-1] + list(mid) + out[1]); n = (len(a) - 1) // 8 * 8 + 1; return a[:n]
+-xs = axis(-385, 385, -3300, 3300); zs = axis(-500, 440, -3500, 3400)
+-X, Z = np.meshgrid(xs, zs); Y = height(X, Z); dzdz, dydx = np.gradient(Y, zs, xs); N = np.stack([-dydx, np.ones_like(Y), -dzdz], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True)
+-nx, nz = (len(xs) - 1) // 8, (len(zs) - 1) // 8; terrain = []
+-for j in range(8):
+-    for i in range(8):
++    a = np.array(out[0][::-1] + list(mid) + out[1]); n = (len(a) - 1) // 12 * 12 + 1; return a[:n]
++xs = axis(-385, 385, -3500, 3500, (1700, 1700)); zs = axis(-500, 440, -3500, 7300, (520, 5300))
++X, Z = np.meshgrid(xs, zs); note('өсімдік дайын'); river2(np.zeros(1), np.zeros(1)); Y = par(height, X, Z, 24).astype(float); note('биіктік'); dzdz, dydx = np.gradient(Y, zs, xs); N = np.stack([-dydx, np.ones_like(Y), -dzdz], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True)
++nx, nz = (len(xs) - 1) // 12, (len(zs) - 1) // 12; terrain = []
++for p in (OUT / "land").glob("land_*.glb"): p.unlink()
++for p in (OUT / "town").glob("*.glb"): p.unlink()
++for p in (OUT / "scatter").glob("*.bin"): p.unlink()
++for j in range(12):
++    for i in range(12):
+         sl = np.s_[j * nz:(j + 1) * nz + 1, i * nx:(i + 1) * nx + 1]; w = nx + 1; k = (np.arange(nz)[:, None] * w + np.arange(nx)).ravel()
+         f = np.stack([k, k + w, k + 1, k + 1, k + w, k + w + 1], -1); v = np.stack([X[sl], Y[sl], Z[sl]], -1).reshape(-1, 3)
+-        name = f"land_{j}{i}"; glb(OUT / "land" / f"{name}.glb", [("ground", v, N[sl].reshape(-1, 3), v[:, [0, 2]] / 100, f)]); terrain.append(name)
++        name = f"land_{j:02d}_{i:02d}"; glb(OUT / "land" / f"{name}.glb", [("ground", v, N[sl].reshape(-1, 3), v[:, [0, 2]] / 100, f)]); terrain.append(name)
+ # Маска: R жол, G орман, B өзен мен көл жағасы
+-B0, B1, M = -1400., 1400., 2048
+-gx, gz = np.meshgrid((np.arange(M) + .5) / M * (B1 - B0) + B0, (np.arange(M) + .5) / M * (B1 - B0) + B0); grove = lambda x, z: fbm(x, z, .0075, 3, 77) + ss(.72, 1.0, edge(x, z)) * .3 - .05
+-r_ = 1 - ss(1.0, 3.4, trail(gx, gz)); plaza = np.zeros_like(r_)
+-for k, r in (("camp", 13), ("auyl", 14), ("cross", 6), ("smith", 8), ("arena", 12), ("start", 7), ("fire2", 5), ("fire3", 5)): plaza = np.maximum(plaza, (1 - ss(r * .5, r * 1.3, dist(gx, gz, k))) * .75)
+-g_ = np.clip(grove(gx, gz) * 2.2 + .35, 0, 1); b_ = np.maximum(1 - ss(4, 13, river_dist(gx, gz)), 1 - ss(LAKE_R, LAKE_R + 12, dist(gx, gz, "lake")))
+-Image.fromarray((np.stack([np.maximum(r_, plaza), g_, b_], -1) * 255).astype("u1")).save(OUT / "T_Mask.png")
+-Image.fromarray(np.clip((Y - Y.min()) / (Y.max() - Y.min()) * 65535, 0, 65535).astype("<u2")).save(OUT / "height_preview.png")
++MX, MZ, MS, M = 0., 2000., 8000., 4096
++ax = lambda c: (np.arange(M) + .5) / M * MS + c - MS / 2
++gx, gz = np.meshgrid(ax(MX), ax(MZ)); grove = lambda x, z: fbm(x, z, .0075, 3, 77) + ss(.72, 1.0, edge(x, z)) * .3 - .05
++note('жер бөліктері'); band = lambda f, z0, z1, d: par(lambda x, z: f(x, z) if z[0, 0] < z1 and z[-1, 0] > z0 else np.full(x.shape, d), gx, gz, 128)
++r_ = np.maximum(1 - ss(1.0, 3.8, band(trail, -700, 1800, 1e4)), 1 - ss(2.2, 6.0, band(road, 1500, 5200, 1e4))); plaza = np.zeros_like(r_)
++for k, r in (("camp", 13), ("auyl", 14), ("cross", 6), ("smith", 8), ("arena", 12), ("start", 7), ("fire2", 5), ("fire3", 5), ("village", 26), ("castle", 44), ("dwarf", 48), ("gob", 58), ("port", 36)): plaza = np.maximum(plaza, (1 - ss(r * .5, r * 1.3, dist(gx, gz, k))) * .75)
++wood = lambda x, z: np.maximum(1 - ss(ELF_R * .8, ELF_R * 1.5, dist(x, z, "elf") + fbm(x, z, .006, 3, 141) * 260), ss(.02, .24, fbm(x, z, .0030, 3, 151)) * .9) * steppe(x, z) * ss(780, 1300, dist(x, z, "volcano"))
++g_ = par(lambda x, z: mix(np.clip(grove(x, z) * 2.2 + .35, 0, 1), wood(x, z), steppe(x, z)), gx, gz, 128); b_ = np.maximum(1 - ss(4, 13, band(river_dist, -800, 200, 1e3)), 1 - ss(LAKE_R, LAKE_R + 12, dist(gx, gz, "lake")))
++# Егістік: ауыл айналасындағы жыртылған танаптар
++FIELDS = [(1240, 2330, 95, 60, .5), (1300, 2520, 80, 70, .2), (1180, 2740, 100, 55, -.3), (1010, 2300, 70, 55, .9), (1420, 2400, 55, 90, .4), (1380, 2700, 85, 60, .7)]
++def field(x, z):
++    f = np.zeros(np.shape(x))
++    for cx, cz, a, b, t in FIELDS:
++        u = (x - cx) * math.cos(t) + (z - cz) * math.sin(t); v = -(x - cx) * math.sin(t) + (z - cz) * math.cos(t); f = np.maximum(f, (1 - ss(a - 4, a, np.abs(u))) * (1 - ss(b - 4, b, np.abs(v))) * (.55 + .45 * np.sin(v * 1.5)))
++    return f
++a_ = par(field, gx, gz, 128); b_ = np.maximum(b_, par(lambda x, z: (1 - ss(620, 1180, dist(x, z, "volcano") + fbm(x, z, .004, 3, 211) * 330)) * steppe(x, z), gx, gz, 128)); note('маска')
++Image.fromarray((np.stack([np.maximum(r_, plaza), g_, b_, a_], -1) * 255).astype("u1"), "RGBA").save(OUT / "T_Mask.png")
++(OUT / "height_preview.png").unlink(missing_ok=True)
+ # Өзен таспасы мен көл беті
+ L = np.r_[0, np.cumsum(np.hypot(*np.diff(river, axis=0).T))]; T = np.gradient(river, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); W_ = np.stack([-T[:, 1], T[:, 0]], -1)
+ ry = np.maximum.accumulate(np.maximum(height(river[:, 0], river[:, 1]) + .9, .02)); v, uv, f = [], [], []
+@@ -212,7 +285,29 @@ A = np.linspace(0, 2 * np.pi, 97); v = [(P["lake"][0], .0, P["lake"][1])] + [(P[
+ glb(OUT / "land" / "lake.glb", [("water", v, np.tile([0, 1, 0], (len(v), 1)), [(q[0] / 40, q[2] / 40) for q in v], [(0, i + 1, i) for i in range(1, 97)])])
+ 
+ # ---------------------------------------------------------------- шашу
+-free = lambda x, z: np.minimum.reduce([trail(x, z) - 4.5, river_dist(x, z) - 9] + [dist(x, z, k) - r - 2 for k, r, _ in FLAT])
++# Кәдімгі өзендер, фьорд, теңіз, лава
++def ribbon(name, R, y, w, mat, k=10):
++    L = np.r_[0, np.cumsum(np.hypot(*np.diff(R, axis=0).T))]; T = np.gradient(R, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); N_ = np.stack([-T[:, 1], T[:, 0]], -1); v, uv, f = [], [], []
++    for i in range(len(R)):
++        for j in range(5): q = R[i] + N_[i] * (j / 4 - .5) * (w if np.isscalar(w) else w[i]); v.append((q[0], y[i] if np.ndim(y[i]) == 0 else y[i][j], q[1])); uv.append((j / 4 * 3, L[i] / k))
++    for i in range(len(R) - 1):
++        for j in range(4): a = i * 5 + j; f += [(a, a + 1, a + 5), (a + 1, a + 6, a + 5)]
++    return (mat, v, np.tile([0, 1, 0], (len(v), 1)), uv, f)
++river2(np.zeros(1), np.zeros(1))
++def join(ps): o = 0; V_, N_, U_, F_ = [], [], [], []; [(V_.extend(p[1]), N_.extend(p[2]), U_.extend(p[3]), F_.extend([(a + o, b + o, c + o) for a, b, c in p[4]])) or None for p in ps for o in [len(V_)]]; return [(ps[0][0], V_, N_, U_, F_)]
++glb(OUT / "land" / "river2.glb", join([ribbon("a", RIVER2, _lev[0], 36, "water"), ribbon("b", RIVER3, _lev[1], 40, "water")]))
++def sheet(name, x0, x1, z0, z1, y, n):
++    a, b = np.meshgrid(np.linspace(x0, x1, n + 1), np.linspace(z0, z1, n + 1)); v = np.stack([a, a * 0 + y, b], -1).reshape(-1, 3); k = (np.arange(n)[:, None] * (n + 1) + np.arange(n)).ravel(); glb(OUT / "land" / name, [("water", v, np.tile([0, 1, 0], (len(v), 1)), v[:, [0, 2]] / 40, np.stack([k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2], -1))])
++sheet("fjord.glb", -560, 760, 2130, 4080, LV, 24); sheet("sea.glb", -9000, 9000, 5880, 16000, 0., 24)
++(OUT / "land" / "salt.glb").unlink(missing_ok=True); vc = P["volcano"]; lava = []
++for a0, n in ((2.6, 70), (3.6, 80), (1.7, 60)):
++    q = [vc + np.array([math.cos(a0), math.sin(a0)]) * 112]; a = a0
++    for i in range(n): a += rng.normal(0, .16) - (a - a0) * .12; q.append(q[-1] + np.array([math.cos(a), math.sin(a)]) * 11)
++    q = np.array(q); w = np.linspace(9, 24, len(q)); T = np.gradient(q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); M_ = np.stack([-T[:, 1], T[:, 0]], -1); y = np.stack([height(q[:, 0] + M_[:, 0] * w * (j / 4 - .5), q[:, 1] + M_[:, 1] * w * (j / 4 - .5)) + (1.1 if 0 < j < 4 else .1) for j in range(5)], -1); lava.append(ribbon("l", q, list(y), w, "lava", 14))
++ring = [(vc[0], height(*vc[:, None])[0] + 46, vc[1])] + [(vc[0] + math.cos(a) * 116, height(*vc[:, None])[0] + 46, vc[1] + math.sin(a) * 116) for a in A]; lava.append(("lava", ring, np.tile([0, 1, 0], (len(ring), 1)), [(q[0] / 14, q[2] / 14) for q in ring], [(0, i + 1, i) for i in range(1, 97)]))
++glb(OUT / "land" / "lava.glb", join(lava))
++
++free = lambda x, z: np.minimum.reduce([dist(x, z, "pass_") * 0 + np.where(z > 330, trail(x, z) - 14, 99), trail(x, z) - 4.5, river_dist(x, z) - 9] + [dist(x, z, k) - r - 2 for k, r, _ in FLAT])
+ def scatter(n, box, keep):
+     x, z = rng.uniform(box[0], box[1], n), rng.uniform(box[2], box[3], n); m = keep(x, z); return x[m], z[m]
+ def rows(x, z, s0, s1, sink=0., tall=1.12):
+@@ -220,8 +315,8 @@ def rows(x, z, s0, s1, sink=0., tall=1.12):
+ bank = {}
+ def put(name, r):
+     (OUT / "scatter").mkdir(exist_ok=True); (OUT / "scatter" / f"{name}.bin").write_bytes(r.tobytes()); bank[name] = len(r)
+-big = (-1150, 1150, -1350, 1250)
+-x, z = scatter(150000, big, lambda x, z: (free(x, z) > 1) & (grove(x, z) + rng.uniform(-.14, .1, len(x)) > .03) & (slope(x, z) < .95) & (height(x, z) < 250 + rng.normal(0, 25, len(x)))); sel = rng.permutation(len(x))[:30000]; x, z = x[sel], z[sel]
++big = (-1250, 1250, -1350, 1500)
++x, z = scatter(150000, big, lambda x, z: (free(x, z) > 1) & (grove(x, z) + rng.uniform(-.14, .1, len(x)) > .03) & (slope(x, z) < .95) & (height(x, z) < 250 + rng.normal(0, 25, len(x))) & (steppe(x, z) < .3)); sel = rng.permutation(len(x))[:30000]; x, z = x[sel], z[sel]
+ for i in range(3): put(f"pine_{i}", rows(x[i::3], z[i::3], .65, 1.4, .3, 1.2))
+ x, z = scatter(9000, big, lambda x, z: (edge(x, z) < 1.2) & (free(x, z) > 3)); sel = rng.permutation(len(x))[:900]; x, z = x[sel], z[sel]
+ for i in range(3): q = rows(x[i::3], z[i::3], .5, 3.2, .2); q[:, 5] *= .75; put(f"rock_{i}", q)
+@@ -239,8 +334,196 @@ for i in range(16): a = i * 2.4; r = 90 + i * 17; q = (math.cos(a) * r * .8, mat
+ isles = np.array(isles, "<f4"); put("isle_0", isles[::2]); put("isle_1", isles[1::2]); q = isles.copy(); q[:, 1] += 1.2 * q[:, 5]; q[:, 4] *= .55; q[:, 5] = q[:, 4]; put("bloom_isle", q)
+ flock = P["cross"] + rng.normal(0, 9, (26, 2)); put("sheep", rows(flock[:, 0], flock[:, 1], .9, 1.1))
+ 
++# ================================================================ Кәдімгі әлемнің ғимараттары
++def box(s, m, c, z, yaw=0., taper=1.):
++    c = np.array(c, float); hx, hy, hz = (q / 2 for q in z); C, D = math.cos(yaw), math.sin(yaw)
++    p = [c + (x * C * k + w * D * k, y, -x * D * k + w * C * k) for y, k in ((-hy, 1), (hy, taper)) for x, w in ((-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz))]
++    for a, b, e, d in ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)): s.tri(m, p[a], p[e], p[b]); s.tri(m, p[a], p[d], p[e])
++def roof(s, m, c, w, h, l, over=.35):
++    c = np.array(c, float); a, b = w / 2 + over, l / 2 + over; k = .16
++    for sx in (-1, 1):
++        q = [c + (sx * a, -h * over / (w / 2), -b), c + (sx * a, -h * over / (w / 2), b), c + (0, h, b), c + (0, h, -b)]; u = np.array([0, k, 0])
++        for f in ((q[0], q[1], q[2], q[3]), (q[0] + u, q[1] + u, q[2] + u, q[3] + u)): s.tri(m, f[0], f[1], f[2]); s.tri(m, f[0], f[2], f[3])
++        for g, e in ((0, 1), (1, 2), (3, 0)): s.tri(m, q[g], q[e], q[e] + u); s.tri(m, q[g], q[e] + u, q[g] + u)
++def gable(s, m, c, w, h, z): c = np.array(c, float); [s.tri(m, c + (-w / 2, 0, e), c + (w / 2, 0, e), c + (0, h, e)) for e in (-z / 2, z / 2)]
++def dome(s, m, c, r, tall=1.15, n=20, point=.18):
++    th = np.linspace(0, math.pi / 2, 9); g = np.array([[(r * math.cos(t) * math.cos(p), r * tall * (math.sin(t) + point * max(0, math.sin(t) - .75) * 4 * .25), r * math.cos(t) * math.sin(p)) for p in np.linspace(0, 2 * math.pi, n + 1)] for t in th]); add_grid(s, m, g, c)
++def arch(s, m, c, w, h, d, ow, oh):
++    """Қақпа: биік қабырға ішіндегі сүйір арка."""
++    x, y, z = c; sw = (w - ow) / 2; [box(s, m, (x + e * (ow + sw) / 2, y + h / 2, z), (sw, h, d)) for e in (-1, 1)]; P0 = [(-ow / 2, oh * .62)] + [(math.copysign(ow / 2 * math.cos(t) ** .8, -1) if t < 1.57 else 0, oh * (.62 + .38 * math.sin(t))) for t in np.linspace(.2, 1.57, 6)]
++    P1 = P0 + [(-q[0], q[1]) for q in P0[::-1][1:]]
++    for e in (-d / 2, d / 2):
++        for a, b in zip(P1[:-1], P1[1:]): s.tri(m, (x + a[0], y + a[1], z + e), (x + b[0], y + b[1], z + e), (x + b[0], y + h, z + e)); s.tri(m, (x + a[0], y + a[1], z + e), (x + b[0], y + h, z + e), (x + a[0], y + h, z + e))
++    for a, b in zip(P1[:-1], P1[1:]): s.tri(m, (x + a[0], y + a[1], z - d / 2), (x + a[0], y + a[1], z + d / 2), (x + b[0], y + b[1], z + d / 2)); s.tri(m, (x + a[0], y + a[1], z - d / 2), (x + b[0], y + b[1], z + d / 2), (x + b[0], y + b[1], z - d / 2))
++    box(s, m, (x, y + h + .1, z), (w, .3, d))
++def teeth(s, m, c, w, d, n, h=.9):
++    for i in range(n): box(s, m, (c[0] - w / 2 + (i + .5) * w / n, c[1] + h / 2, c[2]), (w / n * .55, h, d))
++note('тылсым жақ шашылды'); TOWN = {}
++def model(name):
++    def wrap(fn): s = Soup(); fn(s); s.save(OUT / "town" / f"{name}.glb"); TOWN[name] = 1; return fn
++    return wrap
++
++def cone_roof(s, m, x, y, z, r, h, n=16): tube(s, m, [(x, y, z), (x, y + h * .5, z), (x, y + h, z)], r, .05, n)
++def rtower(s, x, z, y0, h, r, cap=True, m="c_stone"):
++    tube(s, m, [(x, y0, z), (x, h * .5, z), (x, h, z)], r * 1.12, r, 18); tube(s, m, [(x, h, z), (x, h + 1.6, z)], r * 1.18, r * 1.18, 18); [box(s, m, (x + math.cos(a) * r * 1.1, h + 2.2, z + math.sin(a) * r * 1.1), (r * .3, 1.3, r * .3), -a) for a in np.linspace(0, 6.283, 10, endpoint=False)]; [box(s, "t_warm", (x + math.cos(a) * r * 1.01, q, z + math.sin(a) * r * 1.01), (.5, 1.5, .5), -a) for a, q in zip(np.linspace(.4, 6.6, 6), np.linspace(h * .35, h * .9, 6))]
++    if cap: cone_roof(s, "c_slate", x, h + 1.2, z, r * 1.2, r * 2.7); tube(s, "t_iron", [(x, h + r * 2.6, z), (x, h + r * 3.6, z)], .08, .05, 5); s.tri("t_red", (x, h + r * 3.6, z), (x, h + r * 3.1, z), (x + r * .8, h + r * 3.3, z + .3))
++def curtain(s, a, b, y0, h, w=2.6, m="c_stone"):
++    a, b = np.array(a, float), np.array(b, float); c = (a + b) / 2; L = np.hypot(*(b - a)); yaw = -math.atan2(b[1] - a[1], b[0] - a[0]); box(s, m, (c[0], (h + y0) / 2, c[1]), (L, h - y0, w), yaw); n = max(2, int(L / 2.6)); o = np.array([math.sin(-yaw), -math.cos(-yaw)]) * -(w / 2 - .3)
++    for i in range(n): q = a + (b - a) * (i + .5) / n; [box(s, m, (q[0] + e * o[0], h + .7, q[1] + e * o[1]), (1.35, 1.4, .6), yaw) for e in (-1, 1)]
++@model("qamal")      # фьорд жарындағы тас қамал
++def _(s):
++    R = [(46, 0), (34, 33), (2, 46), (-32, 34), (-46, 2), (-34, -32), (0, -45), (33, -33)]
++    for i, q in enumerate(R):
++        if i: curtain(s, q, R[(i + 1) % 8], -34, 15)
++        rtower(s, *q, -36, 22 + (i % 3) * 4, 5.2 if i % 2 else 6.2)
++    a, b = np.array(R[0], float), np.array(R[1], float); m = (a + b) / 2; curtain(s, a, m - (b - a) * .14, -34, 15); curtain(s, m + (b - a) * .14, b, -34, 15); box(s, "c_stone", (m[0], 14.5, m[1]), (11, 9, 5), 1.22); [rtower(s, m[0] + (b - a)[0] * e, m[1] + (b - a)[1] * e, -34, 21, 3.1) for e in (-.19, .19)]; box(s, "t_dark", (m[0] - .2, 5, m[1]), (7, 10, 4), 1.22)
++    box(s, "c_stone", (-8, 17, -4), (30, 34, 22)); teeth(s, "c_stone", (-8, 34, 7.4), 30, 1, 11, 1.8); teeth(s, "c_stone", (-8, 34, -15.4), 30, 1, 11, 1.8); [rtower(s, -8 + a * 15, -4 + b * 11, 0, 40 + (a + b) * 4, 4.0) for a in (-1, 1) for b in (-1, 1)]; rtower(s, -8, -4, 30, 66, 6.4); [box(s, "t_warm", (-8 + x, y, 7.1), (1.3, 3.2, .3)) for x in (-9, -4.5, 0, 4.5, 9) for y in (12, 21, 28)]
++    box(s, "c_stone", (20, 5, -14), (18, 10, 11)); roof(s, "c_slate", (20, 10, -14), 18, 9, 11); gable(s, "c_stone", (20, 10, -14), 18, 9, 11); box(s, "c_stone", (12, 5, 20), (11, 10, 20)); s2 = Soup(); roof(s, "c_slate", (12, 10, 20), 11, 7, 20); gable(s, "c_stone", (12, 10, 20), 11, 7, 20); [box(s, "t_warm", (x, 5, z), (1, 2.4, .4)) for x, z in ((15, -8.4), (24, -8.4), (9, 30.1), (15, 30.1))]
++def halfhouse(s, w, h, l, roofc, floors=2):
++    box(s, "c_stone", (0, .6, 0), (w + .3, 1.5, l + .3)); box(s, "c_plaster", (0, 1.2 + h / 2, 0), (w, h, l)); box(s, "c_plaster", (0, 1.2 + h * .75, 0), (w + .7, h * .5, l + .7)); gable(s, "c_plaster", (0, 1.2 + h, 0), w + .5, w * .78, l + .5); roof(s, roofc, (0, 1.2 + h, 0), w + .6, w * .8, l + .8, .55)
++    for z in (-l / 2 - .38, l / 2 + .38):
++        [box(s, "c_beam", (x, 1.2 + h * .75, z), (.22, h * .5, .12)) for x in np.linspace(-w / 2 - .2, w / 2 + .2, 5)]; [box(s, "c_beam", (0, y, z), (w + .7, .24, .12)) for y in (1.2 + h * .5, 1.2 + h)]; tube(s, "c_beam", [(-w * .4, 1.2 + h * .52, z), (-w * .16, 1.2 + h * .98, z)], .09, .09, 4); tube(s, "c_beam", [(w * .4, 1.2 + h * .52, z), (w * .16, 1.2 + h * .98, z)], .09, .09, 4); box(s, "t_warm", (0, 1.2 + h * .76, z), (1.1, 1.2, .14)); box(s, "t_warm", (0, 1.2 + h * 1.35, z * .985), (.7, .9, .14))
++    for x in (-w / 2 - .38, w / 2 + .38): [box(s, "c_beam", (x, 1.2 + h * .75, z), (.12, h * .5, .22)) for z in np.linspace(-l / 2, l / 2, 5)]; [box(s, "t_warm", (x, 1.2 + h * .76, z), (.14, 1.1, 1.0)) for z in (-l * .25, l * .25)]
++    box(s, "c_beam", (w * .24, 2.0, l / 2 + .02), (1.25, 2.3, .2)); box(s, "c_stone", (w * .28, 1.2 + h + w * .55, -l * .2), (1.1, w * .9, 1.1))
++@model("uy")         # ауыл үйі
++def _(s): halfhouse(s, 7, 5.2, 9, "c_slate")
++@model("uy2")
++def _(s): halfhouse(s, 6.2, 5.6, 7.4, "c_tilered"); box(s, "c_stone", (5.2, 1.6, 0), (3.6, 3.2, 5)); roof(s, "c_tilered", (5.2, 3.2, 0), 3.6, 1.5, 5)
++@model("dirmen")     # жел диірмені
++def _(s):
++    tube(s, "c_stone", [(0, -.4, 0), (0, 6, 0)], 4.6, 3.9, 14); tube(s, "c_plaster", [(0, 6, 0), (0, 13, 0)], 3.9, 3.0, 14); cone_roof(s, "c_slate", 0, 13, 0, 3.6, 4.6); tube(s, "c_beam", [(0, 13, 2), (0, 13.1, 4.6)], .3, .25, 8); box(s, "c_beam", (0, 1.4, 4.35), (1.5, 2.8, .3)); [box(s, "t_warm", (0, y, 3.75 - (y - 6) * .12), (.8, 1.1, .3)) for y in (7, 10)]
++    for i in range(4):
++        a = i * math.pi / 2 + .5; u = np.array([math.cos(a), math.sin(a), 0]); v = np.array([-math.sin(a), math.cos(a), 0]); o = np.array([0, 13.1, 4.5]); tube(s, "c_beam", [o, o + u * 9.4], .13, .08, 5); q = [o + u * 2 + v * .1, o + u * 9.2 + v * .1, o + u * 9.2 + v * 1.9, o + u * 2 + v * 1.9]; s.tri("t_sail", q[0], q[1], q[2]); s.tri("t_sail", q[0], q[2], q[3])
++@model("pishen")     # пішен маясы
++def _(s): v = lump(1.9, .16, 201, 22, (1, 1.05, 1)); v[..., 1] = np.maximum(v[..., 1], -.1); add_grid(s, "t_straw", v)
++@model("sharbaq")    # қоршау бөлігі, 4 м
++def _(s): [tube(s, "t_log", [(x, -.3, 0), (x, 1.15, 0)], .07, .06, 6) for x in (-2, 0, 2)]; [tube(s, "t_log", [(-2.1, y, .07), (2.1, y + .04, .07)], .05, .045, 5) for y in (.45, .9)]
++@model("qudyq")
++def _(s): tube(s, "c_stone", [(0, -.2, 0), (0, .85, 0)], .95, .9, 14); [tube(s, "t_log", [(x, 0, 0), (x, 2.3, 0)], .09, .08, 6) for x in (-1, 1)]; roof(s, "c_slate", (0, 2.2, 0), 1.8, .9, 2.2, .2)
++@model("qaiyq")      # желкенді қайық
++def _(s):
++    n = 15; H = [[(math.sin(t * math.pi) ** .7 * w * 1.9, -1.0 + h * 2.3 + (abs(t - .5) * 2) ** 3 * 2.2 * h, (t - .5) * 15) for w, h in ((-1, 1), (-.82, .45), (-.3, .05), (.3, .05), (.82, .45), (1, 1))] for t in np.linspace(.001, .999, n)]; add_grid(s, "c_beam", np.array(H)); [box(s, "t_plank", (0, .35, z), (2.6, .1, .5)) for z in np.linspace(-5, 5, 8)]
++    tube(s, "t_log", [(0, -.4, .4), (0, 11, .4)], .17, .1, 7); tube(s, "t_log", [(-3.6, 9.6, .5), (3.6, 9.6, .5)], .1, .1, 6); g = np.array([[(x * (1 + .06 * math.sin(y * 3)), 9.5 - y * 6.4, .6 + math.sin(y * math.pi) * 1.5 * (1 - (x / 4.5) ** 2)) for x in np.linspace(-3.4, 3.4, 7)] for y in np.linspace(0, 1, 7)]); add_grid(s, "t_sail", g)
++@model("piers")      # ағаш айлақ
++def _(s): [box(s, "t_plank", (0, 1.6, z), (4.4, .16, .92)) for z in np.arange(0, 44)]; [tube(s, "t_log", [(x, -8, z), (x, 2.5, z)], .2, .17, 7) for x in (-2.2, 2.2) for z in range(1, 44, 6)]
++@model("shamshyraq") # теңіз шамшырағы
++def _(s): tube(s, "c_stone", [(0, -6, 0), (0, 4, 0)], 9, 7.5, 18); tube(s, "c_plaster", [(0, 4, 0), (0, 22, 0), (0, 38, 0)], 5, 3.2, 20); [tube(s, "c_tilered", [(0, y, 0), (0, y + 3.4, 0)], 5.05 - y * .047, 4.9 - y * .047, 20) for y in (9, 19, 29)]; tube(s, "c_stone", [(0, 38, 0), (0, 39.4, 0)], 4.6, 4.6, 20); tube(s, "t_warm", [(0, 39.4, 0), (0, 43, 0)], 2.3, 2.3, 14); cone_roof(s, "c_slate", 0, 43, 0, 3.6, 4.4)
++@model("elf_agash")  # элфтердің алып ағашы, 90 м
++def _(s):
++    r = np.random.default_rng(400); tube(s, "e_bark", [(0, -3, 0), (.6, 16, .3), (-.8, 38, .6), (.5, 60, -.4), (0, 78, 0)], 6.2, 1.8, 18)
++    for i in range(9): a = i * .698 + .2; d = np.array([math.cos(a), 0, math.sin(a)]); tube(s, "e_bark", [d * 3 + (0, 13, 0), d * 7.5 + (0, 4.5, 0), d * 13 + (0, .8, 0), d * 21 + (0, -2.4, 0)], 2.6, .5, 9)
++    for i in range(15):
++        a = i * 2.4; y = 30 + i * 3.3; d = np.array([math.cos(a), 0, math.sin(a)]); L = 25 - i * .85; e = d * L + (0, y + 9, 0); tube(s, "e_bark", [(0, y, 0), d * L * .5 + (0, y + 3, 0), e], 1.5, .3, 8)
++        for _ in range(230): k = r.uniform(.45, 1.15); c = d * L * k + (0, y + 9 * k, 0) + r.normal(0, 1, 3) * (4.4, 2.5, 4.4); n = r.normal(0, 1, 3); n[1] += 1.2; n /= np.linalg.norm(n); u = np.cross(n, r.normal(0, 1, 3)); u /= np.linalg.norm(u); w = np.cross(n, u); g = r.uniform(.6, 1.25); t = (r.uniform(0, 1), 1); s.tri("e_leaf", c - u * g, c - w * g * .6, c + u * g, t, t, t); s.tri("e_leaf", c - u * g, c + u * g, c + w * g * .6, t, t, t)
++    for i in range(70): a = i * .23; y = 1 + i * .62; R = 7.2 - y * .06; box(s, "e_white", (math.cos(a) * R, y, math.sin(a) * R), (2.8, .22, 1.7), -a)
++    for y, R in ((20, 11), (33, 12.5), (45, 10)): tube(s, "e_white", [(0, y, 0), (0, y + .5, 0)], R, R, 28); [tube(s, "e_white", [(math.cos(a) * R, y, math.sin(a) * R), (math.cos(a) * R, y + 1.4, math.sin(a) * R)], .08, .08, 5) for a in np.linspace(0, 6.283, 26)]; [(tube(s, "e_white", [(math.cos(a) * (R - 3), y + .5, math.sin(a) * (R - 3)), (math.cos(a) * (R - 3), y + 3.6, math.sin(a) * (R - 3))], 2.0, 1.8, 12), cone_roof(s, "e_roof", math.cos(a) * (R - 3), y + 3.6, math.sin(a) * (R - 3), 2.7, 4.2, 12), box(s, "e_glow", (math.cos(a) * (R - 1), y + 2, math.sin(a) * (R - 1)), (.25, 1.6, .9), -a)) for a in np.linspace(.5, 6.2, 4)]
++@model("elf_munara") # элф мұнарасы
++def _(s):
++    tube(s, "e_white", [(0, -2, 0), (0, 12, 0), (0, 34, 0)], 4.6, 2.6, 18); [tube(s, "e_white", [(0, y, 0), (0, y + .7, 0)], w, w, 20) for y, w in ((12, 5.2), (23, 4.4), (34, 4.6))]; [tube(s, "e_white", [(math.cos(a) * 3.8, 34.7, math.sin(a) * 3.8), (math.cos(a) * 3.3, 40, math.sin(a) * 3.3)], .22, .2, 6) for a in np.linspace(0, 6.283, 8, endpoint=False)]; tube(s, "e_glow", [(0, 35, 0), (0, 39, 0)], .9, .5, 10); cone_roof(s, "e_roof", 0, 40, 0, 4.4, 15, 18); [box(s, "e_glow", (math.cos(a) * (4.35 - y * .055), y, math.sin(a) * (4.35 - y * .055)), (.4, 2.2, .7), -a) for a, y in zip(np.linspace(0, 9, 9), np.linspace(5, 31, 9))]; [tube(s, "e_white", [(math.cos(a) * 9, -1.5, math.sin(a) * 9), (math.cos(a) * 7.6, 7, math.sin(a) * 7.6), (math.cos(a) * 3.8, 12, math.sin(a) * 3.8)], .6, .35, 8) for a in np.linspace(.4, 6.683, 6, endpoint=False)]
++@model("elf_kopir")  # тал арасындағы аспалы көпір, 60 м
++def _(s): f = lambda z: -(1 - (z / 30) ** 2) * 4.5; [box(s, "e_white", (0, f(z), z), (2.3, .15, .95)) for z in np.arange(-30, 30.5)]; [tube(s, "e_white", [(x, f(z) + 1.25, z) for z in np.linspace(-30, 30, 16)], .07, .07, 5) for x in (-1.15, 1.15)]
++@model("gnom_qaqpa") # гномдардың тауға қашалған қақпасы
++def _(s):
++    box(s, "g_stone", (0, 34, -9), (118, 72, 18)); [box(s, "g_stone", (x, 28, 3), (7, 60, 8), taper=.86) for x in (-50, -30, 30, 50)]; [box(s, "g_gold", (x, y, 7.2), (7.3, 1.2, .6)) for x in (-50, -30, 30, 50) for y in (10, 30, 50)]; box(s, "g_stone", (0, 63, 2), (124, 9, 12)); box(s, "g_gold", (0, 60, 8.2), (120, 1.3, .5)); [box(s, "g_stone", (x, 70 + 6 * (1 - abs(x) / 60), 0), (11, 10 + 14 * (1 - abs(x) / 60), 12)) for x in range(-55, 56, 11)]
++    box(s, "t_dark", (0, 18, .4), (24, 36, .6)); box(s, "g_gold", (0, 37.5, 1.2), (30, 2.2, 1.6)); [box(s, "g_gold", (x, 18, 1.2), (2.2, 38, 1.6)) for x in (-14, 14)]; [box(s, "g_ember", (0, 3 + i * 5.4, .8), (18 - i * 1.6, .7, .3)) for i in range(7)]; [box(s, "g_stone", (0, .4 - i * .5, 10 + i * 3), (44 + i * 5, 1.4, 4)) for i in range(7)]
++    for e in (-1, 1):      # екі жақтағы алып гном патша мүсіндері
++        x = e * 21; box(s, "g_stone", (x, 5, 7), (13, 10, 13)); [box(s, "g_stone", (x + q * 2.6, 14, 7), (4.2, 9, 5)) for q in (-1, 1)]; box(s, "g_stone", (x, 24, 7), (12, 13, 8)); box(s, "g_stone", (x, 34.5, 7.4), (6.4, 7, 6.4)); box(s, "g_stone", (x, 28, 11.4), (6.2, 12, 1.8), taper=1.25); [box(s, "g_stone", (x + q * 7.6, 24, 8), (3.6, 12, 5)) for q in (-1, 1)]; tube(s, "g_stone", [(x, 10, 13), (x, 32, 13)], .8, .8, 8); box(s, "g_stone", (x, 12, 13), (7.5, 5, 4.5)); [box(s, "g_gold", (x + math.cos(a) * 3.3, 39.2, 7.4 + math.sin(a) * 3.3), (1.1, 2.8, 1.1), -a) for a in np.linspace(0, 6.283, 8, endpoint=False)]
++@model("gnom_korik") # гном көрігі
++def _(s): box(s, "g_stone", (0, 5, 0), (13, 10, 13), taper=.8); tube(s, "g_stone", [(0, 9, 0), (0, 25, 0)], 3.3, 2.3, 10); tube(s, "g_gold", [(0, 22, 0), (0, 23.4, 0)], 2.7, 2.7, 10); box(s, "g_ember", (0, 3, 5.9), (5, 4.6, 1)); [box(s, "g_stone", (x, 3, 7), (1.6, 7, 2)) for x in (-3.6, 3.6)]; tube(s, "g_ember", [(0, 25, 0), (0, 25.4, 0)], 2.0, 2.0, 10)
++@model("gnom_ustyn") # гном ұстыны, оты бар
++def _(s): box(s, "g_stone", (0, 1, 0), (4, 2.4, 4)); box(s, "g_stone", (0, 8, 0), (2.4, 13, 2.4), taper=.85); box(s, "g_stone", (0, 15, 0), (3.8, 1.8, 3.8)); add_grid(s, "g_ember", lump(1.3, .4, 410, 10, (1, 1.3, 1)), (0, 16.8, 0))
++@model("gob_munara") # гоблин мұнарасы
++def _(s):
++    r = np.random.default_rng(420)
++    for i in range(9): a = i * .698; c = np.array([math.cos(a), 0, math.sin(a)]); tube(s, "b_wood", [c * 5 + (0, -1, 0), c * 3.6 + (r.normal(0, .5), 9, r.normal(0, .5)), c * 4.4 + (0, 18 + r.uniform(0, 4), 0)], .5, .1, 6)
++    [tube(s, "b_wood", [(math.cos(a) * w, y, math.sin(a) * w) for a in np.linspace(0, 6.283, 13)], .22, .22, 5) for y, w in ((5, 4.4), (11, 3.9))]; tube(s, "b_wood", [(0, 11.4, 0), (0, 11.9, 0)], 4.8, 4.8, 9); cone_roof(s, "b_hide", 0, 15, 0, 5.4, 7.5, 9); [tube(s, "t_bone", [(math.cos(a) * 5, 12, math.sin(a) * 5), (math.cos(a) * 7.4, 14, math.sin(a) * 7.4), (math.cos(a) * 7.6, 17, math.sin(a) * 7.6)], .3, .03, 6) for a in np.linspace(.3, 6.58, 7, endpoint=False)]; add_grid(s, "g_ember", lump(.8, .4, 421, 9), (0, 13, 0))
++@model("gob_uy")
++def _(s): v = lump(3.4, .22, 430, 18, (1, .8, 1)); v[..., 1] = np.maximum(v[..., 1], -.2); add_grid(s, "b_hide", v); [tube(s, "t_bone", [(math.cos(a) * 3.4, 0, math.sin(a) * 3.4), (math.cos(a) * 3.3, 2.4, math.sin(a) * 3.3), (0, 3.9, 0)], .2, .08, 6) for a in np.linspace(0, 6.283, 7, endpoint=False)]; box(s, "t_dark", (0, .9, 3.2), (1.3, 1.9, .8)); tube(s, "b_wood", [(0, 2.4, 0), (.4, 6.4, 0)], .1, .05, 5)
++@model("gob_qazyq")  # үшкір қазық қоршау
++def _(s): r = np.random.default_rng(440); [tube(s, "b_wood", [(-5 + i * .85, -1, 0), (-5 + i * .85 + r.normal(0, .2), 3.6 + r.uniform(0, 1.8), r.normal(.7, .3)), (-5 + i * .85, 5.6 + r.uniform(0, 1.4), 1.2)], .36, .03, 6) for i in range(13)]; tube(s, "b_wood", [(-5.3, 2, .5), (5.4, 2.3, .5)], .2, .2, 5)
++@model("suiek")      # ертегідегі айдаһардың сүйегі
++def _(s):
++    for i in range(15):
++        z = -26 + i * 3.6; w = 6.5 * math.sin((i + 1.5) / 16.5 * math.pi) + 1.2
++        for e in (-1, 1):
++            if (i * 3 + e) % 7: tube(s, "t_bone", [(math.cos(a) * w * e, math.sin(a) * w * 1.25 - 1.5, z + math.sin(a) * 1.2) for a in np.linspace(.05, 1.5, 9 if (i + e) % 4 else 6)], .42, .24, 9)
++        add_grid(s, "t_bone", lump(.95, .3, 240 + i, 12, (1, .8, 1.5)), (0, w * 1.25 - 1.3, z + 1.2)); tube(s, "t_bone", [(0, w * 1.25 - .8, z + 1.2), (0, w * 1.25 + 1.4, z + .2)], .3, .04, 6)
++    tube(s, "t_bone", [(0, 1.5, -27), (3, .6, -36), (9, .1, -44), (18, -.3, -48)], .8, .1, 9); tube(s, "t_bone", [(0, 2.6, 27), (-1, 4.4, 33), (-2, 3.2, 39)], .9, .8, 10); add_grid(s, "t_bone", lump(3.6, .22, 260, 24, (1, .8, 1.15)), (-2, 2.6, 43)); tube(s, "t_bone", [(-2, 2.2, 45), (-2.2, 1.4, 50), (-2.4, .6, 54)], 2.5, 1.0, 12)
++    for e in (-1, 1): tube(s, "t_bone", [(-2 + e * 2, 4.6, 42), (-2 + e * 4, 7.6, 39), (-2 + e * 4.2, 9.8, 34.5)], .8, .07, 9); add_grid(s, "t_dark", lump(.95, .1, 270, 12), (-2 + e * 2.4, 3.3, 45.2)); tube(s, "t_bone", [(e * 5, 4, 14), (e * 15, 9, 10), (e * 27, 3, 16), (e * 36, -.6, 20)], .8, .15, 9); [tube(s, "t_bone", [(e * 15, 9, 10), (e * (20 + j * 5), 3.4, 2 - j * 5), (e * (24 + j * 6), -.6, -6 - j * 7)], .4, .08, 7) for j in range(3)]
++def leafy(seed, H, w, y0, n, trunk):
++    r = np.random.default_rng(seed); s = Soup(); tube(s, "leaf", [(0, -.6, 0), (.1, H * .5, .05), (0, H * .96, 0)], trunk, .04, 8)
++    for i in range(9): a = i * 2.4; y = mix(y0, H * .8, i / 9); tube(s, "leaf", [(0, y, 0), (math.cos(a) * w * .7, y + H * .1, math.sin(a) * w * .7)], trunk * .35, .02, 5)
++    for i in range(n):
++        u = r.uniform(0, 1); a = r.uniform(0, 6.283); k = w * (math.sin(math.pi * min(1, u * .92 + .1)) ** .7) * r.uniform(.35, 1.05); c = np.array([math.cos(a) * k, mix(y0, H * 1.03, u), math.sin(a) * k]); d = r.normal(0, 1, 3); d /= np.linalg.norm(d); e = np.cross(d, r.normal(0, 1, 3)); e /= np.linalg.norm(e); q = np.cross(d, e); g = r.uniform(.13, .23); t = (r.uniform(0, 1) * u, 1); s.tri("leaf", c - e * g, c - q * g * .7, c + e * g, t, t, t); s.tri("leaf", c - e * g, c + e * g, c + q * g * .7, t, t, t)
++    return s
++for i in range(2): leafy(300 + i, 17 + i * 3, 1.9, 2.2, 1300, .32).save(V / f"poplar_{i}.glb"); leafy(310 + i, 11 + i * 2, 2.7, 3.0, 1200, .19).save(V / f"birch_{i}.glb")
++tuft(82, 16, 1.0, .2).save(V / "wheat_0.glb")
++TM = dict(t_log=("rock", "6b5038", "3a2a1e", .25, 1.2, .9), t_plank=("rock", "7a5c40", "4b3728", .2, 1.4, .9), t_straw=("rock", "b39a5e", "7d673a", .9, 1.6, .95), t_bone=("rock", "d6cbb2", "9c8f76", .8, .4, .85), t_red=("flat", "7a2a22"), t_dark=("flat", "0d0b0a"), t_warm=("glow", "ffb45e"), t_iron=("metal", "4a4d52"), t_sail=("rock", "cfc4ab", "a89b80", .3, .9, .95),
++    c_stone=("rock", "87847c", "4d4b47", .8, .45, .9), c_slate=("rock", "4a5058", "2b3036", 1., .9, .7), c_plaster=("rock", "cdbfa3", "a8977a", .5, .6, .95), c_beam=("rock", "4a3423", "2a1c12", .3, 1.2, .9), c_tilered=("rock", "8a4a34", "5c2d20", .9, 1.1, .85),
++    e_bark=("rock", "6d6152", "3b342b", .5, .28, .95), e_leaf=("flat", "5b7436"), e_white=("rock", "d9dcd6", "aab0aa", .5, .4, .5), e_roof=("rock", "3f6d62", "28473f", .7, .8, .45), e_glow=("glow", "bff0d0"),
++    g_stone=("rock", "5d5a58", "302e2f", .8, .16, .85), g_gold=("metal", "b8873a"), g_ember=("glow", "ff6a1e"), b_wood=("rock", "3b2e27", "1c1512", .3, 1.0, .95), b_hide=("rock", "6b4a38", "38251c", .3, .7, .95))
++mats_town = {k: dict(kind="rock", tint=v[1], deep=v[2], snow=v[3], size=v[4], rough=v[5], glow=0.) if v[0] == "rock" else dict(kind="flat", tint=v[1], glow=.35 if v[0] == "glow" else 0., metal=.8 if v[0] == "metal" else 0.) for k, v in TM.items()}
++# ---------------------------------------------------------------- орналастыру
++note('ғимараттар'); town = {}
++def set_(n, x, z, yaw=0., k=1., y=None): town.setdefault(n, []).append((x, float(height(x, z)) if y is None else y, z, yaw, k, k))
++def around(c, r, t): return c[0] + r * math.cos(t), c[1] + r * math.sin(t)
++face = lambda x, z, tx, tz: math.degrees(math.atan2(tx - x, tz - z))      # модельдің алды +z
++r = np.random.default_rng(77); used = []
++def spot(x, z, gap): ok = all(math.hypot(x - a, z - b) > gap for a, b in used); used.append((x, z)) if ok else None; return ok
++one = lambda f, x, z: float(f(np.array([x]), np.array([z]))[0])
++vx, vz = P["village"]; set_("qamal", *P["castle"], 35, 1.0)
++for i in range(3000):                                                     # ауыл
++    a = r.uniform(0, 6.28); rr = r.uniform(18, 118); x, z = vx + math.cos(a) * rr * 1.1, vz + math.sin(a) * rr
++    if len(used) < 46 and one(road, x, z) > 8 and one(field, x, z) == 0 and spot(x, z, 15.5): set_("uy" if r.random() < .55 else "uy2", x, z, face(x, z, vx, vz) + r.normal(0, 14), r.uniform(.92, 1.15)); r.random() < .3 and set_("pishen", *around((x, z), 10, r.uniform(0, 6.28)), r.uniform(0, 360))
++set_("qudyq", vx + 3, vz + 3); [set_("dirmen", vx + a, vz + b, c, 1.1) for a, b, c in ((168, -120, 200), (205, 95, 160), (30, -165, 220))]
++for cx, cz, a, b, t in FIELDS:
++    for u, w, n, yaw in ((0, -b - 2, int(a / 2.1), 0), (0, b + 2, int(a / 2.1), 0), (-a - 2, 0, int(b / 2.1), 90)):
++        for i in range(n):
++            o = (-a if yaw == 0 else -b) + 2 + i * 4.2; lu, lw = (o, w) if yaw == 0 else (u, o)
++            if i % 9 != 4: set_("sharbaq", cx + lu * math.cos(t) - lw * math.sin(t), cz + lu * math.sin(t) + lw * math.cos(t), yaw - math.degrees(t))
++    for _ in range(4): lu, lw = r.uniform(-a, a) * .9, r.uniform(-b, b) * .9; set_("pishen", cx + lu * math.cos(t) - lw * math.sin(t), cz + lu * math.sin(t) + lw * math.cos(t), r.uniform(0, 360), r.uniform(.8, 1.2))
++# элфтер: алып ағаштар, мұнаралар, аспалы көпірлер
++ex, ez = P["elf"]; used = []; big_ = []
++for i in range(4000):
++    a = r.uniform(0, 6.28); rr = ELF_R * math.sqrt(r.uniform(.01, 1)); x, z = ex + math.cos(a) * rr, ez + math.sin(a) * rr
++    if len(used) < 40 and one(road, x, z) > 26 and spot(x, z, 58): big_.append((x, z)); set_("elf_agash", x, z, r.uniform(0, 360), r.uniform(.72, 1.18))
++n = 0
++for i, (x, z) in enumerate(big_):
++    for X2, Z2 in big_[i + 1:]:
++        d = math.hypot(X2 - x, Z2 - z)
++        if n < 26 and 58 < d < 76: y = (float(height(x, z)) + float(height(X2, Z2))) / 2 + 31; set_("elf_kopir", (x + X2) / 2, (z + Z2) / 2, face(x, z, X2, Z2), (d - 14) / 60, y); n += 1
++used = list(big_); [set_("elf_munara", x, z, r.uniform(0, 360), r.uniform(.8, 1.25)) for x, z in [(ex + math.cos(a) * q, ez + math.sin(a) * q) for a, q in zip(r.uniform(0, 6.28, 300), r.uniform(30, 330, 300))] if len(town.get("elf_munara", [])) < 13 and spot(x, z, 30)]
++# гномдар
++gx_, gz_ = P["dwarf"]; set_("gnom_qaqpa", gx_ - 52, gz_, 90, 1.25); [set_("gnom_ustyn", gx_ - 18 + i * 26, gz_ + e * 24, 90, 1.1) for i in range(5) for e in (-1, 1)]; [set_("gnom_korik", gx_ + a, gz_ + b, c, 1.2) for a, b, c in ((8, 56, 180), (44, 62, 200), (8, -56, 0), (44, -62, -20))]
++# гоблиндер: жанартау етегі
++hx, hz = P["gob"]; [set_("gob_qazyq", *around((hx, hz), 68, a), 90 - math.degrees(a), 1.05) for a in np.linspace(0, 6.283, 41)[:-1] if abs(a - 4.1) > .16]; [set_("gob_munara", *around((hx, hz), 60, a), r.uniform(0, 360), r.uniform(.9, 1.25)) for a in np.linspace(.3, 6.58, 7)[:-1]]; used = [(hx, hz)]
++for i in range(400): a = r.uniform(0, 6.28); x, z = around((hx, hz), r.uniform(12, 50), a); len(used) < 22 and spot(x, z, 11) and set_("gob_uy", x, z, face(x, z, hx, hz), r.uniform(.8, 1.3))
++set_("gob_munara", hx, hz, 0, 2.3)
++# теңіз айлағы
++qx, qz = P["port"]; used = [(qx, qz)]; cz_ = float(coast(np.array([qx]))[0])
++for i in range(900): a = r.uniform(0, 6.28); x, z = around((qx, qz), r.uniform(14, 66), a); len(used) < 20 and one(road, x, z) > 8 and height(np.array([x]), np.array([z]))[0] > 4 and spot(x, z, 15) and set_("uy2" if r.random() < .5 else "uy", x, z, face(x, z, qx, qz), r.uniform(.9, 1.1))
++[set_("piers", qx + a, cz_ - 34, 0, 1.6, 0.) for a in (-46, 0, 46)]; set_("shamshyraq", qx - 170, float(coast(np.array([qx - 170.]))[0]) - 30, 0, 1.5); [set_("qaiyq", qx + a, cz_ + b, c, 1.25, .3) for a, b, c in ((-34, 38, 10), (14, 30, -8), (60, 44, 5), (-140, 190, 60), (180, 260, 120), (-20, 330, 30))]; [set_("qaiyq", a, b, c, 1.0, LV + .2) for a, b, c in ((470, 2900, 40), (300, 2600, 100), (90, 3180, 10), (-120, 3420, 60))]
++set_("suiek", *P["bones"], 35, 1.5, float(height(*P["bones"])) - .6)
++LAMPS = [("qamal", 26, "ffb060", 9, 60, "orda"), ("elf_munara", 20, "a8f0c8", 5, 34, "dala"), ("gnom_korik", 6, "ff7a30", 8, 34, "dala"), ("gnom_ustyn", 19, "ff8a3a", 5, 26, "dala"), ("gob_munara", 13, "ff6a20", 5, 28, "orda"), ("shamshyraq", 62, "ffd890", 12, 80, "orda"), ("qudyq", 5, "ffb060", 5, 30, "orda")]
++for n, v in town.items(): put(n, np.array(v, "<f4"))
++note('қала мен ауыл')
++# ағаш, шөп, бидай
++low = (-2300, 2300, 1300, 6300); clear2 = lambda x, z, m: np.minimum.reduce([road(x, z) - m, river2(x, z)[0] - 24, fjord(x, z) - 7, coast(x) - 45 - z] + [dist(x, z, k) - rr - 4 for k, rr, _, _ in FLAT2]) > 0
++x, z = scatter(150000, low, lambda x, z: (steppe(x, z) > .4) & (rng.uniform(0, 1, len(x)) < wood(x, z) ** 1.3)); m = clear2(x, z, 6) & (field(x, z) == 0) & (slope(x, z) < .9); x, z = x[m], z[m]; e = dist(x, z, "elf") < ELF_R * 1.15; k = rng.uniform(0, 1, len(x)) < np.where(e, .05, .72)
++for i in range(3): q = rows(x[k][i::3][:6500], z[k][i::3][:6500], .7, 1.45, .3, 1.2); put(f"pine_{i}", np.r_[np.frombuffer((OUT / "scatter" / f"pine_{i}.bin").read_bytes(), "<f4").reshape(-1, 6), q])
++x, z = x[~k], z[~k]; note(f"орман {len(x)}")
++for i in range(2): put(f"birch_{i}", rows(x[i::2][:4500], z[i::2][:4500], .8, 1.6, .2, 1.2))
++t = rng.uniform(0, 6.28, 260); w = np.c_[vx + np.cos(t) * rng.uniform(40, 170, 260), vz + np.sin(t) * rng.uniform(30, 150, 260)]; g = np.array([(a[0], a[2]) for n in ("uy", "uy2", "dirmen") for a in town[n]]); w = w[(np.hypot(w[:, 0, None] - g[None, :, 0], w[:, 1, None] - g[None, :, 1]).min(1) > 9) & (field(w[:, 0], w[:, 1]) == 0) & (road(w[:, 0], w[:, 1]) > 6)]
++for i in range(2): put(f"poplar_{i}", rows(w[i::2, 0], w[i::2, 1], .7, 1.1, .2))
++x, z = scatter(60000, low, lambda x, z: steppe(x, z) > .5); m = clear2(x, z, 5); f = fjord(x, z); sh = (f > -34) & (f < 16) & (rng.uniform(0, 1, len(x)) < .55); a_ = dist(x, z, "volcano"); pick_ = np.r_[np.flatnonzero(m & (slope(x, z) > .25))[:1300], np.flatnonzero(sh)[:900], np.flatnonzero(m & (a_ < 900))[:700]]; x, z = x[pick_], z[pick_]
++for i in range(3): w = rows(x[i::3], z[i::3], .6, 4.2, .35); w[:, 5] *= .75; put(f"rock_{i}", np.r_[np.frombuffer((OUT / "scatter" / f"rock_{i}.bin").read_bytes(), "<f4").reshape(-1, 6), w])
++x, z = scatter(900000, low, lambda x, z: steppe(x, z) > .5); d = np.minimum.reduce([dist(x, z, k) - rr for k, rr, _, _ in FLAT2]); f = fjord(x, z); m = (np.minimum.reduce([np.maximum(d, 0), road(x, z), np.maximum(f, 0) * .8]) < 95) & (f > 9) & (dist(x, z, "volcano") > 1000) & (slope(x, z) < .8) & (z < coast(x) - 60); x, z = x[m], z[m]; m = (road(x, z) > 3.5) & (field(x, z) == 0) & (river2(x, z)[0] > 20) & (np.minimum(dist(x, z, "castle"), dist(x, z, "gob")) > 66) & (dist(x, z, "dwarf") > 60); x, z = x[m][:90000], z[m][:90000]; put("steppe_0", rows(x, z, .8, 1.9, .04))
++x, z = scatter(400000, (840, 1560, 2160, 2880), lambda x, z: field(x, z) > .5); x, z = x[:46000], z[:46000]; put("wheat_0", rows(x, z, .8, 1.15, .04))
++flock = P["village"] + (-190, -70) + rng.normal(0, 17, (70, 2)); w = rows(flock[:, 0], flock[:, 1], .9, 1.1); put("sheep", np.r_[np.frombuffer((OUT / "scatter/sheep.bin").read_bytes(), "<f4").reshape(-1, 6), w])
++fogs = [(float(PASS[i][0] + math.cos(j * 2.1) * 38), float(height(PASS[i][0], PASS[i][1])) + 4, float(PASS[i][1] + j * 60), 0., 3.2, 3.2) for i in range(1, 4) for j in range(4)]; put("cloud_2", np.array(fogs, "<f4"))
++
+ props = json.loads((OUT / "props/props.json").read_text()); props["props"].pop("camp_05", None)
+-zone_y = {k: float(height(*P[k])) for k in P}; zone_y["lake"] = 0.
++zone_y = {k: float(height(np.array([P[k][0]]), np.array([P[k][1]]))[0]) for k in P}; zone_y["lake"] = 0.
+ place = []
+ for n, p in props["props"].items():
+     z_ = p["zone"]
+@@ -254,9 +537,12 @@ place.append(dict(mesh="giant", at=[float(P["giant"][0]), zone_y["giant"] - 2, f
+ place.append(dict(mesh="griffin", at=[40., 120., 40.], basis=rot(40), scale=1.6, zone="sky"))
+ for k, o in (("cross", (3.2, 0)), ("fire2", (3.2, 0)), ("fire3", (3.2, 0)), ("auyl", (0, 0)), ("camp", (0, 0))): place.append(dict(mesh="campfire", at=[float(P[k][0] + o[0]), float(height(P[k][0] + o[0], P[k][1] + o[1])), float(P[k][1] + o[1])], basis=rot(0), scale=1., zone="fire")); props["lamps"].append(dict(zone=k, at=[o[0], 1.3, o[1]], color="ff9444", energy=4.5, reach=13))
+ lamps = [dict(at=[float(P[l["zone"]][0] + l["at"][0]), zone_y[l["zone"]] + l["at"][1], float(P[l["zone"]][1] + l["at"][2])], color=l["color"], energy=l["energy"], reach=l["reach"], zone=l["zone"]) for l in props["lamps"]]
+-world = dict(bounds=[B0, B1], terrain=terrain, scatter=bank, materials=props["materials"], place=place, lamps=lamps, start=[float(P["start"][0]), zone_y["start"], float(P["start"][1])], points={k: [float(v[0]), zone_y.get(k, 0), float(v[1])] for k, v in P.items()})
++props["materials"].update(mats_town)
++for n_, h_, c_, e_, k_, z_ in LAMPS:
++    for a in town.get(n_, []): lamps.append(dict(at=[a[0], a[1] + h_, a[2]], color=c_, energy=e_, reach=k_, zone=z_))
++world = dict(town=sorted(TOWN), bounds=[MX, MZ, MS], terrain=terrain, scatter=bank, materials=props["materials"], place=place, lamps=lamps, start_dala=[-20., float(height(np.array([-20.]), np.array([1900.]))[0]) + 60, 1900.], start=[float(P["start"][0]), zone_y["start"], float(P["start"][1])], points={k: [float(v[0]), zone_y.get(k, 0), float(v[1])] for k, v in P.items()})
+ (OUT / "world.json").write_text(json.dumps(world, indent=1, ensure_ascii=False))
+ print("жер", X.size, "нүкте, биіктік", round(float(Y.min())), "...", round(float(Y.max())), "м; дана:", bank, "; орналасқан нысан:", len(place), "шам:", len(lamps))
+ # Әр glb-дегі материалдардың реті: Unreal слоттарын дәл сәйкестендіру үшін
+ def slots_of(p): b = p.read_bytes(); n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n]); return [j["materials"][q["material"]]["name"] for q in j["meshes"][0]["primitives"]]
+-(OUT / "slots.json").write_text(json.dumps({p.stem: slots_of(p) for d in ("land", "veg", "props") for p in sorted((OUT / d).glob("*.glb")) if (d, p.stem) != ("props", "lake")}))
++(OUT / "slots.json").write_text(json.dumps({p.stem: slots_of(p) for d in ("land", "veg", "props", "town") for p in sorted((OUT / d).glob("*.glb")) if (d, p.stem) != ("props", "lake")}))
+diff --git a/tools/preview_unreal.gd b/tools/preview_unreal.gd
+index 8d07c47..3c3abfe 100644
+--- a/tools/preview_unreal.gd
++++ b/tools/preview_unreal.gd
+@@ -13,9 +13,9 @@ func mesh_of(p: String) -> Mesh:
+ 	if doc.append_from_file(ProjectSettings.globalize_path("res://") + D + p, st) != OK: push_error(p); return null
+ 	return st.get_meshes()[0].mesh.get_mesh()
+ const LAND := """shader_type spatial; uniform sampler2D mask; uniform sampler2D g : repeat_enable; uniform float winter; varying vec3 wp;
+-void vertex(){wp=VERTEX;} void fragment(){ vec4 m=texture(mask,(wp.xz+1400.)/2800.); if(abs(wp.x)>1400.||abs(wp.z)>1400.) m=vec4(0.,.5,0.,0.); vec3 n=(INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz; float b=texture(g,wp.xz*.013).r; float c=texture(g,wp.xz*.11).r;
+-float rk=smoothstep(.80,.64,n.y+(b-.5)*.2); vec3 a=mix(vec3(.24,.21,.05),vec3(.11,.155,.03),smoothstep(.35,.65,b)); a=mix(a,vec3(.055,.065,.03),m.g*.75)*(.75+.5*c); vec3 p=mix(vec3(.17,.125,.08),vec3(.10,.075,.05),c); vec3 r=mix(vec3(.10,.095,.09),vec3(.24,.23,.21),smoothstep(.3,.7,b*.5+c*.5));
+-float line=mix(330.,-50.,winter); float sn=smoothstep(line,line+190.,wp.y+(b-.5)*160.)*smoothstep(.42,.72,n.y); a=mix(mix(a,p,m.r*.9),r,rk); ALBEDO=mix(a,vec3(.74,.79,.86)*(.85+.2*b),sn*(1.-m.r*.6*winter)); ROUGHNESS=.95; }"""
++void vertex(){wp=VERTEX;} void fragment(){ vec4 m=texture(mask,(wp.xz-vec2(0.,2000.))/8000.+.5); if(abs(wp.x)>3950.||abs(wp.z-2000.)>3950.) m=vec4(0.,.5,0.,0.); vec3 n=(INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz; float b=texture(g,wp.xz*.013).r; float c=texture(g,wp.xz*.11).r;
++float rk=smoothstep(.80,.64,n.y+(b-.5)*.2); vec3 a=mix(vec3(.24,.21,.05),vec3(.13,.16,.035),smoothstep(.2,.85,b)); a=mix(a,vec3(.055,.065,.03),m.g*.75)*(.75+.5*c); float dr=smoothstep(1000.,1800.,wp.z); a=mix(a,mix(vec3(.25,.20,.10),vec3(.34,.28,.15),c),dr*mix(.9,.55,b)*(1.-m.g*.7)); a=mix(a,mix(vec3(.11,.07,.04),vec3(.42,.30,.10),m.a),clamp(m.a*2.2,0.,1.)); vec3 p=mix(vec3(.17,.125,.08),vec3(.10,.075,.05),c); vec3 r=mix(vec3(.10,.095,.09),vec3(.24,.23,.21),smoothstep(.3,.7,b*.5+c*.5));
++float line=mix(330.,-250.,winter); float sn=smoothstep(line,line+190.,wp.y+(b-.5)*160.)*smoothstep(.42,.72,n.y); a=mix(mix(a,p,m.r*.9),r,rk); ALBEDO=mix(a,vec3(.74,.79,.86)*(.85+.2*b),sn*(1.-m.r*.6*winter)); ROUGHNESS=.95; }"""
+ func _put(m: Mesh, mat, t: Transform3D) -> MeshInstance3D:
+ 	var n := MeshInstance3D.new()
+ 	n.mesh = m
+@@ -44,23 +44,29 @@ func _initialize() -> void:
+ 	lm.set_shader_parameter("mask", ImageTexture.create_from_image(Image.load_from_file(ProjectSettings.globalize_path("res://") + D + "T_Mask.png")))
+ 	for t in w.terrain: _put(mesh_of("land/%s.glb" % t), lm, Transform3D())
+ 	var wat = _std(Color("8297a6") if winter else Color("2d4a4c"), 0.0); wat.roughness = .1
+-	_put(mesh_of("land/lake.glb"), wat, Transform3D()); _put(mesh_of("land/river.glb"), wat, Transform3D())
++	_put(mesh_of("land/lake.glb"), wat, Transform3D()); _put(mesh_of("land/river.glb"), wat, Transform3D()); _put(mesh_of("land/river2.glb"), wat, Transform3D()); _put(mesh_of("land/salt.glb"), wat, Transform3D())
+ 	var skip := ["dry_0", "cloud_0", "cloud_1"] if not winter else ["cloud_0", "cloud_1", "grass_0", "grass_1", "flower_0", "crystal_0", "bloom_0", "bloom_1", "isle_0", "isle_1", "bloom_isle", "sheep"]
+-	var leaf := {"pine": Color("66757c") if winter else Color("2b3a20"), "rock": Color("7b7d80") if winter else Color("5b5850"), "dry": Color("a8966c"), "grass": Color("6d6a28"), "flower": Color("d9d2b0"), "crystal": Color("8fd0d6"), "bloom": Color("d9b8bd"), "cloud": Color("e8ecff"), "isle": Color("565a3c"), "sheep": Color("efe8da")}
++	var leaf := {"pine": Color("66757c") if winter else Color("2b3a20"), "rock": Color("7b7d80") if winter else Color("5b5850"), "dry": Color("a8966c"), "grass": Color("6d6a28"), "flower": Color("d9d2b0"), "crystal": Color("8fd0d6"), "bloom": Color("d9b8bd"), "cloud": Color("e8ecff"), "isle": Color("565a3c"), "sheep": Color("efe8da"), "steppe": Color("a88f52"), "wheat": Color("c9a24c"), "poplar": Color("4a5a2a"), "birch": Color("7d7430")}
+ 	var P: Dictionary = w.points
+ 	var v := func(k: String) -> Vector3: return Vector3(P[k][0], P[k][1], P[k][2])
+-	var shots := {"start": [v.call("start") + Vector3(8, 16, -8), v.call("cross") + Vector3(-60, 30, -400)], "lake": [v.call("lake") + Vector3(-80, 24, 62), v.call("lake") + Vector3(40, 10, -90)], "cross": [v.call("cross") + Vector3(-16, 5, 18), v.call("cross") + Vector3(3, 3, 0)], "above": [Vector3(-260, 210, 520), Vector3(60, 60, -500)], "gate": [v.call("gate") + Vector3(4, 4, 26), v.call("gate") + Vector3(0, 6, 0)], "auyl": [v.call("auyl") + Vector3(-22, 10, 26), v.call("auyl")], "giant": [v.call("hand") + Vector3(26, 6, 14), v.call("giant") + Vector3(6, 24, 0)]}
++	var shots := {"pass": [Vector3(-60, 0, 1500) + Vector3(0, 230, 0), Vector3(200, 0, 3200)], "village": [v.call("village") + Vector3(-150, 46, 130), v.call("village") + Vector3(60, 0, -20)], "city": [v.call("city") + Vector3(130, 95, -390), v.call("city") + Vector3(0, 0, 20)], "street": [v.call("village") + Vector3(-62, 6, 6), v.call("village") + Vector3(40, 3, 10)], "bones": [v.call("bones") + Vector3(62, 13, 52), v.call("bones") + Vector3(0, 6, 0)], "kumbez": [v.call("kumbez") + Vector3(34, 8, 52), v.call("kumbez") + Vector3(-6, 9, 0)], "saray": [v.call("saray") + Vector3(-60, 26, 66), v.call("saray")], "bridge": [v.call("bridge") + Vector3(-70, 22, 60), v.call("bridge") + Vector3(10, 0, 0)], "start": [v.call("start") + Vector3(8, 16, -8), v.call("cross") + Vector3(-60, 30, -400)], "lake": [v.call("lake") + Vector3(-80, 24, 62), v.call("lake") + Vector3(40, 10, -90)], "cross": [v.call("cross") + Vector3(-16, 5, 18), v.call("cross") + Vector3(3, 3, 0)], "above": [Vector3(-260, 210, 520), Vector3(60, 60, -500)], "gate": [v.call("gate") + Vector3(4, 4, 26), v.call("gate") + Vector3(0, 6, 0)], "auyl": [v.call("auyl") + Vector3(-22, 10, 26), v.call("auyl")], "giant": [v.call("hand") + Vector3(26, 6, 14), v.call("giant") + Vector3(6, 24, 0)]}
+ 	var eye: Vector3 = shots[arg("only").split(",")[0]][0]
+ 	for k in w.scatter:
+-		if k in skip: continue
++		if k in skip or k.begins_with("cloud"): continue
+ 		var kind: String = k.get_slice("_", 0); var raw := FileAccess.get_file_as_bytes(ProjectSettings.globalize_path("res://") + D + "scatter/%s.bin" % k).to_float32_array()
+-		var mm := MultiMesh.new(); mm.transform_format = 1; mm.mesh = mesh_of(("props/sheep.glb" if k == "sheep" else "veg/%s.glb" % ("bloom_0" if k == "bloom_isle" else k))); var keep := PackedInt32Array()
++		var mm := MultiMesh.new(); mm.transform_format = 1; mm.mesh = mesh_of({"sheep": "props/sheep.glb", "balbal": "props/arena_01.glb", "yurt": "props/auyl_01.glb", "bloom_isle": "veg/bloom_0.glb", "steppe_0": "veg/dry_0.glb"}.get(k, ("town/%s.glb" if k in w.town else "veg/%s.glb") % k)); var keep := PackedInt32Array()
+ 		for i in raw.size() / 6:
+ 			var far := Vector2(raw[i * 6] - eye.x, raw[i * 6 + 2] - eye.z).length()
+-			if far < {"pine": 220.0, "grass": 110.0, "dry": 130.0, "flower": 80.0}.get(kind, 9e9) or (kind == "pine" and i % 5 == 0): keep.append(i)
++			if far < {"steppe": 110.0, "wheat": 260.0, "poplar": 900.0, "birch": 700.0, "pine": 220.0, "grass": 110.0, "dry": 130.0, "flower": 80.0}.get(kind, 9e9) or (kind == "pine" and i % 5 == 0): keep.append(i)
+ 		mm.instance_count = keep.size()
+ 		for i in mm.instance_count: var o := keep[i] * 6; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, deg_to_rad(raw[o + 3])).scaled(Vector3(raw[o + 4], raw[o + 5], raw[o + 4])), Vector3(raw[o], raw[o + 1], raw[o + 2])))
+-		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = _std(leaf[kind], {"crystal": .5}.get(kind, 0.0)); r.add_child(n)
++		var n := MultiMeshInstance3D.new(); n.multimesh = mm; r.add_child(n)
++		if leaf.has(kind): n.material_override = _std(leaf[kind], {"crystal": .5}.get(kind, 0.0))
++		else:
++			var md: Mesh = mm.mesh.duplicate()
++			for i in md.get_surface_count():
++				var d: Dictionary = w.materials[md.surface_get_material(i).resource_name]; md.surface_set_material(i, _std(Color(d.get("tint", "b9b4aa")), d.get("glow", 0.0)))
++			mm.mesh = md
+ 	var hide := ["camp", "smith", "arena", "nest_ice", "nest_stone", "nest_wood", "auyl"] if not winter else []
+ 	for p in w.place:
+ 		if p.zone in hide and not (p.mesh == "auyl_01"): continue
+diff --git a/unreal/SongyAidahar/Config/DefaultEngine.ini b/unreal/SongyAidahar/Config/DefaultEngine.ini
+index 65da239..274aee2 100644
+--- a/unreal/SongyAidahar/Config/DefaultEngine.ini
++++ b/unreal/SongyAidahar/Config/DefaultEngine.ini
+@@ -1,5 +1,5 @@
+ [/Script/EngineSettings.GameMapsSettings]
+-EditorStartupMap=/Game/Maps/Tylsym.Tylsym
++EditorStartupMap=/Game/Maps/Dala.Dala
+ GameDefaultMap=/Game/Maps/Tylsym.Tylsym
+ 
+ [/Script/Engine.RendererSettings]
+diff --git a/unreal/SongyAidahar/Content/Python/build_map.py b/unreal/SongyAidahar/Content/Python/build_map.py
+index a96f025..98fd89f 100644
+--- a/unreal/SongyAidahar/Content/Python/build_map.py
++++ b/unreal/SongyAidahar/Content/Python/build_map.py
+@@ -1,7 +1,9 @@
+ """«Соңғы айдаһар» картасын құрады: бір жер, екі заман.
+ 
+     /Game/Maps/Tylsym  - Тылсым жайлау (бала кез, ғажайып заман)
+-    /Game/Maps/Angar   - Ұмытылған аңғар (мыңдаған жылдан кейін)
++    /Game/Maps/Dala    - сол әлемнің кәдімгі жағы: ауыл, егіс, хан ордасы
++    /Game/Maps/Angar   - бәрі мыңдаған жылдан кейін, қыста
++Үшеуі де бір үлкен жер: тылсым жайлаудан асу арқылы далаға ұшып өтуге болады.
+ 
+ Жоба алғаш ашылғанда өзі іске қосылады. Қайта құру үшін Output Log терезесінде
+ тізімді Cmd-ден Python-ға ауыстырып:  import build_map; build_map.main(True)
+@@ -19,6 +21,7 @@ ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+ DATA = os.path.join(ROOT, "WorldData")
+ GAME = "/Game/Aidahar"
+ TAG = "aidahar"
++VERSION = "2"
+ LOG = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "aidahar_log.txt")
+ EAL = unreal.EditorAssetLibrary
+ MEL = unreal.MaterialEditingLibrary
+@@ -151,8 +154,10 @@ class Mat:
+     def __init__(self, name, **props):
+         path = "%s/Materials/%s" % (GAME, name)
+         if EAL.does_asset_exist(path):
+-            EAL.delete_asset(path)
+-        self.m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, GAME + "/Materials", unreal.Material, unreal.MaterialFactoryNew())
++            self.m = EAL.load_asset(path)
++            MEL.delete_all_material_expressions(self.m)
++        else:
++            self.m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, GAME + "/Materials", unreal.Material, unreal.MaterialFactoryNew())
+         for k, v in props.items():
+             self.m.set_editor_property(k, v)
+         for k in ("used_with_instanced_static_meshes", "used_with_nanite"):
+@@ -203,8 +208,9 @@ class Mat:
+ def instance(name, parent, scalars=None, vectors=None):
+     path = "%s/Materials/%s" % (GAME, name)
+     if EAL.does_asset_exist(path):
+-        EAL.delete_asset(path)
+-    mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, GAME + "/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
++        mi = EAL.load_asset(path)
++    else:
++        mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, GAME + "/Materials", unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+     MEL.set_material_instance_parent(mi, parent)
+     for k, v in (scalars or {}).items():
+         MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
+@@ -216,7 +222,8 @@ def instance(name, parent, scalars=None, vectors=None):
+ 
+ def make_materials(world, space, mask):
+     lib = {}
+-    size = (world["bounds"][1] - world["bounds"][0]) * space.k
++    mid_x, mid_z, side = world["bounds"]
++    size = side * space.k
+     # Дүние орны -> маска: ойындағы x пен z осьтері Unreal-да қайда тұр
+     ax = unreal.LinearColor(*[space.m[r][0] / size * 1000.0 for r in range(3)], 0.0)
+     az = unreal.LinearColor(*[space.m[r][2] / size * 1000.0 for r in range(3)], 0.0)
+@@ -225,24 +232,28 @@ def make_materials(world, space, mask):
+     p, n = m.world(), m.node(unreal.MaterialExpressionVertexNormalWS)
+     tex = m.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name="Mask", texture=mask, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+     winter, vx, vz = m.scalar("Winter", 1.0), m.vector("AxisX", ax), m.vector("AxisZ", az)
++    ox, oz, gate = m.scalar("OffsetX", 0.5 - mid_x / side), m.scalar("OffsetZ", 0.5 - mid_z / side), m.scalar("SteppeStart", (1000.0 - mid_z) / side + 0.5)
+     head = NOISE + """
+ float3 p = P * 0.01; float3 N1 = normalize(N);
+-float2 uv = float2(dot(p, AX), dot(p, AZ)) * 0.1 + 0.5;
++float2 uv = float2(dot(p, AX), dot(p, AZ)) * 0.1 + float2(OX, OZ);
+ float4 m = Texture2DSample(T, TSampler, saturate(uv));
+ if (max(abs(uv.x - 0.5), abs(uv.y - 0.5)) > 0.495) { m = float4(0.0, 0.45, 0.0, 0.0); }
+ float a = q.f(p * 0.021), b = q.f(p * 0.17), c = q.f(p * 1.9);
+ float rock = smoothstep(0.80, 0.64, N1.z + (b - 0.5) * 0.24);
+ float path = saturate(m.r * 1.1 + (b - 0.5) * 0.7 * step(0.05, m.r));
+-float level = lerp(330.0, -60.0, W);
++float level = lerp(330.0, -260.0, W);
+ float cap = smoothstep(level, level + 170.0, p.z + (a - 0.5) * 190.0) * smoothstep(0.44, 0.72, N1.z + (c - 0.5) * 0.12);
+ """
+-    pins = dict(P=p, N=n, T=tex, AX=vx, AZ=vz, W=winter)
++    pins = dict(P=p, N=n, T=tex, AX=vx, AZ=vz, OX=ox, OZ=oz, S0=gate, W=winter)
+     m.out(m.code(head + """
++float dry = smoothstep(0.0, 0.10, uv.y - S0);
+ float3 gold = lerp(float3(0.155,0.128,0.034), float3(0.225,0.178,0.060), c);
+ float3 green = lerp(float3(0.048,0.078,0.018), float3(0.092,0.122,0.032), c);
+-float3 grass = lerp(gold, green, smoothstep(0.36, 0.62, a * 0.65 + b * 0.35));
++float3 grass = lerp(gold, green, smoothstep(0.25, 0.75, a * 0.75 + b * 0.25));
++grass = lerp(grass, lerp(float3(0.190,0.150,0.070), float3(0.265,0.212,0.110), c * 0.6 + a * 0.4), dry * lerp(0.9, 0.45, smoothstep(0.35, 0.75, a * 0.7 + b * 0.3)));
+ grass = lerp(grass, lerp(float3(0.026,0.030,0.014), float3(0.052,0.044,0.022), c), saturate(m.g * 1.15 - 0.15));
+ grass = lerp(grass, grass * float3(0.80, 0.66, 0.60), smoothstep(150.0, 330.0, p.z));
++grass = lerp(grass, lerp(float3(0.070,0.045,0.026), float3(0.330,0.225,0.070), m.a), saturate(m.a * 2.2));
+ float3 dirt = lerp(float3(0.052,0.036,0.022), float3(0.150,0.110,0.070), c * 0.6 + b * 0.4);
+ float bands = 0.5 + 0.5 * sin(p.z * 0.42 + b * 7.0 + a * 11.0);
+ float3 stone = lerp(float3(0.050,0.047,0.044), float3(0.205,0.192,0.172), saturate(c * 0.55 + bands * 0.25 + b * 0.25));
+@@ -257,8 +268,8 @@ return lerp(base, snow, cap * (1.0 - path * 0.55 * W));""", F3, **pins), MP.MP_B
+     lib["ground"] = {t: instance("MI_Ground_" + t, ground, {"Winter": w}) for t, w in (("Tylsym", 0.0), ("Angar", 1.0))}
+ 
+     m = Mat("M_Rock", two_sided=True, tangent_space_normal=False)
+-    pins = dict(P=m.world(), N=m.node(unreal.MaterialExpressionVertexNormalWS), Tint=m.vector("Tint", color("7d879c")), Deep=m.vector("Deep", color("262b3c")), Snow=m.scalar("Snow", 1.0), Size=m.scalar("Size", 0.2), Glow=m.scalar("Glow", 0.0), R=m.scalar("Rough", 0.85), W=m.scalar("Winter", 1.0))
+-    head = NOISE + "\nfloat3 p = P * 0.01; float3 N1 = normalize(N); float s = max(Size, 0.03) * 4.0; float b = q.f(p * s);\nfloat3 N2 = q.bump(p * s, N1, 0.3);\nfloat cap = smoothstep(0.45, 0.65, N2.z + (b - 0.5) * 0.5) * Snow;\nfloat3 c = lerp(Deep, Tint, smoothstep(0.30, 0.68, b));\n"
++    pins = dict(P=m.world(), N=m.node(unreal.MaterialExpressionVertexNormalWS), Tint=m.vector("Tint", color("7d879c")), Deep=m.vector("Deep", color("262b3c")), Snow=m.scalar("Snow", 1.0), Size=m.scalar("Size", 0.2), Glow=m.scalar("Glow", 0.0), R=m.scalar("Rough", 0.85), W=m.scalar("Winter", 1.0), Moss=m.scalar("Moss", 1.0))
++    head = NOISE + "\nfloat3 p = P * 0.01; float3 N1 = normalize(N); float s = max(Size, 0.03) * 4.0; float b = q.f(p * s);\nfloat3 N2 = q.bump(p * s, N1, 0.3);\nfloat cap = smoothstep(0.45, 0.65, N2.z + (b - 0.5) * 0.5) * Snow * lerp(Moss, 1.0, W);\nfloat3 c = lerp(Deep, Tint, smoothstep(0.30, 0.68, b));\n"
+     m.out(m.code(head + "return lerp(c, lerp(float3(0.035,0.11,0.055), float3(0.68,0.76,0.90), W), cap * lerp(0.75, 1.0, W));", F3, **pins), MP.MP_BASE_COLOR)
+     m.out(m.code(head + "return N2;", F3, **pins), MP.MP_NORMAL)
+     m.out(m.code(head + "return lerp(R, 0.8, cap);", F1, **pins), MP.MP_ROUGHNESS)
+@@ -295,11 +306,11 @@ return lerp(base, snow, cap * (1.0 - path * 0.55 * W));""", F3, **pins), MP.MP_B
+ 
+     # Су: Тылсымда тауға қарай ағып жарқырайды, аңғарда мұз болып қатқан
+     m = Mat("M_Water", two_sided=True, tangent_space_normal=False)
+-    pins = dict(U=m.node(unreal.MaterialExpressionTextureCoordinate), P=m.world(), Time=m.node(unreal.MaterialExpressionTime), W=m.scalar("Winter", 1.0), Flow=m.scalar("Flow", 0.0))
++    pins = dict(U=m.node(unreal.MaterialExpressionTextureCoordinate), P=m.world(), Time=m.node(unreal.MaterialExpressionTime), W=m.scalar("Winter", 1.0), Flow=m.scalar("Flow", 0.0), Magic=m.scalar("Magic", 1.0))
+     head = NOISE + "\nfloat3 p = float3(P.xy * 0.01, 0.0); float t = Time * (1.0 - W);\nfloat3 f = lerp(p * 0.8 + float3(0.0, 0.0, t * 0.25), float3(U.x * 5.0, U.y * 2.4 - t * 0.9, t * 0.12), Flow);\nfloat b = q.f(f); float crack = smoothstep(0.03, 0.0, abs(q.f(p * 0.22) - 0.5));\n"
+     m.out(m.code(head + "return lerp(lerp(float3(0.004,0.018,0.020), float3(0.016,0.060,0.058), b), lerp(float3(0.030,0.085,0.140), float3(0.40,0.55,0.70), max(crack, smoothstep(0.55, 0.8, b) * 0.6)), W);", F3, **pins), MP.MP_BASE_COLOR)
+     m.out(m.code(head + "return q.bump(f, float3(0.0, 0.0, 1.0), lerp(0.22, 0.05, W));", F3, **pins), MP.MP_NORMAL)
+-    m.out(m.code(head + "return (1.0 - W) * pow(saturate(b * 1.35), 7.0) * float3(0.05, 0.60, 0.55) * 0.8;", F3, **pins), MP.MP_EMISSIVE_COLOR)
++    m.out(m.code(head + "return Magic * (1.0 - W) * pow(saturate(b * 1.35), 7.0) * float3(0.05, 0.60, 0.55) * 0.8;", F3, **pins), MP.MP_EMISSIVE_COLOR)
+     m.out(m.code("return lerp(0.06, 0.16, W);", F1, W=pins["W"]), MP.MP_ROUGHNESS)
+     lib["M_Water"] = m.done()
+ 
+@@ -316,7 +327,7 @@ return lerp(base, snow, cap * (1.0 - path * 0.55 * W));""", F3, **pins), MP.MP_B
+         for theme, w in (("Tylsym", 0.0), ("Angar", 1.0)):
+             name = "MI_%s_%s" % (key, theme)
+             if d["kind"] == "rock":
+-                pair[theme] = instance(name, lib["M_Rock"], {"Snow": d["snow"], "Size": d["size"], "Glow": d["glow"], "Rough": d["rough"], "Winter": w}, {"Tint": color(d["tint"]), "Deep": color(d["deep"])})
++                pair[theme] = instance(name, lib["M_Rock"], {"Snow": d["snow"], "Size": d["size"], "Glow": d["glow"], "Rough": d["rough"], "Winter": w, "Moss": 0.0 if key.startswith("t_") else 1.0}, {"Tint": color(d["tint"]), "Deep": color(d["deep"])})
+             elif d["kind"] == "clear":
+                 pair[theme] = instance(name, lib["M_Veil"], {"Opacity": d["alpha"]}, {"Tint": color(d["tint"])})
+             else:
+@@ -332,7 +343,13 @@ return lerp(base, snow, cap * (1.0 - path * 0.55 * W));""", F3, **pins), MP.MP_B
+     bloom_t = ({"TipAmount": 0.9, "Glow": 0.05}, {"Bark": color("3f3128"), "LeafA": color("d3a3a8"), "LeafB": color("e6c4c0"), "Tip": color("f7ece6")})
+     lib["bloom"] = two("Bloom", "M_Leaf", bloom_t, bloom_t)
+     lib["grass"] = two("Grass", "M_Grass", ({"Glow": 0.12}, {"Root": color("3a3d1a"), "Tip": color("b9a552")}), ({}, {}))
+-    lib["dry"] = two("Dry", "M_Grass", ({}, {}), ({}, {"Root": color("54452f"), "Tip": color("bda87c")}))
++    lib["poplar"] = two("Poplar", "M_Leaf", ({"TipAmount": 0.7}, {"Bark": color("6b6152"), "LeafA": color("3f5226"), "LeafB": color("55652f"), "Tip": color("8a9148")}), ({"TipAmount": 1.4}, {"Bark": color("5b5348"), "LeafA": color("6d6654"), "LeafB": color("837a66"), "Tip": color("d3d9e2")}))
++    lib["birch"] = two("Birch", "M_Leaf", ({"TipAmount": 0.8}, {"Bark": color("cfc9bd"), "LeafA": color("6d6a2c"), "LeafB": color("8f7f34"), "Tip": color("c2a344")}), ({"TipAmount": 1.4}, {"Bark": color("cfc9bd"), "LeafA": color("766a58"), "LeafB": color("8a7e6c"), "Tip": color("d8dee6")}))
++    lib["wheat"] = two("Wheat", "M_Grass", ({}, {"Root": color("7a6230"), "Tip": color("dcb765")}), ({}, {"Root": color("6b5a38"), "Tip": color("c9b88e")}))
++    plain = {"Flow": 1.0, "Magic": 0.0}
++    lib["river2"] = two("River2", "M_Water", (dict(plain, Winter=0.0), {}), (dict(plain, Winter=1.0), {}))
++    lib["salt"] = two("Salt", "M_Water", ({"Magic": 0.0, "Winter": 0.0}, {}), ({"Magic": 0.0, "Winter": 1.0}, {}))
++    lib["dry"] = two("Dry", "M_Grass", ({}, {"Root": color("5e4d2e"), "Tip": color("c9ab66")}), ({}, {"Root": color("54452f"), "Tip": color("bda87c")}))
+     lib["rock"] = two("Rock", "M_Rock", ({"Snow": 1.0, "Size": 0.3, "Winter": 0.0}, {"Tint": color("8a857b"), "Deep": color("3d3a35")}), ({"Snow": 1.0, "Size": 0.3, "Winter": 1.0}, {"Tint": color("7c7c7e"), "Deep": color("35353a")}))
+     lib["turf"] = two("Turf", "M_Flat", ({}, {"Tint": color("6a6a34")}), ({}, {"Tint": color("cfdcf0")}))
+     lib["glow"] = two("Glow", "M_Flat", ({"Glow": 0.15}, {"Tint": color("efe6c4")}), ({"Glow": 0.2}, {"Tint": color("d88bff")}))
+@@ -364,16 +381,16 @@ def pick(lib, name, slots, want):
+         if key is None:
+             key = want[min(i, len(want) - 1)]
+         if key == "leaf":
+-            key = "bloom" if name.startswith("bloom") else "pine"
+-        elif key == "grass" and name.startswith("dry"):
+-            key = "dry"
++            key = name.split("_")[0]
++        elif key == "grass" and name.startswith(("dry", "wheat")):
++            key = name.split("_")[0]
+         elif key == "water":
+             key = name
+         out.append(lib["props"].get(key) or lib[key])
+     return out
+ 
+ 
+-def setup_mesh(mesh, mats, nanite, solid):
++def setup_mesh(mesh, mats, nanite, solid, exact=False):
+     for i, pair in enumerate(mats):
+         mesh.set_material(i, pair["Angar"])
+     if solid:
+@@ -384,7 +401,12 @@ def setup_mesh(mesh, mats, nanite, solid):
+         sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+         s = sub.get_nanite_settings(mesh)
+         s.set_editor_property("enabled", True)
+-        s.set_editor_property("preserve_area", True)
++        if exact:   # жер: соқтығысу дәл болуы үшін қосымша тор толық қалады
++            s.set_editor_property("generate_fallback", unreal.NaniteGenerateFallback.ENABLED)
++            s.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
++            s.set_editor_property("fallback_percent_triangles", 1.0)
++        else:
++            s.set_editor_property("preserve_area", True)
+         sub.set_nanite_settings(mesh, s, True)
+ 
+ 
+@@ -480,7 +502,7 @@ def lights(theme, space, world):
+     pp.set_editor_property("settings", s)
+ 
+     for i, l in enumerate(world["lamps"]):
+-        if tylsym and l["zone"] not in KEEP:
++        if tylsym and l["zone"] not in KEEP + ("orda",):
+             continue
+         a = mark(sub.spawn_actor_from_class(unreal.PointLight, space.vec(l["at"])), "Sham_%02d" % i, "Zharyq/Shamdar")
+         c = a.get_component_by_class(unreal.PointLightComponent)
+@@ -493,10 +515,15 @@ def lights(theme, space, world):
+ 
+ 
+ # Тылсым заманда әлі салынбаған орындар көрінбейді
+-KEEP = ("mouth", "lake", "grove", "stones", "gate", "ribbon", "sky", "cross")
++KEEP = ("mouth", "lake", "grove", "stones", "gate", "ribbon", "sky", "cross", "dala")
+ ONLY_TYLSYM = ("grass_0", "grass_1", "flower_0", "crystal_0", "bloom_0", "bloom_1", "bloom_isle", "isle_0", "isle_1", "sheep")
+ ONLY_ANGAR = ("dry_0",)
+-CULL = {"grass": 11000, "flower": 13000, "dry": 15000, "crystal": 60000, "sheep": 30000}
++NO_WINTER = ("wheat_0",)
++# Хан ордасы мен әскер: тек кейінгі заманда
++ORDA = ("qabyrga", "munara", "qaqpa", "orda", "minar", "tam", "shatyr", "tu", "suiek")
++ALIAS = {"bloom_isle": "bloom_0", "steppe_0": "dry_0", "balbal": "arena_01", "yurt": "auyl_01"}
++SMALL = ("grass", "flower", "dry", "steppe", "wheat")
++CULL = {"steppe": 12000, "wheat": 16000, "sharbaq": 45000, "arba": 50000, "pishen": 70000, "dukon": 50000, "grass": 11000, "flower": 13000, "dry": 15000, "crystal": 60000, "sheep": 30000}
+ 
+ 
+ def sleeping_clouds(world, space, tylsym):
+@@ -528,9 +555,8 @@ def dragon_pawn(space):
+         if "Flying" in path:
+             x = EAL.load_asset(path)
+             fly = x if isinstance(x, unreal.AnimSequence) else fly
+-    for name in ("BP_Aidahar", "BP_Oiyn"):
+-        if EAL.does_asset_exist(home + "/" + name):
+-            EAL.delete_asset(home + "/" + name)
++    if EAL.does_asset_exist(home + "/BP_Oiyn"):
++        return unreal.BlueprintEditorLibrary.generated_class(EAL.load_asset(home + "/BP_Oiyn"))
+     f = unreal.BlueprintFactory()
+     f.set_editor_property("parent_class", unreal.DefaultPawn)
+     bp = tools.create_asset("BP_Aidahar", home, unreal.Blueprint, f)
+@@ -590,8 +616,8 @@ def read_scatter(name, space):
+     return out
+ 
+ 
+-def build_level(theme, world, space, lib, meshes, step):
+-    path = "/Game/Maps/" + theme
++def build_level(level, theme, orda, start, world, space, lib, meshes, step):
++    path = "/Game/Maps/" + level
+     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+     if EAL.does_asset_exist(path):
+         les.load_level(path)
+@@ -605,18 +631,18 @@ def build_level(theme, world, space, lib, meshes, step):
+     step("%s: жер" % theme)
+     for name in world["terrain"]:
+         attempt("жер " + name, lambda n=name: spawn_mesh(meshes[n], [lib["ground"]], theme, n, "Zher"))
+-    for name, title in (("lake", "Kol"), ("river", "Ozen")):
++    for name, title in (("lake", "Kol"), ("river", "Tylsym ozen"), ("river2", "Ozen"), ("salt", "Tuzkol")):
+         attempt(title, lambda n=name, t=title: spawn_mesh(meshes[n], [lib[n]], theme, t, "Zher"))
+ 
+     step("%s: орман мен шөп" % theme)
+     for name in world["scatter"]:
+-        if (name in ONLY_TYLSYM and not tylsym) or (name in ONLY_ANGAR and tylsym):
++        if (name in ONLY_TYLSYM and not tylsym) or (name in ONLY_ANGAR and tylsym) or (name in NO_WINTER and not tylsym) or (name in ORDA and not orda):
+             continue
+         kind = name.split("_")[0]
+         if kind == "cloud":
+             continue
+-        src = "bloom_0" if name == "bloom_isle" else name
+-        attempt("шашу " + name, lambda n=name, s=src, k=kind: spawn_many(meshes[s], meshes[s + ":mats"], theme, n, "Osimdik", read_scatter(n, space), CULL.get(k, 0), k not in ("grass", "flower", "dry"), k in ("rock", "isle")))
++        src = ALIAS.get(name, name)
++        attempt("шашу " + name, lambda n=name, s=src, k=kind: spawn_many(meshes[s], meshes[s + ":mats"], theme, n, "Adamdar" if n in world["town"] or n in ("yurt", "balbal") else "Osimdik", read_scatter(n, space), CULL.get(k, 0), k not in SMALL, k in ("rock", "isle", "yurt", "balbal") or n in world["town"]))
+ 
+     step("%s: орындар" % theme)
+     for i, p in enumerate(world["place"]):
+@@ -629,33 +655,52 @@ def build_level(theme, world, space, lib, meshes, step):
+         attempt("нысан " + p["mesh"], lambda q=p, c=cols, kk=k, n=i: spawn_mesh(meshes[q["mesh"]], meshes[q["mesh"] + ":mats"], theme, "%s_%02d" % (q["mesh"], n), "Oryndar/" + q["zone"], space.vec(q["at"]), space.rotator(c), kk))
+ 
+     step("%s: жарық пен аспан" % theme)
+-    attempt("жарық", lights, theme, space, world)
++    attempt("жарық", lights, theme, space, dict(world, lamps=[l for l in world["lamps"] if orda or l["zone"] != "orda"]))
+     attempt("бұлттар", sleeping_clouds, world, space, tylsym)
+     if meshes.get(":mode"):
+         attempt("ойын режимі", lambda: unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings().set_editor_property("default_game_mode", meshes[":mode"]))
+-    st = world["start"]
++    st = world[start]
+     eye = space.vec([st[0], st[1] + 45.0, st[2] + 10.0])
+-    north = unreal.Rotator(roll=0.0, pitch=0.0, yaw=math.degrees(math.atan2(*reversed(space.turn([0, 0, -1])[:2]))))
++    ahead = [0.18, 0, 1] if start == "start_dala" else [0, 0, -1]
++    north = unreal.Rotator(roll=0.0, pitch=0.0, yaw=math.degrees(math.atan2(*reversed(space.turn(ahead)[:2]))))
+     attempt("бастау нүктесі", lambda: mark(actors().spawn_actor_from_class(unreal.PlayerStart, eye, north), "Bastau", "Oryndar"))
+     view = space.vec([st[0] + 8.0, st[1] + 16.0, st[2] - 8.0])
+     attempt("камера", lambda: unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(view, unreal.Rotator(roll=0.0, pitch=-6.0, yaw=north.yaw)))
+     les.save_current_level()
+ 
+ 
++def version_file():
++    return os.path.join(os.path.dirname(LOG), "aidahar_version.txt")
++
++
++def current():
++    try:
++        with open(version_file(), encoding="utf-8") as f:
++            return f.read().strip() == VERSION
++    except OSError:
++        return False
++
++
+ def main(force=False):
+-    if EAL.does_asset_exist("/Game/Maps/Tylsym") and not force:
+-        log("Карта бар, қайта құрылмады.")
+-        return
++    old = EAL.does_asset_exist("/Game/Maps/Tylsym")
++    if old and not force:
++        if current():
++            log("Карта бар, қайта құрылмады.")
++            return
++        ask = unreal.EditorDialog.show_message("Соңғы айдаһар", "Картаның жаңа нұсқасы келді: тылсымнан тыс кәдімгі дала, ауыл, хан ордасы.\n\nҚазір жаңартайық па? Өзің қосқан нысандар орнында қалады.", unreal.AppMsgType.YES_NO)
++        if ask != unreal.AppReturnType.YES:
++            return
++        force = True
+     if os.path.exists(LOG):
+         os.remove(LOG)
+     log("Unreal " + unreal.SystemLibrary.get_engine_version())
+     unreal.EditorDialog.show_message("Соңғы айдаһар", "Карта қазір құрылады. Бірнеше минут алады, Unreal қатып қалғандай көрінуі мүмкін: жаппай күте тұр.", unreal.AppMsgType.OK)
+     with open(os.path.join(DATA, "world.json"), encoding="utf-8") as f:
+         world = json.load(f)
+-    veg = sorted({"bloom_0" if n == "bloom_isle" else n for n in world["scatter"] if n != "sheep" and not n.startswith("cloud")})
+-    props = sorted({p["mesh"] for p in world["place"]} | {"sheep"})
+-    plan = [(n, "land") for n in world["terrain"] + ["lake", "river"]] + [(n, "veg") for n in veg] + [(n, "props") for n in props]
+-    with unreal.ScopedSlowTask(48, "Соңғы айдаһар: карта құрылуда") as task:
++    props = sorted({p["mesh"] for p in world["place"]} | {"sheep", "arena_01", "auyl_01"})
++    veg = sorted({ALIAS.get(n, n) for n in world["scatter"] if not n.startswith("cloud")} - set(props) - set(world["town"]))
++    plan = [(n, "land") for n in world["terrain"] + ["lake", "river", "river2", "salt"]] + [(n, "veg") for n in veg] + [(n, "props") for n in props] + [(n, "town") for n in world["town"]]
++    with unreal.ScopedSlowTask(60, "Соңғы айдаһар: карта құрылуда") as task:
+         task.make_dialog(False)
+ 
+         def step(text):
+@@ -695,16 +740,19 @@ def main(force=False):
+                 continue
+             mats = pick(lib, n, slot_ids(sm), slots[n])
+             meshes[n], meshes[n + ":mats"] = sm, mats
+-            attempt("баптау " + n, setup_mesh, sm, mats, n.startswith(("pine", "rock", "bloom", "giant", "isle")), d != "veg" or n.startswith(("rock", "isle")))
++            attempt("баптау " + n, setup_mesh, sm, mats, n.startswith(("pine", "rock", "bloom", "giant", "isle", "poplar", "birch", "land")) or d == "town", d != "veg" or n.startswith(("rock", "isle")), n.startswith("land"))
+         meshes[":mode"] = attempt("айдаһармен ұшу", dragon_pawn, space)
+         EAL.save_directory(GAME, True, True)
+ 
+-        for theme in ("Angar", "Tylsym"):
+-            attempt("деңгей " + theme, build_level, theme, world, space, lib, meshes, step)
++        for level, theme, orda, start in (("Angar", "Angar", True, "start"), ("Tylsym", "Tylsym", False, "start"), ("Dala", "Tylsym", True, "start_dala")):
++            attempt("деңгей " + level, build_level, level, theme, orda, start, world, space, lib, meshes, step)
+         EAL.save_directory(GAME, True, True)
++    if not errors:
++        with open(version_file(), "w", encoding="utf-8") as f:
++            f.write(VERSION)
+     if errors:
+         text = "Карта құрылды, бірақ %d қадамда қате болды.\nМына файлды Claude-қа жібер:\n%s" % (len(errors), LOG)
+     else:
+-        text = "Карта дайын!\n\nContent Drawer > Maps ішінде екеуі тұр:\nTylsym: ғажайып заман\nAngar: мыңдаған жылдан кейін\n\nPlay батырмасын бас: айдаһармен ұшасың.\nWASD: ұшу, тышқан: бұрылу, Space: жоғары, C: төмен, Esc: тоқтату."
++        text = "Карта дайын!\n\nContent Drawer > Maps ішінде үшеуі тұр:\nTylsym: тылсым жайлау\nDala: сол әлемнің кәдімгі жағы\nAngar: мыңдаған жылдан кейін, қыс\n\nPlay батырмасын бас: айдаһармен ұшасың.\nWASD: ұшу, тышқан: бұрылу, Space: жоғары, C: төмен, Esc: тоқтату."
+     log("Дайын. Қате саны: %d %s" % (len(errors), errors[:12]))
+     unreal.EditorDialog.show_message("Соңғы айдаһар", text, unreal.AppMsgType.OK)
+diff --git a/unreal/SongyAidahar/Content/Python/init_unreal.py b/unreal/SongyAidahar/Content/Python/init_unreal.py
+index 3ffd1c8..60ec107 100644
+--- a/unreal/SongyAidahar/Content/Python/init_unreal.py
++++ b/unreal/SongyAidahar/Content/Python/init_unreal.py
+@@ -1,5 +1,5 @@
+ # Жоба ашылғанда Unreal осы файлды өзі іске қосады.
+-# Карта әлі жоқ болса, оны бір рет құрады. Бар болса, ештеңеге тимейді.
++# Карта әлі жоқ болса, оны бір рет құрады. Ескі нұсқасы болса, жаңартуға рұқсат сұрайды.
+ import unreal
+ 
+ _state = {"ticks": 0, "handle": None}
+@@ -10,9 +10,8 @@ def _wait(_dt):
+     if _state["ticks"] < 90 or unreal.AssetRegistryHelpers.get_asset_registry().is_loading_assets():
+         return
+     unreal.unregister_slate_post_tick_callback(_state["handle"])
+-    if not unreal.EditorAssetLibrary.does_asset_exist("/Game/Maps/Tylsym"):
+-        import build_map
+-        build_map.main()
++    import build_map
++    build_map.main()
+ 
+ 
+ _state["handle"] = unreal.register_slate_post_tick_callback(_wait)
+diff --git a/unreal/SongyAidahar/OQY.txt b/unreal/SongyAidahar/OQY.txt
+index 182ea03..981e2db 100644
+--- a/unreal/SongyAidahar/OQY.txt
++++ b/unreal/SongyAidahar/OQY.txt
+@@ -10,8 +10,14 @@
+ ҰШУ: WASD, тышқан: бұрылу, Space: жоғары, C: төмен, Esc: тоқтату
+ 
+ КАРТАЛАР (Content Drawer > Maps)
++  Dala: кәдімгі әлем (ауыл, егіс, күмбездер, хан ордасы), бірінші осы ашылады
+   Tylsym: Тылсым жайлау, бала кез
+-  Angar: сол жер, мыңдаған жылдан кейін
++  Angar: бәрі мыңдаған жылдан кейін, қыс
++  Үшеуі бір жер: асудан асып, тылсымнан далаға ұшып өтуге болады.
++
++ЕСКІ НҰСҚАСЫ БАР БОЛСА
++  Unreal-ды жап, жаңа файлдарды ескі C:\Aidahar қалтасының үстіне көшір (ауыстыруға келіс).
++  Ашылғанда «жаңартайық па?» деп сұрайды, Yes бас.
+ 
+ ҚАТЕ ШЫҚСА: Saved\aidahar_log.txt файлын Claude-қа жібер.
+ БАЯУ БОЛСА: оң жақ жоғарыдағы Settings > Engine Scalability Settings > Medium.
+diff --git a/unreal/tests/check_hlsl.py b/unreal/tests/check_hlsl.py
+index b48ed66..586fdf7 100644
+--- a/unreal/tests/check_hlsl.py
++++ b/unreal/tests/check_hlsl.py
+@@ -1,14 +1,14 @@
+ """Материалдардағы HLSL кодын Microsoft DXC (Unreal қолданатын компилятор) арқылы тексереді.
+     python3 unreal/tests/check_hlsl.py UNREAL_STUB/unreal.py DXC_ЖОЛЫ"""
+ import sys, re, subprocess, tempfile, pathlib
+-DXC = sys.argv[2]; sys.argv = [sys.argv[0], sys.argv[1], "0"]; H = pathlib.Path(__file__).parent; src = (H / "run_fake.py").read_text().split("import build_map; build_map.main()")[0]
++DXC = sys.argv[2]; sys.argv = [sys.argv[0], sys.argv[1], "0"]; H = pathlib.Path(__file__).parent; src = (H / "run_fake.py").read_text().split("import build_map; _read")[0]
+ seen = []; exec(compile(src.replace("H = pathlib.Path(__file__).parent", f"H = pathlib.Path({str(H)!r})"), "fake", "exec"))
+ old = F.HOOK["create_material_expression"]
+ def grab(self, mat, cls, x=0, y=0): e = old(self, mat, cls, x, y); object.__setattr__(e, "_mat", mat); seen.append(e); return e
+ F.HOOK["create_material_expression"] = grab; link = {}
+ def conn(self, a, ao, b, bi): link[(id(b), bi)] = a; return True
+ F.HOOK["connect_material_expressions"] = conn
+-import build_map; build_map.main(); assert not build_map.errors, build_map.errors
++import build_map; assert len(src) > 1000 and "build_map" not in src.split("import build_map")[0][-1:]; build_map.read_scatter = lambda n, s: []; build_map.main(); assert not build_map.errors, build_map.errors
+ TYPE = {"MaterialExpressionScalarParameter": "float", "MaterialExpressionVectorParameter": "float3", "MaterialExpressionTextureCoordinate": "float2", "MaterialExpressionPerInstanceRandom": "float", "MaterialExpressionTime": "float"}
+ bad = 0; n = 0
+ for e in seen:
+diff --git a/unreal/tests/run_fake.py b/unreal/tests/run_fake.py
+index 31e8355..05dd51f 100644
+--- a/unreal/tests/run_fake.py
++++ b/unreal/tests/run_fake.py
+@@ -36,7 +36,7 @@ def create(self, name, path, cls, fac, ctx="None"): o = Obj(cls.__name__); asset
+ def inset(self, tr, idx, ws=False, nav=True): inst["n"] += len(tr); return []
+ F.HOOK.update(import_asset_tasks=imp, get_bounding_box=lambda s: Obj("Box", min=V(s._box[0]), max=V(s._box[1])), list_assets=lambda s, d, r=True, f=False: [k for k in assets if k.startswith(d + "/")], load_asset=lambda s, p: assets[p], does_asset_exist=lambda s, p: p in assets, does_directory_exist=lambda s, d: any(k.startswith(d + "/") for k in assets), delete_asset=lambda s, p: bool(assets.pop(p, None)),
+     create_asset=create, create_material_expression=expr, connect_material_expressions=connect, spawn_actor_from_class=spawn, spawn_actor_from_object=spawn, get_component_by_class=lambda s, c=None: Obj(c.__name__), k2_gather_subobject_data_for_instance=lambda s, a: [Obj("SubobjectDataHandle")], k2_gather_subobject_data_for_blueprint=lambda s, b: [Obj("SubobjectDataHandle"), Obj("SubobjectDataHandle")], add_new_subobject=lambda s, p: (tag(Obj("SubobjectDataHandle"), p._v["new_class"].__name__), ""), get_data=lambda s, h: tag(Obj("SubobjectData"), h._k), get_object_for_blueprint=lambda s, d, b: Obj(d._k), get_bounds=lambda s: Obj("BoxSphereBounds", box_extent=V((150., 200., 160.))), generated_class=lambda s, b: Obj("Class"), get_default_object=lambda c: Obj("DefaultPawn", movement_component=Obj("FloatingPawnMovement")) if not CDO.append(1) and len(CDO) % 2 else Obj("GameModeBase"), get_editor_world=lambda s: Obj("World"), get_world_settings=lambda s: Obj("WorldSettings"), get_object=lambda s, d, e=False: Obj("HierarchicalInstancedStaticMeshComponent"),
+-    add_instances=inset, project_dir=lambda s: str(PROJ) + "/", project_saved_dir=lambda s: SAVED, convert_relative_path_to_full=lambda s, p, b="": p, get_editor_subsystem=lambda c: Obj(c.__name__), get_engine_subsystem=lambda c: Obj(c.__name__), show_message=lambda s, t, m, *a: dialogs.append(m), new_level=lambda s, p, w=False: assets.__setitem__(p, Obj("World")) or True, get_all_level_actors=lambda s: list(spawned), log=lambda t: None, get_material_name=None,
++    add_instances=inset, project_dir=lambda s: str(PROJ) + "/", project_saved_dir=lambda s: SAVED, convert_relative_path_to_full=lambda s, p, b="": p, get_editor_subsystem=lambda c: Obj(c.__name__), get_engine_subsystem=lambda c: Obj(c.__name__), show_message=lambda s, t, m, *a: dialogs.append(m), delete_all_material_expressions=lambda s, m: None, new_level=lambda s, p, w=False: assets.__setitem__(p, Obj("World")) or True, get_all_level_actors=lambda s: list(spawned), log=lambda t: None, get_material_name=None,
+     make_rotation_from_axes=lambda s, x, y, z: check_axes(x, y, z), get_editor_property=None)
+ F.HOOK = {k: v for k, v in F.HOOK.items() if v}
+ def check_axes(x, y, z):
+@@ -49,11 +49,15 @@ class Slow:
+     def make_dialog(s, c=False): pass
+     def enter_progress_frame(s, n=1, t=""): s.left -= n
+ u.ScopedSlowTask = Slow
+-import build_map; build_map.main()
++import build_map; _read = build_map.read_scatter
++def thin(name, space):     # пішімді толық оқимыз, бірақ әр топтан 60 дана жеткілікті
++    p = build_map.struct.unpack; build_map.struct = type("S", (), {"unpack": staticmethod(lambda f, raw: p(f, raw)[:360])}); r = _read(name, space); build_map.struct = struct; return r
++build_map.read_scatter = thin; build_map.main()
+ log = open(SAVED + "aidahar_log.txt", encoding="utf8").read()
+ print(log[-1500:] if build_map.errors else log.split("\n")[1]); print("қате:", len(build_map.errors), build_map.errors[:6])
+ c = collections.Counter(a._c for a in spawned); print("актёрлер:", dict(c)); print("дана:", inst["n"]); print("соңғы хабар:", dialogs[-1][:60].replace("\n", " "))
+ first = len(spawned); build_map.main(True); print("қайта құру қатесіз:", not build_map.errors)
++open(build_map.version_file(), "w").write("1"); n0 = len(dialogs); F.HOOK["show_message"] = lambda s, t, m, *a: dialogs.append(m) or "AppReturnType.YES"; build_map.main(); print("ескіден жаңарту:", len(dialogs) - n0, "терезе, нұсқа", build_map.current())
+ # Бірінші іске қосу: init_unreal.py
+ ticks = []; F.HOOK["register_slate_post_tick_callback"] = lambda f: ticks.append(f) or 1; F.HOOK["is_loading_assets"] = lambda s: False; import init_unreal; [ticks[0](.1) for _ in range(95)] ; print("init_unreal: өтті")
+ sys.exit(bool(build_map.errors))

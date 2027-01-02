@@ -1,0 +1,69 @@
+СОҢҒЫ АЙДАҺАР: пайдаланылған материалдар
+
+Ағаш жапырағы мен қабығының суреттері, ағаш пішіндері:
+  EZ-Tree (@dgreenheck/ez-tree) 1.1.0, авторы Daniel Greenheck, MIT лицензиясы.
+
+Сюжеттің он төрт кейіпкері мен қала халқының денесі, терісі, шашы, тісі, тілі, беттің қалыптары, киімінің негізі:
+  MakeHuman (makehumancommunity.org) және оның тегін топтамалары, CC0. Blender ішінде MPFB кеңейтпесімен жиналды.
+  Авторлары: MakeHuman team; Rehman Polanski (көйлек, шалбар, етік); Donitz (ұзын көйлек); Margaret Toigo (тоқыма, бәтеңке,
+  терінің бірі); culturalibre, Elvaerwyn, Cortu, Faydaen (шаш); grinsegold (сақал).
+  Ескерту: төрт файлдың (culturalibre_hair_02, екі elvs_*braid*, grinsegold_beard_sigmund_wip) ішінде ескі MakeClothes
+  бағдарламасы өзі жазып кеткен «AGPL3» деген жол қалған. Топтаманың тізімінде (packs/*.json) де, сайтында да олар CC0.
+  https://static.makehumancommunity.org/assets/assetpacks.html
+  Шапан, жүн жаға, ұзын бұрым осы жобада тігілген (tools/world/sew.py).
+
+Картадағы белгішелер (atlas/):
+  game-icons.net, CC BY 3.0.
+
+Сюжет бөлігіндегі кейіпкерлер мен жануарлардың модельдері (models/):
+  Quaternius, CC0.
+
+Қаріптер:
+  Philosopher және Alegreya Sans, SIL Open Font License 1.1 (fonts/ ішіндегі OFL мәтіндері).
+
+Құбыжықтар (үкіаю, мантикора, гидра, василиск), тек идеясы. Денелері мен суреттері осы жобада жасалған:
+  This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC,
+  available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0
+  International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Нағыз фотодан алынған жер, жартас, үй материалдары мен өсімдік, тас модельдері:
+  Poly Haven, CC0 (https://polyhaven.com/license). Кішірейтіліп, түсі осы әлемге бейімделіп қайта жиналған.
+  Жер мен жартас (tools/world/photo.py): leafy_grass, sparse_grass, withered_grass, forest_leaves_02, brown_mud_leaves_01,
+    dry_ground_rocks, rocks_ground_01, coast_sand_01, snow_02, rock_face_03, cliff_side, rock_boulder_dry, marble_cliff_03,
+    aerial_rocks_02, dark_rock_02, burned_ground_01.
+  Тас пен түбір модельдері (tools/world/scan.py): namaqualand_cliff_01, namaqualand_cliff_02, rock_face_01, rock_face_02, boulder_01,
+    namaqualand_boulder_02, namaqualand_boulder_03, namaqualand_boulder_04, rock_moss_set_01, rock_moss_set_02, tree_stump_01,
+    tree_stump_02, dead_tree_trunk, dead_tree_trunk_02, root_cluster_01.
+  Шөп пен гүл модельдері (tools/world/turf.py): grass_medium_01, grass_medium_02, celandine_01, dandelion_01, fern_02, nettle_plant,
+    periwinkle_plant, shrub_02, shrub_03, weed_plant_02, wild_rooibos_bush.
+  Үйдің қабырғасы мен шатыры (tools/world/walls_photo.py): thatch_roof_angled, castle_wall_slates, medieval_wall_02, old_planks_02,
+    grey_roof_tiles_02, plastered_stone_wall.
+
+Қозғалтқыш:
+  Godot Engine 4.4.1, MIT лицензиясы. https://godotengine.org/license
+
+Қалғанының бәрі (жердің пішіні, теңіз, аспан, айдаһар, жаратылыстар, үйлердің пішіні, дыбыстар, карта)
+осы жобаның tools/ ішіндегі бағдарламаларымен жасалған.
+
+------------------------------------------------------------------------
+MIT License (EZ-Tree)
+
+Copyright (c) 2024 Daniel Greenheck
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
