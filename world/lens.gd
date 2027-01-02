@@ -197,7 +197,7 @@ func _close(m: Node3D) -> Variant:
 	var all := []
 	for s in [1.0, -1.0]:
 		for a in [.42, .60, .25, .80, 1.0, 1.3]:
-			for l in [1.0, .84, 1.2, .62]:
+			for l in ([1.0, .84, 1.15, 1.38, .72] if m is WEren else [1.0, .84, 1.2, .62]):          # адамға 90 см-ден жақын келмейді: әйтпесе камера тыңдап тұрғанның ішіне кіріп кетеді
 				var u: Vector3 = (d * cos(a) + r * s * sin(a)).normalized()
 				var p: Vector3 = f + u * far * l + Vector3(0, .03 * k + dip * far * l, 0)
 				var c := absf(a - (.25 if pair else .45)) * 1.2 + (0.0 if s > 0.0 else .75) + absf(l - 1.0) * .8
@@ -206,7 +206,7 @@ func _close(m: Node3D) -> Variant:
 					p.y = maxf(p.y, low)
 				elif not t.w.inside:          # жартастың іші; ал үңгірде төбедегі тау кедергі емес
 					continue
-				c += _block(m, f, p, o)
+				c += _block(m, f, p, o) + _block(m, f, p + (p - f) * .10, o)          # кадр сәл алыстан басталып жақындайды (_cut): сол жерінде де ешкімнің ішінде тұрмасын
 				if _perched() and m in [t.hero, t.baby]:          # иығындағы балапан бетін жаппасын
 					c += maxf(t.hero.global_basis.x.normalized().dot(u) - (.10 if pair else 0.0), 0.0) * 4.0
 				if c < 3.0:
